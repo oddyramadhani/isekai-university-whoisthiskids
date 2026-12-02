@@ -31,6 +31,16 @@ export default async function HomePage() {
       `,
     ]);
 
+    const oshiIds = Array.isArray(user?.profileConfig?.oshiIds)
+      ? (user.profileConfig.oshiIds as unknown[]).filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
+    const byId = new Map(chars.map((c) => [c.id, c]));
+    const oshiCharacters = oshiIds
+      .map((id) => byId.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
+
     initialLiveUser = user
       ? {
           id: user.id,
@@ -43,6 +53,7 @@ export default async function HomePage() {
           profileConfig: user.profileConfig,
           wins: user.wins,
           points: user.points,
+          oshiCharacters,
         }
       : null;
 

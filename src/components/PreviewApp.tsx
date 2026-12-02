@@ -110,6 +110,7 @@ export interface LiveUserDTO {
   profileConfig: Record<string, unknown>;
   wins: number;
   points: number;
+  oshiCharacters?: PreviewCharacter[];
 }
 
 export interface LiveLeaderboardRow {
@@ -1282,7 +1283,7 @@ export default function PreviewApp({
                     }
                     className="min-h-[40px] rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
                   >
-                    Acak Kartu Contoh
+                    Acak Kartu
                   </button>
                 </div>
 
@@ -1321,6 +1322,7 @@ export default function PreviewApp({
                   wins={userWins}
                   points={userPoints}
                   catalog={fullCatalog}
+                  oshiCharactersOverride={liveUser?.oshiCharacters}
                   config={effectiveProfileConfig}
                   onOpenProfilePage={() => setStage("profile")}
                   onToggleDiscord={handleToggleDiscordPreview}
@@ -1484,6 +1486,7 @@ export default function PreviewApp({
             wins={userWins}
             points={userPoints}
             catalog={fullCatalog}
+            oshiCharactersOverride={liveUser?.oshiCharacters}
             config={effectiveProfileConfig}
             onOpenStudio={() => setStudioOpen(true)}
             onToggleDiscord={handleToggleDiscordPreview}
@@ -2894,6 +2897,7 @@ export default function PreviewApp({
         onChangeSigil={setSelectedSigil}
         discordConnected={discordConnected}
         catalog={fullCatalog}
+        initialOshiCharacters={liveUser?.oshiCharacters}
         config={effectiveProfileConfig}
         onChangeConfig={setProfileConfig}
       />

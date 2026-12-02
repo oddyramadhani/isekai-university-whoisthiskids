@@ -128,7 +128,7 @@ export const PROFILE_PRESETS: {
       accentColor: "#41DFB3",
       bioBBCode:
         "[box]Team [b]Hololive ID[/b] & [color=#41DFB3]VTuber Lore[/color][/box]\nJangan kasih aku karakter mecha tahun 80an ya.",
-      oshiIds: ["vt-kobo", "vt-suisei", "vt-moona"],
+      oshiIds: ["ani-169504", "ani-206017"],
       tags: ["Hololive ID", "Suisei", "Karaoke Stream"],
       blocks: [
         { id: "oshi", label: "Oshi Showcase", enabled: true },
@@ -151,7 +151,7 @@ export const PROFILE_PRESETS: {
       accentColor: "#F28FB0",
       bioBBCode:
         "[badge]Meme Hunter[/badge] [b]No Mercy di Meja Poker[/b]\n[spoiler]Siap-siap aku kasih Truck-kun ronde depan.[/spoiler]",
-      oshiIds: ["meme-truck", "meme-bocchi"],
+      oshiIds: ["ani-257562", "ani-4004", "ani-138100"],
       tags: ["Meme Anime", "JoJo", "Chaos 8 Pemain"],
       blocks: [
         { id: "tags", label: "Tags Minat", enabled: true },
@@ -181,6 +181,7 @@ interface UserProfileCardProps {
   wins?: number;
   points?: number;
   catalog?: PreviewCharacter[];
+  oshiCharactersOverride?: PreviewCharacter[];
   config: UserProfileConfig;
   onOpenStudio?: () => void;
   onOpenProfilePage?: () => void;
@@ -199,6 +200,7 @@ export function UserProfileCard({
   wins = 0,
   points = 0,
   catalog,
+  oshiCharactersOverride,
   config,
   onOpenStudio,
   onOpenProfilePage,
@@ -210,8 +212,11 @@ export function UserProfileCard({
   const banner =
     PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
   const oshiSource = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
+  const oshiById = new Map<string, PreviewCharacter>();
+  for (const c of oshiSource) oshiById.set(c.id, c);
+  for (const c of oshiCharactersOverride ?? []) oshiById.set(c.id, c);
   const oshiList: PreviewCharacter[] = config.oshiIds
-    .map((oid) => oshiSource.find((c) => c.id === oid))
+    .map((oid) => oshiById.get(oid))
     .filter((c): c is PreviewCharacter => Boolean(c));
 
   const displayName = nickname.trim() || "Sensei";
@@ -481,6 +486,7 @@ interface ProfileStudioModalProps {
   onChangeSigil: (val: string) => void;
   discordConnected: boolean;
   catalog?: PreviewCharacter[];
+  initialOshiCharacters?: PreviewCharacter[];
   config: UserProfileConfig;
   onChangeConfig: (next: UserProfileConfig) => void;
 }
@@ -494,12 +500,82 @@ export function ProfileStudioModal({
   onChangeSigil,
   discordConnected,
   catalog,
+  initialOshiCharacters,
   config,
   onChangeConfig,
 }: ProfileStudioModalProps) {
-  const oshiCatalog = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
+  const baseCatalog = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
   const [tab, setTab] = useState<"visual" | "blocks" | "bbcode">("visual");
   const [tagsDraft, setTagsDraft] = useState(config.tags.join(", "));
+  const [oshiQuery, setOshiQuery] = useState("");
+  const [oshiResults, setOshiResults] = useState<PreviewCharacter[]>(baseCatalog);
+  const [oshiTotalDb, setOshiTotalDb] = useState<number>(baseCatalog.length);
+  const [oshiSearching, setOshiSearching] = useState(false);
+  const [knownOshiMap, setKnownOshiMap] = useState<
+    Record<string, PreviewCharacter>
+  >(() => {
+    const map: Record<string, PreviewCharacter> = {};
+    for (const c of baseCatalog) map[c.id] = c;
+    for (const c of initialOshiCharacters ?? []) map[c.id] = c;
+    return map;
+  });
+
+  useEffect(() => {
+    setKnownOshiMap((prev) => {
+      const next = { ...prev };
+      for (const c of baseCatalog) next[c.id] = c;
+      for (const c of initialOshiCharacters ?? []) next[c.id] = c;
+      return next;
+    });
+  }, [baseCatalog, initialOshiCharacters]);
+
+  // Live server search across all 2,111+ characters in Neon.tech when Oshi tab is open
+  useEffect(() => {
+    if (!open || tab !== "blocks") return;
+    let cancelled = false;
+    const q = oshiQuery.trim();
+    const delay = q ? 200 : 0;
+    const timer = window.setTimeout(() => {
+      setOshiSearching(true);
+      const params = new URLSearchParams();
+      if (q) params.set("search", q);
+      params.set("limit", "24");
+      fetch(`/api/characters?${params.toString()}`)
+        .then((r) => r.json())
+        .then(
+          (data: {
+            characters?: PreviewCharacter[];
+            totalInDatabase?: number;
+          }) => {
+            if (cancelled) return;
+            const list = data.characters ?? [];
+            if (list.length > 0 || q) {
+              setOshiResults(list);
+              setKnownOshiMap((prev) => {
+                const next = { ...prev };
+                for (const c of list) next[c.id] = c;
+                return next;
+              });
+            }
+            if (typeof data.totalInDatabase === "number") {
+              setOshiTotalDb(data.totalInDatabase);
+            }
+          }
+        )
+        .catch(() => {
+          if (!cancelled && !q) setOshiResults(baseCatalog);
+        })
+        .finally(() => {
+          if (!cancelled) setOshiSearching(false);
+        });
+    }, delay);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, tab, oshiQuery, baseCatalog]);
+
+  const resolvedOshiPool = Object.values(knownOshiMap);
 
   useEffect(() => {
     setTagsDraft(config.tags.join(", "));
@@ -960,30 +1036,90 @@ export function ProfileStudioModal({
                   />
                 </div>
 
-                <div>
-                  <p className="text-xs font-bold text-[#C4CADB]">
-                    Pilih Karakter Oshi dari Database (Maks 3)
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {oshiCatalog.slice(0, 18).map((char) => {
-                      const picked = config.oshiIds.includes(char.id);
-                      return (
-                        <button
-                          key={char.id}
-                          type="button"
-                          onClick={() => toggleOshi(char.id)}
-                          aria-pressed={picked}
-                          className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors ${
-                            picked
-                              ? "bg-[#F0C457] text-[#0D111C]"
-                              : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
-                          }`}
-                        >
-                          {char.kanjiMark} {char.name}
-                        </button>
-                      );
-                    })}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="studio-oshi-search"
+                      className="text-xs font-bold text-[#C4CADB]"
+                    >
+                      Pilih Karakter Oshi dari Database ({config.oshiIds.length}
+                      /3 · Total {oshiTotalDb} karakter)
+                    </label>
+                    {oshiSearching ? (
+                      <span className="text-[11px] font-bold text-[#F0C457]">
+                        Mencari...
+                      </span>
+                    ) : null}
                   </div>
+
+                  {/* Currently Selected Oshi Chips */}
+                  {config.oshiIds.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {config.oshiIds.map((oid) => {
+                        const char = knownOshiMap[oid];
+                        if (!char) return null;
+                        return (
+                          <button
+                            key={oid}
+                            type="button"
+                            onClick={() => toggleOshi(oid)}
+                            className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[#F0C457] py-1 pl-1.5 pr-3 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                          >
+                            <CharacterThumb character={char} size="sm" />
+                            <span>{char.name}</span>
+                            <span aria-hidden="true" className="opacity-70">
+                              ×
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {/* Live Search across all 2,111+ characters */}
+                  <input
+                    id="studio-oshi-search"
+                    type="search"
+                    value={oshiQuery}
+                    onChange={(e) => setOshiQuery(e.target.value)}
+                    placeholder="Cari dari semua karakter: Gojo, Furina, Hoshino, Suisei, Luffy..."
+                    className="min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                  />
+
+                  {oshiResults.length === 0 && !oshiSearching ? (
+                    <p className="rounded-xl bg-[var(--bg-canvas)]/70 px-3 py-2 text-xs text-[#C4CADB]">
+                      Tidak ditemukan karakter untuk &ldquo;{oshiQuery}&rdquo;.
+                    </p>
+                  ) : (
+                    <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                      {oshiResults.map((char) => {
+                        const picked = config.oshiIds.includes(char.id);
+                        return (
+                          <button
+                            key={char.id}
+                            type="button"
+                            onClick={() => toggleOshi(char.id)}
+                            aria-pressed={picked}
+                            className={`flex items-center gap-2.5 rounded-2xl p-2 text-left transition-colors ${
+                              picked
+                                ? "bg-[#F0C457]/18 text-[#F6F3EC] ring-2 ring-[#F0C457]"
+                                : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12 hover:bg-white/10 hover:text-[#F6F3EC]"
+                            }`}
+                          >
+                            <CharacterThumb character={char} size="sm" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-bold text-[#F6F3EC]">
+                                {char.name}
+                              </span>
+                              <span className="block truncate text-[10px] text-[#C4CADB]">
+                                {char.origin}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : null}
@@ -1044,7 +1180,7 @@ export function ProfileStudioModal({
               nickname={nickname}
               sigilId={sigilId}
               discordConnected={discordConnected}
-              catalog={oshiCatalog}
+              catalog={resolvedOshiPool}
               config={config}
             />
           </div>
@@ -1112,11 +1248,12 @@ export function UserProfileFullPage({
   const banner =
     PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
   const oshiSource = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
-  const oshiList: PreviewCharacter[] = oshiCharactersOverride
-    ? oshiCharactersOverride
-    : config.oshiIds
-        .map((oid) => oshiSource.find((c) => c.id === oid))
-        .filter((c): c is PreviewCharacter => Boolean(c));
+  const oshiById = new Map<string, PreviewCharacter>();
+  for (const c of oshiSource) oshiById.set(c.id, c);
+  for (const c of oshiCharactersOverride ?? []) oshiById.set(c.id, c);
+  const oshiList: PreviewCharacter[] = config.oshiIds
+    .map((oid) => oshiById.get(oid))
+    .filter((c): c is PreviewCharacter => Boolean(c));
 
   const displayName = nickname.trim() || "Sensei";
   const slug =

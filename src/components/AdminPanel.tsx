@@ -23,7 +23,7 @@ import {
   SearchGlassIcon,
   ToriiCrestIcon,
 } from "./Icons";
-import { RevealedIdentityCard } from "./StudentTarotCard";
+import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
 
 interface AdminCurrentUser {
   id: string;
@@ -71,6 +71,7 @@ export default function AdminPanel({
   const [liveUsers, setLiveUsers] = useState<LiveManagedUser[]>([]);
   const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[]>([]);
   const [liveTotalCharacters, setLiveTotalCharacters] = useState(0);
+  const [catalogSearch, setCatalogSearch] = useState("");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [liveBusy, setLiveBusy] = useState(false);
 
@@ -161,6 +162,36 @@ export default function AdminPanel({
       cancelled = true;
     };
   }, [isLiveMode, isAuthorized]);
+
+  // Live search inside Admin Neon catalog (scales across 2,111+ characters)
+  useEffect(() => {
+    if (!isLiveMode || !isAuthorized || !hydrated) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams();
+      if (catalogSearch.trim()) params.set("search", catalogSearch.trim());
+      params.set("limit", "30");
+      fetch(`/api/characters?${params.toString()}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then(
+          (data: {
+            characters?: PreviewCharacter[];
+            totalInDatabase?: number;
+          }) => {
+            if (cancelled) return;
+            setLiveCatalog(data.characters ?? []);
+            if (typeof data.totalInDatabase === "number") {
+              setLiveTotalCharacters(data.totalInDatabase);
+            }
+          }
+        )
+        .catch(() => {});
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isLiveMode, isAuthorized, hydrated, catalogSearch]);
 
   const currentUserSlug = isLiveMode
     ? currentUser?.usernameSlug || "sensei"
@@ -1178,48 +1209,72 @@ export default function AdminPanel({
                 </form>
               </div>
 
-              {/* Added Custom Characters List */}
+              {/* Live Database Catalog Browser & Delete */}
               <div className="panel-soft rounded-3xl p-6 lg:col-span-5">
                 <h2 className="font-display text-xl font-extrabold">
-                  Karakter Tambahan Admin ({customOnlyCatalog.length})
+                  {isLiveMode
+                    ? `Katalog Database (${liveTotalCharacters})`
+                    : `Karakter Tambahan Admin (${customOnlyCatalog.length})`}
                 </h2>
                 <p className="mt-1 text-xs text-[#C4CADB]">
-                  Katalog bawaan berisi {PREVIEW_CHARACTERS.length} karakter.
-                  Karakter yang kamu import dari AniList atau tambah manual
-                  langsung muncul di Pilih Kartu.
+                  {isLiveMode
+                    ? "Cari karakter yang sudah masuk Neon.tech untuk dicek atau dihapus."
+                    : `Katalog preview berisi ${PREVIEW_CHARACTERS.length} karakter contoh.`}
                 </p>
 
-                {customOnlyCatalog.length === 0 ? (
+                {isLiveMode ? (
+                  <div className="mt-3">
+                    <label htmlFor="admin-db-search" className="sr-only">
+                      Cari karakter di database Neon
+                    </label>
+                    <input
+                      id="admin-db-search"
+                      type="search"
+                      value={catalogSearch}
+                      onChange={(e) => setCatalogSearch(e.target.value)}
+                      placeholder="Cari karakter di Neon.tech..."
+                      className="min-h-[42px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-xs text-[#F6F3EC] ring-1 ring-white/15"
+                    />
+                  </div>
+                ) : null}
+
+                {(isLiveMode ? liveCatalog : customOnlyCatalog).length === 0 ? (
                   <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
-                    Belum ada karakter tambahan. Coba cari karakter di AniList
-                    di atas lalu klik + Tambah ke Katalog.
+                    {isLiveMode
+                      ? "Tidak ada karakter yang cocok di database."
+                      : "Belum ada karakter tambahan. Coba cari karakter di AniList di atas lalu klik + Tambah ke Katalog."}
                   </p>
                 ) : (
-                  <ul className="mt-4 space-y-2">
-                    {customOnlyCatalog.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl bg-[#0D111C]/80 px-3.5 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#F6F3EC]">
-                            {item.name}
-                          </p>
-                          <p className="truncate text-xs text-[#C4CADB]">
-                            {item.mediaType} · {item.origin} · RT{" "}
-                            {item.previewRating}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={liveBusy}
-                          onClick={() => handleRemoveCustomCharacter(item.id)}
-                          className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C] disabled:opacity-50"
+                  <ul className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
+                    {(isLiveMode ? liveCatalog : customOnlyCatalog).map(
+                      (item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#0D111C]/80 px-3 py-2"
                         >
-                          Hapus
-                        </button>
-                      </li>
-                    ))}
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <CharacterThumb character={item} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                                {item.name}
+                              </p>
+                              <p className="truncate text-xs text-[#C4CADB]">
+                                {item.mediaType} · {item.origin} · RT{" "}
+                                {item.previewRating}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={liveBusy}
+                            onClick={() => handleRemoveCustomCharacter(item.id)}
+                            className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C] disabled:opacity-50"
+                          >
+                            Hapus
+                          </button>
+                        </li>
+                      )
+                    )}
                   </ul>
                 )}
               </div>

@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUser } from "@/lib/auth";
-import { getBackendEnvStatus, getSql } from "@/lib/db";
+import {
+  getBackendEnvStatus,
+  getSql,
+  mapDbCharacter,
+  type DbCharacterRow,
+} from "@/lib/db";
 import { sanitizeProfileConfigPayload } from "@/lib/room-helpers";
 
 const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
@@ -38,10 +44,29 @@ export async function GET() {
       points: number;
     }>;
 
+    let oshiCharacters: PreviewCharacter[] = [];
+    const oshiIds = Array.isArray(user?.profileConfig?.oshiIds)
+      ? (user.profileConfig.oshiIds as unknown[]).filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
+    if (oshiIds.length > 0) {
+      const charRows = (await sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+        FROM characters
+        WHERE id = ANY(${oshiIds})
+      `) as DbCharacterRow[];
+      const byId = new Map(charRows.map((r) => [r.id, mapDbCharacter(r)]));
+      oshiCharacters = oshiIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PreviewCharacter => Boolean(c));
+    }
+
     return NextResponse.json({
       mode: "live",
       env,
-      user,
+      user: user ? { ...user, oshiCharacters } : null,
       leaderboard: leaderboardRows.map((row, idx) => ({
         rank: idx + 1,
         slug: row.username_slug,
@@ -117,7 +142,27 @@ export async function PATCH(request: NextRequest) {
     `;
 
     const updated = await getCurrentUser();
-    return NextResponse.json({ user: updated });
+    let oshiCharacters: PreviewCharacter[] = [];
+    const updatedOshiIds = Array.isArray(updated?.profileConfig?.oshiIds)
+      ? (updated.profileConfig.oshiIds as unknown[]).filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
+    if (updatedOshiIds.length > 0) {
+      const charRows = (await sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+        FROM characters
+        WHERE id = ANY(${updatedOshiIds})
+      `) as DbCharacterRow[];
+      const byId = new Map(charRows.map((r) => [r.id, mapDbCharacter(r)]));
+      oshiCharacters = updatedOshiIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PreviewCharacter => Boolean(c));
+    }
+    return NextResponse.json({
+      user: updated ? { ...updated, oshiCharacters } : null,
+    });
   } catch {
     return NextResponse.json(
       { error: "Gagal memperbarui profil." },

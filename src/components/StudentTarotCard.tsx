@@ -162,10 +162,12 @@ export function RevealedIdentityCard({
   size = "md",
 }: RevealedCardProps) {
   const palette = FULL_ART_BACKDROP[character.mediaType];
+  const aniMatch = character.id.match(/^ani-(\d+)$/);
   const catalogNum =
     PREVIEW_CHARACTERS.findIndex((c) => c.id === character.id) + 1;
-  const formattedNum =
-    catalogNum > 0
+  const formattedNum = aniMatch
+    ? `#${aniMatch[1]}`
+    : catalogNum > 0
       ? `${String(catalogNum).padStart(2, "0")}/${PREVIEW_CHARACTERS.length}`
       : "DB";
 

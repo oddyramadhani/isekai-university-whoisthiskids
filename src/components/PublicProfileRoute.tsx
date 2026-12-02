@@ -235,11 +235,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             points={liveProfile.points}
             canEdit={liveIsOwner}
             catalog={liveCatalog}
-            oshiCharactersOverride={
-              liveIsOwner && liveCatalog.length > 0
-                ? undefined
-                : liveProfile.oshiCharacters
-            }
+            oshiCharactersOverride={liveProfile.oshiCharacters}
             config={draftConfig}
             onOpenStudio={liveIsOwner ? () => setStudioOpen(true) : undefined}
             onToggleDiscord={liveIsOwner ? handleLiveLogout : undefined}
@@ -257,6 +253,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             onChangeSigil={setDraftSigil}
             discordConnected={true}
             catalog={liveCatalog}
+            initialOshiCharacters={liveProfile.oshiCharacters}
             config={draftConfig}
             onChangeConfig={setDraftConfig}
           />
