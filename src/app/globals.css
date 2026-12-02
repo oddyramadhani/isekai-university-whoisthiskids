@@ -212,13 +212,58 @@
   display: inline-block;
   transform: translateX(0);
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 .group\/card:hover .tcg-name-track[data-overflow="true"],
 .group\/card:focus-within .tcg-name-track[data-overflow="true"] {
+  will-change: transform;
   transform: translateX(var(--marquee-shift, 0px));
   transition: transform var(--marquee-duration, 2.2s) linear 0.15s;
+}
+
+/* Hover-only utility icons (Profile banner Back/Copy, Hero Shuffle, Lobby Kick) */
+.hover-reveal {
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.hover-zone:hover .hover-reveal,
+.hover-zone:focus-within .hover-reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .hover-reveal {
+    opacity: 0.92;
+    transform: none;
+  }
+}
+
+/* Lobby Banner Pennant party cards + matching heraldic READY crest */
+.party-card-shell {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.party-card-shell:hover {
+  transform: translateY(-4px);
+}
+
+.shape-pennant {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 32px), 50% 100%, 0 calc(100% - 32px));
+}
+
+.pennant-crest {
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 26px),
+    50% 100%,
+    0 calc(100% - 26px),
+    0 10px
+  );
 }
 
 .group\/card:hover .tcg-name-fade,

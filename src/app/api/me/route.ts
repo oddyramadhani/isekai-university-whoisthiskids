@@ -28,7 +28,8 @@ export async function GET() {
     const [user, rawLeaderboard] = await Promise.all([
       getCurrentUser(),
       sql`
-        SELECT username_slug, nickname, sigil_id, granted_title, wins, points
+        SELECT username_slug, nickname, sigil_id, granted_title, wins, points,
+               profile_config->>'avatarImageUrl' AS avatar_url
         FROM users
         WHERE points > 0 OR wins > 0
         ORDER BY points DESC, wins DESC, updated_at ASC
@@ -42,6 +43,7 @@ export async function GET() {
       granted_title: string | null;
       wins: number;
       points: number;
+      avatar_url: string | null;
     }>;
 
     let oshiCharacters: PreviewCharacter[] = [];
@@ -75,6 +77,7 @@ export async function GET() {
         grantedTitle: row.granted_title ?? "",
         wins: Number(row.wins) || 0,
         points: Number(row.points) || 0,
+        avatarImageUrl: row.avatar_url ?? "",
       })),
     });
   } catch (err) {

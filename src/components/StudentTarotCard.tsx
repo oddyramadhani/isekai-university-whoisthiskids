@@ -510,7 +510,7 @@ const BANNER_TYPE_BADGE: Record<
   "anime-japan": { code: "ANIME", color: "#68B5F0" },
   "game-anime": { code: "GAME", color: "#F0C457" },
   vtuber: { code: "VTUBER", color: "#41DFB3" },
-  "meme-anime": { code: "MEME", color: "#F28FB0" },
+  "meme-anime": { code: "ANIME", color: "#68B5F0" },
 };
 
 /**

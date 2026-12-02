@@ -17,19 +17,23 @@ export default async function HomePage() {
   let initialLiveUser: LiveUserDTO | null = null;
   let initialLiveLeaderboard: LiveLeaderboardRow[] = [];
   let initialLiveCatalog: PreviewCharacter[] = [];
+  let initialTotalCharacters = 0;
 
   try {
     const [user, chars, rawLeaderboard] = await Promise.all([
       getCurrentUser(),
       getCachedDbCharacters(),
       sql`
-        SELECT username_slug, nickname, sigil_id, granted_title, wins, points
+        SELECT username_slug, nickname, sigil_id, granted_title, wins, points,
+               profile_config->>'avatarImageUrl' AS avatar_url
         FROM users
         WHERE points > 0 OR wins > 0
         ORDER BY points DESC, wins DESC, updated_at ASC
         LIMIT 10
       `,
     ]);
+
+    initialTotalCharacters = chars.length;
 
     const oshiIds = Array.isArray(user?.profileConfig?.oshiIds)
       ? (user.profileConfig.oshiIds as unknown[]).filter(
@@ -66,6 +70,7 @@ export default async function HomePage() {
       granted_title: string | null;
       wins: number;
       points: number;
+      avatar_url: string | null;
     }>;
 
     initialLiveLeaderboard = leaderboardRows.map((row, idx) => ({
@@ -76,6 +81,7 @@ export default async function HomePage() {
       grantedTitle: row.granted_title ?? "",
       wins: Number(row.wins) || 0,
       points: Number(row.points) || 0,
+      avatarImageUrl: row.avatar_url ?? "",
     }));
   } catch (err) {
     console.error("[HomePage SSR]", err);
@@ -87,6 +93,7 @@ export default async function HomePage() {
       initialLiveUser={initialLiveUser}
       initialLiveLeaderboard={initialLiveLeaderboard}
       initialLiveCatalog={initialLiveCatalog}
+      initialTotalCharacters={initialTotalCharacters}
     />
   );
 }

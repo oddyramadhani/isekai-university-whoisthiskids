@@ -9,10 +9,13 @@ import {
 import { SafeBBCodeView } from "@/lib/safe-bbcode";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import {
+  CheckSealIcon,
+  ChevronLeftIcon,
   CopyDocIcon,
   CrossSealIcon,
   DiscordMarkIcon,
   QuillNoteIcon,
+  UserProfileIcon,
 } from "./Icons";
 import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
 
@@ -220,8 +223,6 @@ export function UserProfileCard({
     .filter((c): c is PreviewCharacter => Boolean(c));
 
   const displayName = nickname.trim() || "Sensei";
-  const isCompact = config.layout === "compact-card";
-  const isSpotlight = config.layout === "oshi-spotlight";
   const safeBannerUrl = sanitizeBannerUrl(config.bannerImageUrl);
   const safeAvatarUrl = sanitizeBannerUrl(config.avatarImageUrl);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
@@ -235,245 +236,221 @@ export function UserProfileCard({
     setAvatarImgFailed(false);
   }, [safeAvatarUrl]);
 
-  function renderBlock(blockId: ProfileBlockId) {
-    if (blockId === "bio") {
-      return (
-        <div
-          key="bio"
-          className="rounded-2xl bg-[var(--bg-canvas)]/70 p-3.5 ring-1 ring-white/8"
-        >
-          {config.bioBBCode.trim() ? (
-            <SafeBBCodeView text={config.bioBBCode} />
-          ) : (
-            <p className="text-xs italic text-[#C4CADB]">
-              Belum ada bio. Klik Kustomisasi untuk menulis bio BBCode.
-            </p>
-          )}
-        </div>
-      );
-    }
-
-    if (blockId === "oshi") {
-      return (
-        <div key="oshi" className="space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
-            Oshi Showcase ({oshiList.length}/3)
-          </p>
-          {oshiList.length === 0 ? (
-            <p className="rounded-xl bg-[var(--bg-canvas)]/60 px-3 py-2 text-xs text-[#C4CADB]">
-              Belum memilih karakter Oshi.
-            </p>
-          ) : (
-            <div
-              className={`grid gap-2 ${
-                isSpotlight ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3"
-              }`}
-            >
-              {oshiList.map((char) => (
-                <div
-                  key={char.id}
-                  className="flex items-center gap-2 rounded-2xl bg-[var(--bg-canvas)]/80 px-2.5 py-2 ring-1 ring-white/10"
-                >
-                  <CharacterThumb character={char} size="sm" />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-[#F6F3EC]">
-                      {char.name}
-                    </p>
-                    <p className="truncate text-[10px] text-[#C4CADB]">
-                      {char.origin}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    if (blockId === "tags") {
-      if (config.tags.length === 0) return null;
-      return (
-        <div key="tags" className="flex flex-wrap gap-1.5">
-          {config.tags.map((tag) => (
-            <span
-              key={tag}
-              style={{
-                borderColor: `${config.accentColor}66`,
-                color: config.accentColor,
-              }}
-              className="rounded-full border bg-[var(--bg-canvas)]/75 px-2.5 py-0.5 text-[11px] font-bold"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      );
-    }
-
-    if (blockId === "stats") {
-      return (
-        <div
-          key="stats"
-          className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--bg-canvas)]/70 p-3 text-center ring-1 ring-white/8"
-        >
-          <div>
-            <p
-              style={{ color: config.accentColor }}
-              className="font-display text-base font-extrabold tabular-nums"
-            >
-              {wins}
-            </p>
-            <p className="text-[10px] text-[#C4CADB]">Total Menang</p>
-          </div>
-          <div>
-            <p className="font-display text-base font-extrabold tabular-nums text-[#F6F3EC]">
-              {points} pt
-            </p>
-            <p className="text-[10px] text-[#C4CADB]">Skor Neon</p>
-          </div>
-          <div>
-            <p className="font-display text-base font-extrabold text-[#F6F3EC]">
-              {sigil.shortLabel}
-            </p>
-            <p className="text-[10px] text-[#C4CADB]">Fakultas</p>
-          </div>
-        </div>
-      );
-    }
-
-    return null;
-  }
+  const showBio = config.blocks.some((b) => b.id === "bio" && b.enabled);
+  const showOshi = config.blocks.some((b) => b.id === "oshi" && b.enabled);
+  const showTags = config.blocks.some((b) => b.id === "tags" && b.enabled);
+  const showStats = config.blocks.some((b) => b.id === "stats" && b.enabled);
 
   return (
-    <div
+    <article
       id={id}
-      style={{
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 38px rgba(0,0,0,0.34)`,
-      }}
-      className="panel-soft scroll-mt-24 overflow-hidden rounded-3xl"
+      className="panel-soft flex h-full scroll-mt-24 flex-col overflow-hidden rounded-3xl ring-1 ring-white/8"
     >
-      {/* Dynamic Banner Area (Optional HTTPS Image with Dark Scrim + Preset Fallback) */}
+      {/* Slim Banner Top (with dark bottom blend) */}
       <div
         style={{ background: banner.background }}
-        className={`relative overflow-hidden px-5 ${isCompact ? "py-4" : "pb-5 pt-6"}`}
+        className="relative h-24 w-full shrink-0 overflow-hidden"
       >
         {safeBannerUrl && !bannerImgFailed ? (
-          <>
-            <img
-              src={safeBannerUrl}
-              alt=""
-              width={640}
-              height={180}
-              referrerPolicy="no-referrer"
-              onError={() => setBannerImgFailed(true)}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/90 via-[#0B0F1A]/65 to-[#0B0F1A]/45"
-            />
-          </>
+          <img
+            src={safeBannerUrl}
+            alt=""
+            width={640}
+            height={160}
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
         ) : null}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-[var(--bg-surface)]/30 to-transparent"
+        />
+      </div>
 
-        <div className="relative z-10 flex items-center gap-3.5">
-          <span
-            style={{
-              borderColor: config.accentColor,
-              color: config.accentColor,
-            }}
-            className="relative flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 bg-[#0B0F1A]/85 font-display text-2xl font-extrabold shadow-md"
-          >
-            {safeAvatarUrl && !avatarImgFailed ? (
-              <img
-                src={safeAvatarUrl}
-                alt={displayName}
-                width={52}
-                height={52}
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarImgFailed(true)}
-                className="h-full w-full object-cover"
-              />
+      {/* osu!-Style Body: Clickable PFP & Name open full profile directly (no separate Profil button) */}
+      <div className="relative z-10 flex flex-1 flex-col justify-between px-5 pb-5">
+        <div>
+          <div className="-mt-10 flex items-end gap-3.5">
+            {onOpenProfilePage ? (
+              <button
+                type="button"
+                onClick={onOpenProfilePage}
+                title={`Lihat profil ${displayName}`}
+                aria-label={`Buka profil ${displayName}`}
+                style={{
+                  borderColor: "var(--bg-surface)",
+                  color: config.accentColor,
+                }}
+                className="group relative flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-2xl font-extrabold shadow-xl transition-transform duration-200 hover:scale-105 hover:ring-2 hover:ring-[#F0C457]"
+              >
+                {safeAvatarUrl && !avatarImgFailed ? (
+                  <img
+                    src={safeAvatarUrl}
+                    alt={displayName}
+                    width={68}
+                    height={68}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarImgFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  sigil.kanji
+                )}
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                  <UserProfileIcon className="h-5 w-5 text-[#F0C457]" />
+                </span>
+              </button>
             ) : (
-              sigil.kanji
+              <span
+                style={{
+                  borderColor: "var(--bg-surface)",
+                  color: config.accentColor,
+                }}
+                className="flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-2xl font-extrabold shadow-xl"
+              >
+                {safeAvatarUrl && !avatarImgFailed ? (
+                  <img
+                    src={safeAvatarUrl}
+                    alt={displayName}
+                    width={68}
+                    height={68}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarImgFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  sigil.kanji
+                )}
+              </span>
             )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate font-display text-xl font-extrabold text-[#FFFFFF]">
-                {displayName}
-              </h2>
+
+            <div className="min-w-0 pb-1">
+              {onOpenProfilePage ? (
+                <button
+                  type="button"
+                  onClick={onOpenProfilePage}
+                  className="block max-w-full truncate font-display text-lg font-extrabold text-[#FFFFFF] transition-colors hover:text-[#F0C457]"
+                >
+                  {displayName}
+                </button>
+              ) : (
+                <h2 className="truncate font-display text-lg font-extrabold text-[#FFFFFF]">
+                  {displayName}
+                </h2>
+              )}
               {config.customTitle.trim() ? (
                 <span
                   style={{
                     backgroundColor: config.accentColor,
                     color: "#0D111C",
                   }}
-                  className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+                  className="mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
                 >
                   {config.customTitle.trim()}
                 </span>
-              ) : null}
+              ) : (
+                <p className="mt-0.5 text-[11px] font-semibold text-[#C4CADB]">
+                  {discordConnected && discordLabel
+                    ? discordLabel
+                    : sigil.faculty}
+                </p>
+              )}
             </div>
-            <p className="mt-0.5 text-xs font-medium text-[#E3E7F2]">
-              {discordConnected
-                ? `Discord${discordLabel ? ` (${discordLabel})` : ""} · ${sigil.faculty}`
-                : `Tamu · ${sigil.faculty}`}
-            </p>
           </div>
+
+          {showBio ? (
+            <div className="mt-3.5 text-xs leading-relaxed text-[#C4CADB]">
+              {config.bioBBCode.trim() ? (
+                <SafeBBCodeView text={config.bioBBCode} />
+              ) : (
+                <p className="italic text-[#9CA8C2]">Belum ada bio profil.</p>
+              )}
+            </div>
+          ) : null}
+
+          {showOshi && oshiList.length > 0 ? (
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {oshiList.slice(0, 3).map((char) => (
+                <div
+                  key={char.id}
+                  className="flex flex-col items-center gap-1.5 rounded-xl bg-[var(--bg-canvas)]/80 px-2 py-2.5 text-center ring-1 ring-white/8"
+                >
+                  <CharacterThumb character={char} size="sm" />
+                  <span className="w-full truncate text-[11px] font-bold text-[#F6F3EC]">
+                    {char.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {showStats ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-xl bg-[var(--bg-canvas)]/75 py-2 ring-1 ring-white/8">
+                <p
+                  style={{ color: config.accentColor }}
+                  className="font-display text-sm font-extrabold tabular-nums"
+                >
+                  {wins}
+                </p>
+                <p className="text-[10px] text-[#C4CADB]">Menang</p>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-canvas)]/75 py-2 ring-1 ring-white/8">
+                <p className="font-display text-sm font-extrabold tabular-nums text-[#F6F3EC]">
+                  {points} pt
+                </p>
+                <p className="text-[10px] text-[#C4CADB]">Poin</p>
+              </div>
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      {/* Modular User-Ordered Content Blocks */}
-      <div className="space-y-3.5 p-5">
-        {config.blocks
-          .filter((block) => block.enabled)
-          .map((block) => renderBlock(block.id))}
+        <div className="mt-4 space-y-3">
+          {showTags && config.tags.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-white/8 pt-3.5">
+              {config.tags.map((tag) => (
+                <span
+                  key={tag}
+                  style={{
+                    borderColor: `${config.accentColor}66`,
+                    color: config.accentColor,
+                  }}
+                  className="rounded-full border bg-[var(--bg-canvas)]/80 px-2.5 py-0.5 text-[11px] font-bold"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
-        {onOpenStudio || onToggleDiscord || onOpenProfilePage ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5">
-            {onToggleDiscord ? (
-              <button
-                type="button"
-                onClick={onToggleDiscord}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${
-                  discordConnected
-                    ? "bg-[#41DFB3]/16 text-[#41DFB3] ring-1 ring-[#41DFB3]/50"
-                    : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/18 hover:bg-white/16"
-                }`}
-              >
-                <DiscordMarkIcon className="h-3.5 w-3.5" />
-                {discordConnected ? "Discord Aktif" : "Login Discord"}
-              </button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-2">
+          {(!discordConnected && onToggleDiscord) || onOpenStudio ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 border-t border-white/8 pt-3">
+              {!discordConnected && onToggleDiscord ? (
+                <button
+                  type="button"
+                  onClick={onToggleDiscord}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/16 transition-colors hover:bg-[#41DFB3] hover:text-[#091512]"
+                >
+                  <DiscordMarkIcon className="h-3.5 w-3.5" />
+                  Login Discord
+                </button>
+              ) : null}
               {onOpenStudio ? (
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#F0C457] px-3.5 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
                 >
                   <QuillNoteIcon className="h-3.5 w-3.5" />
                   Kustomisasi
                 </button>
               ) : null}
-              {onOpenProfilePage ? (
-                <button
-                  type="button"
-                  onClick={onOpenProfilePage}
-                  className="inline-flex min-h-[38px] items-center rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] transition-all hover:bg-[#f7d57b]"
-                >
-                  Lihat Profil
-                </button>
-              ) : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -1291,84 +1268,74 @@ export function UserProfileFullPage({
   }
 
   return (
-    <section className="space-y-6">
-      {/* Top Breadcrumb Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="min-h-[40px] rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-white/18"
-        >
-          Kembali ke Beranda
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopyProfileLink}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#C4CADB] ring-1 ring-white/15 hover:text-[#F6F3EC]"
-          >
-            <CopyDocIcon className="h-3.5 w-3.5 text-[#F0C457]" />
-            {copiedLink ? "Link Tersalin!" : `Salin ${sharePath}`}
-          </button>
-          {canEdit && onOpenStudio ? (
-            <button
-              type="button"
-              onClick={onOpenStudio}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
-            >
-              <QuillNoteIcon className="h-3.5 w-3.5" />
-              Edit di Profile Studio
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Full-Width Hero Banner + Large Avatar Header */}
-      <div className="panel-soft overflow-hidden rounded-3xl">
+    <section>
+      {/* Unified Compact Profile Sheet (Banner + Header + Bio/Oshi + Minat/Stats fused seamlessly) */}
+      <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
+        {/* Banner with Hover-Only Back (top-left) & Icon-Only Copy Link (top-right) */}
         <div
           style={{ background: banner.background }}
-          className="relative h-44 w-full overflow-hidden sm:h-56"
+          className="hover-zone relative h-48 w-full overflow-hidden sm:h-56"
         >
           {safeBannerUrl && !bannerImgFailed ? (
-            <>
-              <img
-                src={safeBannerUrl}
-                alt=""
-                width={1200}
-                height={260}
-                referrerPolicy="no-referrer"
-                onError={() => setBannerImgFailed(true)}
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/90 via-[#0B0F1A]/35 to-transparent"
-              />
-            </>
-          ) : (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/75 via-transparent to-transparent"
+            <img
+              src={safeBannerUrl}
+              alt=""
+              width={1200}
+              height={260}
+              referrerPolicy="no-referrer"
+              onError={() => setBannerImgFailed(true)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
             />
-          )}
+          ) : null}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-[var(--bg-surface)]/35 to-black/20"
+          />
+
+          <div className="hover-reveal absolute inset-x-4 top-4 z-10 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onBackHome}
+              aria-label="Kembali ke Beranda"
+              title="Kembali ke Beranda"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-[#F6F3EC] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/80"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyProfileLink}
+              aria-label={copiedLink ? "Link profil tersalin" : `Salin link ${sharePath}`}
+              title={copiedLink ? "Link tersalin" : `Salin link ${sharePath}`}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-[#41DFB3] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/80"
+            >
+              {copiedLink ? (
+                <CheckSealIcon className="h-4 w-4" />
+              ) : (
+                <CopyDocIcon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
 
-        <div className="relative px-6 pb-6">
-          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-wrap items-end gap-4">
+        {/* Overlapping Avatar + Name + Custom Title + Pencil-Only Edit Icon */}
+        <div className="relative z-10 px-5 pb-5 sm:px-7">
+          <div className="-mt-12 flex items-end justify-between gap-4">
+            <div className="flex min-w-0 items-end gap-4">
               <div
                 style={{
-                  borderColor: config.accentColor,
+                  borderColor: "var(--bg-surface)",
                   color: config.accentColor,
                 }}
-                className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl border-4 bg-[#0B0F1A] font-display text-4xl font-extrabold shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
+                className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-3xl font-extrabold shadow-xl"
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
                     src={safeAvatarUrl}
                     alt={displayName}
-                    width={96}
-                    height={96}
+                    width={84}
+                    height={84}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarImgFailed(true)}
                     className="h-full w-full object-cover"
@@ -1378,171 +1345,150 @@ export function UserProfileFullPage({
                 )}
               </div>
 
-              <div className="pb-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-display text-3xl font-extrabold text-[#F6F3EC] sm:text-4xl">
-                    {displayName}
-                  </h1>
-                  {config.customTitle.trim() ? (
-                    <span
-                      style={{
-                        backgroundColor: config.accentColor,
-                        color: "#0D111C",
-                      }}
-                      className="rounded-full px-3 py-1 text-xs font-extrabold"
-                    >
-                      {config.customTitle.trim()}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-1 text-xs font-medium text-[#C4CADB] sm:text-sm">
-                  {discordConnected
-                    ? `Terhubung Discord${discordLabel ? ` (${discordLabel})` : ""} · ${sigil.faculty}`
-                    : `Akun Tamu · ${sigil.faculty}`}{" "}
-                  · <span className="text-[#F0C457]">{sharePath}</span>
-                </p>
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5 pb-1.5">
+                <h1 className="truncate font-display text-2xl font-extrabold text-[#F6F3EC] sm:text-3xl">
+                  {displayName}
+                </h1>
+                {config.customTitle.trim() ? (
+                  <span
+                    style={{
+                      backgroundColor: config.accentColor,
+                      color: "#0D111C",
+                    }}
+                    className="rounded-full px-3 py-0.5 text-xs font-extrabold"
+                  >
+                    {config.customTitle.trim()}
+                  </span>
+                ) : null}
               </div>
             </div>
 
-            {canEdit && onToggleDiscord ? (
-              <button
-                type="button"
-                onClick={onToggleDiscord}
-                className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
-                  discordConnected
-                    ? "bg-[#41DFB3] text-[#0B1512]"
-                    : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/20 hover:bg-white/16"
-                }`}
-              >
-                <DiscordMarkIcon className="h-4 w-4" />
-                {discordConnected ? "Discord Aktif" : "Hubungkan Discord"}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+            <div className="mb-1 flex shrink-0 items-center gap-2">
+              {!discordConnected && canEdit && onToggleDiscord ? (
+                <button
+                  type="button"
+                  onClick={onToggleDiscord}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-[#41DFB3] hover:text-[#091512]"
+                >
+                  <DiscordMarkIcon className="h-3.5 w-3.5" />
+                  Login Discord
+                </button>
+              ) : null}
 
-      {/* Main Profile Content Grid */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left 8 Cols: Spacious Bio BBCode + Full-Art TCG Oshi Showcase */}
-        <div className="space-y-6 lg:col-span-8">
-          <div className="panel-soft rounded-3xl p-6">
-            <h2 className="font-display text-xl font-extrabold text-[#F6F3EC]">
-              Tentang {displayName}
-            </h2>
-            <div className="mt-3 rounded-2xl bg-[var(--bg-canvas)]/70 p-4 ring-1 ring-white/8">
-              {config.bioBBCode.trim() ? (
-                <SafeBBCodeView text={config.bioBBCode} />
-              ) : (
-                <p className="text-xs italic text-[#C4CADB]">
-                  Bio masih kosong. Klik Edit di Profile Studio untuk menulis
-                  bio BBCode.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="panel-soft rounded-3xl p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-              <div>
-                <h2 className="font-display text-xl font-extrabold text-[#F6F3EC]">
-                  Pajangan Kartu Oshi ({oshiList.length}/3)
-                </h2>
-                <p className="text-xs text-[#C4CADB]">
-                  Karakter favorit dari database yang dipajang dalam format
-                  Full-Art TCG.
-                </p>
-              </div>
               {canEdit && onOpenStudio ? (
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
+                  aria-label="Edit Profile Studio"
+                  title="Edit Profile Studio"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white/8 text-[#F0C457] ring-1 ring-white/14 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
                 >
-                  Ganti Oshi
+                  <QuillNoteIcon className="h-4 w-4" />
                 </button>
               ) : null}
             </div>
-
-            {oshiList.length === 0 ? (
-              <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-6 text-center text-sm text-[#C4CADB]">
-                Belum ada Oshi yang dipajang. Pilih hingga 3 karakter di Profile
-                Studio.
-              </p>
-            ) : (
-              <div className="flex flex-wrap items-start justify-center gap-5 sm:justify-start">
-                {oshiList.map((char) => (
-                  <RevealedIdentityCard
-                    key={char.id}
-                    character={char}
-                    size="sm"
-                  />
-                ))}
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Right 4 Cols: Tags, Stats & Match History (Preview) */}
-        <aside className="space-y-6 lg:col-span-4">
-          <div className="panel-soft rounded-3xl p-6">
-            <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
-              Minat & Identitas
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {config.tags.length > 0 ? (
-                config.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    style={{
-                      borderColor: `${config.accentColor}66`,
-                      color: config.accentColor,
-                    }}
-                    className="rounded-full border bg-[var(--bg-canvas)]/80 px-3 py-1 text-xs font-bold"
-                  >
-                    #{tag}
-                  </span>
-                ))
-              ) : (
-                <p className="text-xs text-[#C4CADB]">Belum ada tag minat.</p>
-              )}
+        {/* Attached 8/4 Body Separated by Crisp Hairlines */}
+        <div className="grid border-t border-white/8 lg:grid-cols-12">
+          {/* Left 8 Cols: Bio + Pajangan Kartu Oshi */}
+          <div className="divide-y divide-white/8 lg:col-span-8">
+            <div className="px-5 py-5 sm:px-7">
+              <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                Tentang {displayName}
+              </h2>
+              <div className="mt-2.5 text-sm text-[#C4CADB]">
+                {config.bioBBCode.trim() ? (
+                  <SafeBBCodeView text={config.bioBBCode} />
+                ) : (
+                  <p className="text-xs italic text-[#9CA8C2]">
+                    Bio masih kosong.
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-[var(--bg-canvas)]/75 p-3.5 text-center ring-1 ring-white/8">
+            <div className="px-5 py-5 sm:px-7">
+              <div className="flex items-center justify-between gap-2 pb-4">
+                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                  Pajangan Kartu Oshi
+                </h2>
+                {canEdit && onOpenStudio ? (
+                  <button
+                    type="button"
+                    onClick={onOpenStudio}
+                    className="min-h-[36px] rounded-full bg-white/8 px-3.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/12 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                  >
+                    Ganti Oshi
+                  </button>
+                ) : null}
+              </div>
+
+              {oshiList.length === 0 ? (
+                <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-5 text-center text-xs text-[#C4CADB]">
+                  Belum ada karakter Oshi yang dipajang.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-3">
+                  {oshiList.map((char) => (
+                    <RevealedIdentityCard
+                      key={char.id}
+                      character={char}
+                      size="sm"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right 4 Cols: Minat & Statistik */}
+          <aside className="space-y-5 border-t border-white/8 bg-[var(--bg-canvas)]/35 px-5 py-5 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+            <div>
+              <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                Minat &amp; Identitas
+              </h2>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {config.tags.length > 0 ? (
+                  config.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      style={{
+                        borderColor: `${config.accentColor}66`,
+                        color: config.accentColor,
+                      }}
+                      className="rounded-full border bg-[var(--bg-canvas)]/85 px-3 py-1 text-xs font-bold"
+                    >
+                      #{tag}
+                    </span>
+                  ))
+                ) : (
+                  <p className="text-xs text-[#9CA8C2]">Belum ada tag minat.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-center">
+              <div className="rounded-2xl bg-[var(--bg-canvas)]/85 p-3.5 ring-1 ring-white/8">
                 <p
                   style={{ color: config.accentColor }}
-                  className="font-display text-xl font-extrabold tabular-nums"
+                  className="font-display text-2xl font-extrabold tabular-nums"
                 >
                   {wins}
                 </p>
-                <p className="text-[11px] text-[#C4CADB]">Total Menang</p>
+                <p className="text-xs text-[#C4CADB]">Menang</p>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-canvas)]/75 p-3.5 text-center ring-1 ring-white/8">
-                <p className="font-display text-xl font-extrabold tabular-nums text-[#F6F3EC]">
+              <div className="rounded-2xl bg-[var(--bg-canvas)]/85 p-3.5 ring-1 ring-white/8">
+                <p className="font-display text-2xl font-extrabold tabular-nums text-[#F6F3EC]">
                   {points} pt
                 </p>
-                <p className="text-[11px] text-[#C4CADB]">Poin Musim</p>
+                <p className="text-xs text-[#C4CADB]">Poin</p>
               </div>
             </div>
-            <p className="mt-3 text-[11px] text-[#C4CADB]">
-              Statistik & riwayat ronde akan terisi otomatis dari Neon.tech
-              begitu login Discord aktif.
-            </p>
-          </div>
-
-          <div className="panel-soft rounded-3xl p-6">
-            <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
-              Info Media Profil
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#C4CADB]">
-              Foto profil dan banner halaman ini diambil langsung dari link URL{" "}
-              <code className="text-[#F0C457]">https://</code> yang kamu pasang
-              di Profile Studio sehingga tidak membebani kapasitas database.
-            </p>
-          </div>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      </article>
     </section>
   );
 }

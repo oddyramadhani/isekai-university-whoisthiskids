@@ -951,7 +951,6 @@ export default function AdminPanel({
                       >
                         <option value="Game">Game Anime Style</option>
                         <option value="Streamer">Streamer / VTuber</option>
-                        <option value="Meme">Meme Anime</option>
                         <option value="Anime">Anime & Kultur Jepang</option>
                       </select>
                     </div>

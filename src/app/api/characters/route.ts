@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
 const CATEGORY_MAP: Record<MediaType, { id: CategoryId; label: string }> = {
   Game: { id: "game-anime", label: "Game Anime Style" },
   Streamer: { id: "vtuber", label: "Streamer / VTuber" },
-  Meme: { id: "meme-anime", label: "Meme Anime" },
+  Meme: { id: "anime-japan", label: "Anime & Kultur Jepang" },
   Anime: { id: "anime-japan", label: "Anime & Kultur Jepang" },
 };
 

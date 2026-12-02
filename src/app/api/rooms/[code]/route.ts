@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
 import { hashSessionToken } from "@/lib/room-helpers";
+import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
 interface RoomSettings {
@@ -22,6 +23,10 @@ interface DbPlayerRow {
   has_assigned: boolean;
   finished_rank: number | null;
   kicked_at: string | null;
+  username_slug: string | null;
+  granted_title: string | null;
+  wins: number | null;
+  profile_config: Record<string, unknown> | null;
 }
 
 export async function GET(
@@ -87,11 +92,13 @@ export async function GET(
 
     const [rawPlayers, rawAssignments, rawMessages] = await Promise.all([
       sql`
-        SELECT id, user_id, nickname, sigil_id, session_token_hash,
-               lives_remaining, is_ready, has_assigned, finished_rank, kicked_at
-        FROM room_players
-        WHERE room_code = ${code} AND kicked_at IS NULL
-        ORDER BY joined_at ASC
+        SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
+               rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+               u.username_slug, u.granted_title, u.wins, u.profile_config
+        FROM room_players rp
+        LEFT JOIN users u ON u.id = rp.user_id
+        WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
+        ORDER BY rp.joined_at ASC
       `,
       needAssignments
         ? sql`
@@ -173,12 +180,32 @@ export async function GET(
       const assigner = assigned
         ? players.find((pl) => pl.id === assigned.assignerId)?.nickname ?? null
         : null;
+      const cfg =
+        p.profile_config && typeof p.profile_config === "object"
+          ? p.profile_config
+          : null;
+      const rawBannerUrl =
+        typeof cfg?.bannerImageUrl === "string" ? cfg.bannerImageUrl : "";
+      const rawAvatarUrl =
+        typeof cfg?.avatarImageUrl === "string" ? cfg.avatarImageUrl : "";
+      const rawAccent =
+        typeof cfg?.accentColor === "string" &&
+        /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor)
+          ? cfg.accentColor
+          : "#41DFB3";
 
       return {
         id: p.id,
         nickname: p.nickname,
         sigilId: p.sigil_id,
         hasDiscord: Boolean(p.user_id),
+        usernameSlug: p.username_slug ?? null,
+        grantedTitle: p.granted_title ?? "",
+        wins: Number(p.wins) || 0,
+        bannerId: typeof cfg?.bannerId === "string" ? cfg.bannerId : "",
+        bannerImageUrl: sanitizeBannerUrl(rawBannerUrl),
+        avatarImageUrl: sanitizeBannerUrl(rawAvatarUrl),
+        accentColor: rawAccent,
         isHost: p.id === room.host_player_id,
         isMe,
         livesRemaining: p.lives_remaining,

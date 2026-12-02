@@ -505,7 +505,6 @@ export default function BulkImportStudio({
                     <option value="anime-japan">Anime & Kultur Jepang</option>
                     <option value="game-anime">Game Anime Style</option>
                     <option value="vtuber">Streamer / VTuber</option>
-                    <option value="meme-anime">Meme Anime</option>
                   </select>
 
                   <button

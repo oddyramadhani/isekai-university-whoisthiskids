@@ -97,14 +97,16 @@ export interface DbCharacterRow {
 }
 
 export function mapDbCharacter(row: DbCharacterRow): PreviewCharacter {
+  const isMergedMeme =
+    row.category === "meme-anime" || row.media_type === "Meme";
   return {
     id: row.id,
     name: row.name,
     aliases: Array.isArray(row.aliases) ? row.aliases : [],
     origin: row.origin,
-    mediaType: row.media_type,
-    category: row.category,
-    categoryLabel: row.category_label,
+    mediaType: isMergedMeme ? "Anime" : row.media_type,
+    category: isMergedMeme ? "anime-japan" : row.category,
+    categoryLabel: isMergedMeme ? "Anime & Kultur Jepang" : row.category_label,
     kanjiMark: row.kanji_mark,
     traits: Array.isArray(row.traits) ? row.traits : [],
     factSheet: row.fact_sheet,

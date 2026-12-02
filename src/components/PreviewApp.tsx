@@ -121,6 +121,7 @@ export interface LiveLeaderboardRow {
   grantedTitle: string;
   wins: number;
   points: number;
+  avatarImageUrl?: string;
 }
 
 interface PreviewAppProps {
@@ -128,6 +129,7 @@ interface PreviewAppProps {
   initialLiveUser?: LiveUserDTO | null;
   initialLiveLeaderboard?: LiveLeaderboardRow[];
   initialLiveCatalog?: PreviewCharacter[];
+  initialTotalCharacters?: number;
 }
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -189,6 +191,7 @@ export default function PreviewApp({
   initialLiveUser = null,
   initialLiveLeaderboard = [],
   initialLiveCatalog = [],
+  initialTotalCharacters = 0,
 }: PreviewAppProps) {
   const router = useRouter();
   const [stage, setStage] = useState<StageId>("landing");
@@ -1193,47 +1196,39 @@ export default function PreviewApp({
             </div>
           </div>
         ) : null}
-        {/* ==================== STAGE 1: HOME (FLUID GAME STUDIO FEEL) ==================== */}
+        {/* ==================== STAGE 1: HOME (COMPACT OSU! PLAYER CARD + PODIUM LEADERBOARD) ==================== */}
         {stage === "landing" ? (
-          <div className="space-y-14">
-            {/* Hero Section with subtle oversized watermark & fanned Full-Art TCG cards */}
-            <section className="relative grid items-center gap-10 lg:grid-cols-12">
-              {/* Expressive low-opacity hero watermark (inspired by playful game studio heroes) */}
-              <p
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-6 left-0 hidden select-none font-display text-[88px] font-extrabold uppercase leading-none tracking-tight text-white/[0.03] lg:block"
-              >
-                WHO IS THIS KIDS??
-              </p>
-
-              {/* Left 7 Cols: Expressive Headline + Compact Inline Play Bar */}
-              <div className="relative z-10 space-y-6 lg:col-span-7">
+          <div className="space-y-9">
+            {/* Hero Stage */}
+            <section className="relative grid items-center gap-8 lg:grid-cols-12">
+              {/* Left 7 Cols: Headline + Unified Play Command Bar */}
+              <div className="relative z-10 space-y-5 lg:col-span-7">
                 <div>
-                  <h1 className="font-display text-4xl font-extrabold leading-[1.06] text-[#F6F3EC] sm:text-6xl">
+                  <h1 className="font-display text-4xl font-extrabold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
                     Isekai <span className="text-[#F0C457]">University</span>
                   </h1>
-                  <p className="mt-2 font-display text-xl font-bold text-[#41DFB3] sm:text-2xl">
+                  <p className="mt-1.5 font-display text-xl font-bold text-[#41DFB3]">
                     Who is this kids??
                   </p>
-                  <p className="mt-3 max-w-[50ch] text-sm leading-relaxed text-[#C4CADB] sm:text-base">
-                    Duduk melingkar di meja kartu, biarkan lawan memilihkan
-                    karakter rahasia untukmu, lalu tebak siapa dirimu lewat
-                    tanya-jawab dan ketik bebas.
+                  <p className="mt-2.5 max-w-[48ch] text-sm leading-relaxed text-[#C4CADB]">
+                    Duduk melingkar di meja kartu, biarkan lawan menyegel
+                    karakter rahasia untukmu, lalu tebak identitasmu lewat
+                    tanya-jawab cepat.
                   </p>
                 </div>
 
-                {/* Compact Proportional Play & Join Row (No giant full-width button) */}
-                <form onSubmit={handleCreateRoom} className="space-y-3.5">
-                  <div className="flex flex-wrap items-center gap-3">
+                {/* Unified Play Command Bar */}
+                <form onSubmit={handleCreateRoom} className="space-y-3">
+                  <div className="panel-soft flex flex-col gap-2 rounded-2xl p-2 ring-1 ring-white/8 sm:flex-row sm:items-center">
                     <button
                       type="submit"
                       disabled={roomSubmitting}
-                      className="min-h-[46px] rounded-full bg-[#F0C457] px-6 py-2.5 text-sm font-extrabold text-[#0D111C] shadow-[0_8px_20px_rgba(240,196,87,0.28)] transition-all hover:bg-[#f7d57b] active:translate-y-[1px] disabled:opacity-60"
+                      className="min-h-[46px] shrink-0 rounded-xl bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] shadow-[0_8px_20px_rgba(240,196,87,0.22)] transition-colors hover:bg-[#f7d57b] active:translate-y-[1px] disabled:opacity-60"
                     >
                       {roomSubmitting ? "Membuka Room..." : "Buat Room Privat"}
                     </button>
 
-                    <div className="flex items-center rounded-full bg-[var(--bg-surface)]/95 p-1 ring-1 ring-white/15 focus-within:ring-2 focus-within:ring-[#F0C457]">
+                    <div className="flex flex-1 items-center gap-1 rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/10 focus-within:ring-2 focus-within:ring-[#F0C457]">
                       <label htmlFor="room-code-input" className="sr-only">
                         Kode Room
                       </label>
@@ -1246,13 +1241,13 @@ export default function PreviewApp({
                           if (entryError) setEntryError("");
                         }}
                         placeholder="Kode: ISU-742"
-                        className="min-h-[38px] w-36 bg-transparent px-3.5 text-xs font-bold uppercase tracking-wider text-[#F6F3EC] placeholder:normal-case placeholder:tracking-normal placeholder:font-medium placeholder:text-[#C4CADB]/65 focus:outline-none sm:w-40 sm:text-sm"
+                        className="min-h-[38px] w-full bg-transparent px-3 text-xs font-bold uppercase tracking-wider text-[#F6F3EC] placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#C4CADB]/65 focus:outline-none sm:text-sm"
                       />
                       <button
                         type="button"
                         disabled={roomSubmitting}
                         onClick={handleJoinRoom}
-                        className="min-h-[38px] rounded-full bg-white/14 px-4 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/24 disabled:opacity-60 sm:text-sm"
+                        className="min-h-[38px] shrink-0 rounded-lg bg-white/12 px-4 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-white/20 disabled:opacity-60"
                       >
                         Masuk
                       </button>
@@ -1268,49 +1263,56 @@ export default function PreviewApp({
                     </p>
                   ) : null}
                 </form>
+
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-semibold text-[#C4CADB]">
+                  <span>
+                    <strong className="tabular-nums text-[#F6F3EC]">
+                      {initialTotalCharacters > 0
+                        ? `${initialTotalCharacters.toLocaleString("id-ID")}+`
+                        : `${fullCatalog.length}+`}
+                    </strong>{" "}
+                    Karakter
+                  </span>
+                  <span>2–8 Pemain</span>
+                  <span>Anime · Game · VTuber</span>
+                </div>
               </div>
 
-              {/* Right 5 Cols: Playful Fanned Full-Art TCG Card Hand */}
-              <div className="relative z-10 flex flex-col items-center lg:col-span-5">
-                <div className="flex w-full items-center justify-between px-1 pb-4">
-                  <p className="text-xs font-bold text-[#C4CADB]">
-                    Hover kartu untuk lihat nama penuh
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowcaseIndex((prev) => (prev + 1) % fullCatalog.length)
-                    }
-                    className="min-h-[40px] rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
-                  >
-                    Acak Kartu
-                  </button>
-                </div>
+              {/* Right 5 Cols: Fanned 2-Card Preview with Hover-Only Shuffle Icon */}
+              <div className="hover-zone relative z-10 flex items-center justify-center gap-3.5 lg:col-span-5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowcaseIndex((prev) => (prev + 1) % fullCatalog.length)
+                  }
+                  title="Acak kartu contoh"
+                  aria-label="Acak kartu contoh"
+                  className="hover-reveal absolute right-3 top-0 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-[#F0C457] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                >
+                  <ShuffleThemeIcon className="h-4 w-4" />
+                </button>
 
-                <div className="flex flex-wrap items-center justify-center gap-4 sm:flex-nowrap sm:gap-5">
-                  <div className="transition-transform duration-300 sm:-rotate-3 sm:hover:rotate-0">
-                    <SealedIdentityCard
-                      ownerName={`${activePlayerName} (Kamu)`}
-                      livesRemaining={3}
-                      maxLives={3}
-                      size="sm"
-                    />
-                  </div>
-                  <div className="transition-transform duration-300 sm:translate-y-3 sm:rotate-3 sm:hover:rotate-0">
-                    <RevealedIdentityCard
-                      ownerName="Kartu Lawan"
-                      assignedBy={activePlayerName}
-                      character={showcaseCard}
-                      size="sm"
-                    />
-                  </div>
+                <div className="transition-transform duration-300 sm:-rotate-3 sm:hover:rotate-0">
+                  <SealedIdentityCard
+                    ownerName={activePlayerName}
+                    livesRemaining={3}
+                    maxLives={3}
+                    size="sm"
+                  />
+                </div>
+                <div className="transition-transform duration-300 sm:translate-y-3 sm:rotate-3 sm:hover:rotate-0">
+                  <RevealedIdentityCard
+                    ownerName="Kartu Lawan"
+                    character={showcaseCard}
+                    size="sm"
+                  />
                 </div>
               </div>
             </section>
 
-            {/* Second Band: Customizable User Profile Card (Left) + Leaderboard Sementara (Right) */}
-            <section className="grid items-start gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-5">
+            {/* Second Band: Cleanly Separated osu! Player Card (4 cols) + Centered Podium & Column Leaderboard (8 cols) */}
+            <section className="grid items-stretch gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-4">
                 <UserProfileCard
                   id="profile-card"
                   nickname={nickname}
@@ -1329,147 +1331,192 @@ export default function PreviewApp({
                 />
               </div>
 
-              {/* Leaderboard Sementara (Discord-Verified Scoring) */}
-              <div className="panel-soft rounded-3xl p-6 lg:col-span-7">
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
-                  <div>
-                    <h2 className="flex items-center gap-2 font-display text-2xl font-extrabold text-[#F6F3EC]">
-                      <TrophyRankIcon className="h-5 w-5 text-[#F0C457]" />
-                      Leaderboard Sementara
-                    </h2>
-                    <p className="mt-1 text-xs text-[#C4CADB]">
-                      Poin (+100 pt/menang) hanya tercatat jika login Discord
-                      aktif (anti-farming akun tamu). Klik nama untuk lihat
-                      profil.
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[#F0C457]/14 px-3 py-1 text-xs font-bold text-[#F0C457]">
-                    {backendMode === "live" ? "Live Neon.tech" : "Discord Verified"}
-                  </span>
-                </div>
+              {/* Spacious Season Leaderboard (No Live Neon pill, Centered Podium, Column-Aligned #4+) */}
+              <div className="panel-soft flex flex-col justify-between rounded-3xl p-5 ring-1 ring-white/8 sm:p-6 lg:col-span-8">
+                {(() => {
+                  const displayRows =
+                    backendMode === "live"
+                      ? liveLeaderboard.map((row) => {
+                          const rowSigil =
+                            HOUSE_SIGILS.find((s) => s.id === row.sigilId) ??
+                            HOUSE_SIGILS[0];
+                          return {
+                            key: row.slug,
+                            rank: row.rank,
+                            slug: row.slug,
+                            name: row.nickname,
+                            kanji: rowSigil.kanji,
+                            avatarUrl: sanitizeBannerUrl(row.avatarImageUrl ?? ""),
+                            wins: row.wins,
+                            points: row.points,
+                            isMe: liveUser?.usernameSlug === row.slug,
+                          };
+                        })
+                      : rankedLeaderboard
+                          .filter((r) => r.rank > 0)
+                          .map((row) => ({
+                            key: `${row.slug}-${row.isCurrentUser ? "me" : "s"}`,
+                            rank: row.rank,
+                            slug: row.slug,
+                            name: row.name,
+                            kanji: row.kanji,
+                            avatarUrl:
+                              row.isCurrentUser && safeNavAvatarUrl
+                                ? safeNavAvatarUrl
+                                : "",
+                            wins: row.wins,
+                            points: row.points,
+                            isMe: row.isCurrentUser,
+                          }));
 
-                {backendMode === "live" ? (
-                  liveLeaderboard.length === 0 ? (
-                    <div className="rounded-2xl bg-[var(--bg-canvas)]/70 p-6 text-center ring-1 ring-white/10">
-                      <p className="text-sm font-bold text-[#F6F3EC]">
-                        Belum ada pemenang tercatat di musim ini.
-                      </p>
-                      <p className="mt-1 text-xs text-[#C4CADB]">
-                        Login Discord lalu buat room multiplayer minimal 2
-                        pemain untuk mulai mengumpulkan skor.
-                      </p>
-                    </div>
-                  ) : (
-                    <ol className="space-y-2.5">
-                      {liveLeaderboard.map((row) => {
-                        const rowSigil =
-                          HOUSE_SIGILS.find((s) => s.id === row.sigilId) ??
-                          HOUSE_SIGILS[0];
-                        const isMe = liveUser?.usernameSlug === row.slug;
-                        return (
-                          <li
-                            key={row.slug}
-                            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
-                              isMe
-                                ? "bg-[#F0C457]/12 ring-1 ring-[#F0C457]/55"
-                                : "bg-[var(--bg-card)]/75 hover:bg-[var(--bg-card)]"
+                  const top1 = displayRows[0] ?? null;
+                  const top2 = displayRows[1] ?? null;
+                  const top3 = displayRows[2] ?? null;
+                  const podiumSlots = [top2, top1, top3].filter(
+                    (x): x is NonNullable<typeof x> => Boolean(x)
+                  );
+                  const restRows = displayRows.slice(3);
+
+                  return (
+                    <div>
+                      <div className="pb-5">
+                        <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-[#F6F3EC]">
+                          <TrophyRankIcon className="h-5 w-5 text-[#F0C457]" />
+                          Leaderboard Musim Ini
+                        </h2>
+                      </div>
+
+                      {displayRows.length === 0 ? (
+                        <div className="rounded-2xl bg-[var(--bg-canvas)]/70 p-6 text-center ring-1 ring-white/8">
+                          <p className="text-sm font-bold text-[#F6F3EC]">
+                            Belum ada pemenang tercatat di musim ini.
+                          </p>
+                          <p className="mt-1 text-xs text-[#C4CADB]">
+                            Login Discord lalu main di room multiplayer untuk mulai
+                            mengumpulkan skor.
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Top 3 Centered Podium */}
+                          <div
+                            className={`grid items-end gap-2.5 sm:gap-3 ${
+                              podiumSlots.length === 1
+                                ? "mx-auto max-w-xs grid-cols-1"
+                                : podiumSlots.length === 2
+                                  ? "grid-cols-2"
+                                  : "grid-cols-3"
                             }`}
                           >
-                            <div className="flex min-w-0 items-center gap-3">
-                              <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
-                                  row.rank === 1
-                                    ? "bg-[#F0C457] text-[#0D111C]"
-                                    : "bg-white/10 text-[#F6F3EC]"
-                                }`}
-                              >
-                                #{row.rank}
-                              </span>
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/80 font-display text-base font-extrabold text-[#F0C457]">
-                                {rowSigil.kanji}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <Link
-                                    href={`/u/${row.slug}`}
-                                    className="truncate text-sm font-bold text-[#F6F3EC] underline-offset-4 hover:text-[#F0C457] hover:underline"
+                            {podiumSlots.map((slot) => {
+                              const isFirst = slot.rank === 1;
+                              return (
+                                <Link
+                                  key={slot.key}
+                                  href={`/u/${slot.slug}`}
+                                  className={`group flex flex-col items-center rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${
+                                    isFirst
+                                      ? "bg-gradient-to-b from-[#F0C457]/18 to-[var(--bg-canvas)]/90 py-5 ring-1 ring-[#F0C457]/60 shadow-lg"
+                                      : "bg-[var(--bg-canvas)]/85 py-4 ring-1 ring-white/8 hover:ring-white/25"
+                                  }`}
+                                >
+                                  <span
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums ${
+                                      isFirst
+                                        ? "bg-[#F0C457] text-[#0D111C]"
+                                        : slot.rank === 2
+                                          ? "bg-white/10 text-[#CBD5E1]"
+                                          : "bg-white/10 text-[#D4A373]"
+                                    }`}
                                   >
-                                    {row.nickname}
-                                  </Link>
-                                  {row.grantedTitle ? (
-                                    <span className="rounded-full bg-[#F0C457]/18 px-2 py-[1px] text-[10px] font-bold text-[#F0C457]">
-                                      {row.grantedTitle}
+                                    #{slot.rank}
+                                  </span>
+
+                                  <span
+                                    className={`mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[var(--bg-card)] font-display font-extrabold ${
+                                      isFirst
+                                        ? "h-11 w-11 text-base text-[#F0C457] ring-2 ring-[#F0C457]/50"
+                                        : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/10"
+                                    }`}
+                                  >
+                                    {slot.avatarUrl ? (
+                                      <img
+                                        src={slot.avatarUrl}
+                                        alt=""
+                                        width={44}
+                                        height={44}
+                                        referrerPolicy="no-referrer"
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      slot.kanji
+                                    )}
+                                  </span>
+
+                                  <p
+                                    className={`mt-2 w-full truncate font-display font-extrabold text-[#F6F3EC] group-hover:text-[#F0C457] ${
+                                      isFirst ? "text-base" : "text-sm"
+                                    }`}
+                                  >
+                                    {slot.name}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] tabular-nums text-[#C4CADB]">
+                                    {slot.wins} menang
+                                  </p>
+                                  <p
+                                    className={`mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] ${
+                                      isFirst ? "text-base" : "text-sm"
+                                    }`}
+                                  >
+                                    {slot.points.toLocaleString("id-ID")} pt
+                                  </p>
+                                </Link>
+                              );
+                            })}
+                          </div>
+
+                          {/* Column-Aligned Ranks #4+ */}
+                          {restRows.length > 0 ? (
+                            <div className="mt-5">
+                              <div className="grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center border-b border-white/10 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                                <span>Rank</span>
+                                <span>Pemain</span>
+                                <span className="text-right">Menang</span>
+                                <span className="text-right">Poin</span>
+                              </div>
+                              <div className="divide-y divide-white/8 text-xs">
+                                {restRows.map((row) => (
+                                  <div
+                                    key={row.key}
+                                    className={`grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center py-2.5 ${
+                                      row.isMe ? "text-[#F0C457]" : ""
+                                    }`}
+                                  >
+                                    <span className="font-bold tabular-nums text-[#9CA8C2]">
+                                      #{row.rank}
                                     </span>
-                                  ) : null}
-                                </div>
-                                <p className="text-xs text-[#C4CADB]">
-                                  Fakultas {rowSigil.shortLabel} · {row.wins}{" "}
-                                  menang
-                                </p>
+                                    <Link
+                                      href={`/u/${row.slug}`}
+                                      className="truncate pr-2 font-bold text-[#F6F3EC] transition-colors hover:text-[#F0C457]"
+                                    >
+                                      {row.name}
+                                    </Link>
+                                    <span className="text-right tabular-nums text-[#C4CADB]">
+                                      {row.wins} menang
+                                    </span>
+                                    <span className="text-right font-display font-extrabold tabular-nums text-[#F6F3EC]">
+                                      {row.points.toLocaleString("id-ID")} pt
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
                             </div>
-                            <span className="shrink-0 font-display text-base font-extrabold tabular-nums text-[#F0C457]">
-                              {row.points} pt
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  )
-                ) : (
-                  <ol className="space-y-2.5">
-                    {rankedLeaderboard.map((row) => (
-                      <li
-                        key={`${row.slug}-${row.isCurrentUser ? "me" : "sample"}`}
-                        className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
-                          row.isCurrentUser
-                            ? "bg-[#F0C457]/12 ring-1 ring-[#F0C457]/55"
-                            : "bg-[var(--bg-card)]/75 hover:bg-[var(--bg-card)]"
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
-                              row.rank === 1
-                                ? "bg-[#F0C457] text-[#0D111C]"
-                                : row.isCurrentUser && row.rank === 0
-                                  ? "bg-[#F0C457]/20 text-[#F0C457]"
-                                  : "bg-white/10 text-[#F6F3EC]"
-                            }`}
-                          >
-                            {row.rank > 0 ? `#${row.rank}` : "-"}
-                          </span>
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/80 font-display text-base font-extrabold text-[#F0C457]">
-                            {row.kanji}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Link
-                                href={`/u/${row.slug}`}
-                                className="truncate text-sm font-bold text-[#F6F3EC] underline-offset-4 hover:text-[#F0C457] hover:underline"
-                              >
-                                {row.name}
-                              </Link>
-                              {row.grantedTitle ? (
-                                <span className="rounded-full bg-[#F0C457]/18 px-2 py-[1px] text-[10px] font-bold text-[#F0C457]">
-                                  {row.grantedTitle}
-                                </span>
-                              ) : null}
-                            </div>
-                            <p className="text-xs text-[#C4CADB]">
-                              {row.isCurrentUser && !discordConnected
-                                ? "Tamu · Login Discord untuk simpan skor"
-                                : `Fakultas ${row.faculty} · ${row.wins} menang`}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 font-display text-base font-extrabold tabular-nums text-[#F0C457]">
-                          {row.points} pt
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </section>
           </div>
