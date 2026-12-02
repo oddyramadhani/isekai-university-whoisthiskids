@@ -14,7 +14,7 @@ import {
   DiscordMarkIcon,
   QuillNoteIcon,
 } from "./Icons";
-import { RevealedIdentityCard } from "./StudentTarotCard";
+import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
 
 export type ProfileLayoutId = "banner-hero" | "oshi-spotlight" | "compact-card";
 export type ProfileBlockId = "bio" | "oshi" | "tags" | "stats";
@@ -269,15 +269,7 @@ export function UserProfileCard({
                   key={char.id}
                   className="flex items-center gap-2 rounded-2xl bg-[var(--bg-canvas)]/80 px-2.5 py-2 ring-1 ring-white/10"
                 >
-                  <span
-                    style={{
-                      color: char.crestTone,
-                      borderColor: char.crestTone,
-                    }}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border bg-[var(--bg-surface)] font-display text-sm font-extrabold"
-                  >
-                    {char.kanjiMark}
-                  </span>
+                  <CharacterThumb character={char} size="sm" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold text-[#F6F3EC]">
                       {char.name}

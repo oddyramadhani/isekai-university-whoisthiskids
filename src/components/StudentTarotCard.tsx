@@ -458,3 +458,45 @@ export function RevealedIdentityCard({
     </div>
   );
 }
+
+export function CharacterThumb({
+  character,
+  size = "md",
+}: {
+  character: PreviewCharacter;
+  size?: "sm" | "md";
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [character.imageUrl]);
+
+  const boxClass =
+    size === "sm"
+      ? "h-9 w-9 rounded-xl text-sm"
+      : "h-14 w-11 rounded-xl text-lg";
+
+  return (
+    <span
+      style={{ color: character.crestTone }}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[var(--bg-canvas)]/90 font-display font-extrabold ring-1 ring-white/14 ${boxClass}`}
+    >
+      {character.imageUrl && !imgFailed ? (
+        <img
+          src={character.imageUrl}
+          alt={character.name}
+          width={size === "sm" ? 36 : 44}
+          height={size === "sm" ? 36 : 56}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover object-top"
+        />
+      ) : (
+        character.kanjiMark
+      )}
+    </span>
+  );
+}

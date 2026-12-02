@@ -22,6 +22,7 @@ import {
   ToriiCrestIcon,
 } from "./Icons";
 import {
+  CharacterThumb,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
@@ -1055,12 +1056,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   : "panel-soft hover:bg-[var(--bg-card)]/90"
                               }`}
                             >
-                              <span
-                                style={{ color: item.crestTone }}
-                                className="flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/90 font-display text-lg font-extrabold"
-                              >
-                                {item.kanjiMark}
-                              </span>
+                              <CharacterThumb character={item} size="md" />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate font-display text-sm font-extrabold">
                                   {item.name}

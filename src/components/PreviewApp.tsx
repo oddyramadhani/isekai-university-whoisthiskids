@@ -44,6 +44,7 @@ import {
   type UserProfileConfig,
 } from "./ProfileStudio";
 import {
+  CharacterThumb,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
@@ -2023,8 +2024,6 @@ export default function PreviewApp({
                   <div className="grid gap-3 sm:grid-cols-2">
                     {filteredCatalog.map((item) => {
                       const selected = selectedOpponentCard.id === item.id;
-                      const rankPos =
-                        sortedByRating.findIndex((c) => c.id === item.id) + 1;
                       return (
                         <button
                           key={item.id}
@@ -2037,15 +2036,7 @@ export default function PreviewApp({
                               : "panel-soft hover:-translate-y-0.5 hover:bg-[var(--bg-card)]/90"
                           }`}
                         >
-                          <span
-                            className="flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[var(--bg-canvas)]/90 font-display text-lg font-extrabold"
-                            style={{ color: item.crestTone }}
-                          >
-                            <span>{item.kanjiMark}</span>
-                            <span className="font-sans text-[10px] font-bold text-[#C4CADB] tabular-nums">
-                              #{rankPos}
-                            </span>
-                          </span>
+                          <CharacterThumb character={item} size="md" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-2">
                               <span className="truncate font-display text-base font-extrabold text-[#F6F3EC]">
