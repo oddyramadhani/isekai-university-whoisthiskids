@@ -44,7 +44,7 @@ import {
   type UserProfileConfig,
 } from "./ProfileStudio";
 import {
-  CharacterThumb,
+  CharacterBannerTile,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
@@ -2022,45 +2022,14 @@ export default function PreviewApp({
                   </div>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {filteredCatalog.map((item) => {
-                      const selected = selectedOpponentCard.id === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setSelectedOpponentCard(item)}
-                          aria-pressed={selected}
-                          className={`group flex items-center gap-3.5 rounded-2xl p-3.5 text-left transition-all ${
-                            selected
-                              ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                              : "panel-soft hover:-translate-y-0.5 hover:bg-[var(--bg-card)]/90"
-                          }`}
-                        >
-                          <CharacterThumb character={item} size="md" />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="truncate font-display text-base font-extrabold text-[#F6F3EC]">
-                                {item.name}
-                              </span>
-                              {selected ? (
-                                <CheckSealIcon className="h-4 w-4 shrink-0 text-[#F0C457]" />
-                              ) : null}
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-[#C4CADB]">
-                              {item.origin}
-                            </span>
-                            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-bold text-[#F7D57B]">
-                                {item.mediaType}
-                              </span>
-                              <span className="rounded-full bg-[var(--bg-canvas)]/80 px-2.5 py-0.5 text-[10.5px] font-bold text-[#C4CADB] tabular-nums">
-                                RT {item.previewRating}
-                              </span>
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
+                    {filteredCatalog.map((item) => (
+                      <CharacterBannerTile
+                        key={item.id}
+                        character={item}
+                        selected={selectedOpponentCard.id === item.id}
+                        onSelect={() => setSelectedOpponentCard(item)}
+                      />
+                    ))}
                   </div>
                 )}
               </div>

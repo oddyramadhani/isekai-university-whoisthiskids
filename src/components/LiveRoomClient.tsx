@@ -22,7 +22,7 @@ import {
   ToriiCrestIcon,
 } from "./Icons";
 import {
-  CharacterThumb,
+  CharacterBannerTile,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
@@ -1042,33 +1042,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {filteredCatalog.map((item) => {
-                          const selected = pickedChar?.id === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setPickedChar(item)}
-                              aria-pressed={selected}
-                              className={`flex items-center gap-3 rounded-2xl p-3.5 text-left transition-all ${
-                                selected
-                                  ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                                  : "panel-soft hover:bg-[var(--bg-card)]/90"
-                              }`}
-                            >
-                              <CharacterThumb character={item} size="md" />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate font-display text-sm font-extrabold">
-                                  {item.name}
-                                </span>
-                                <span className="block truncate text-xs text-[#C4CADB]">
-                                  {item.mediaType} · {item.origin} · RT{" "}
-                                  {item.previewRating}
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })}
+                        {filteredCatalog.map((item) => (
+                          <CharacterBannerTile
+                            key={item.id}
+                            character={item}
+                            selected={pickedChar?.id === item.id}
+                            onSelect={() => setPickedChar(item)}
+                          />
+                        ))}
                       </div>
                     </div>
 

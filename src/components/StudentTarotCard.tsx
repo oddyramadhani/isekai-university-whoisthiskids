@@ -500,3 +500,122 @@ export function CharacterThumb({
     </span>
   );
 }
+
+const BANNER_TYPE_BADGE: Record<
+  PreviewCharacter["category"],
+  { code: string; color: string }
+> = {
+  "anime-japan": { code: "ANIME", color: "#68B5F0" },
+  "game-anime": { code: "GAME", color: "#F0C457" },
+  vtuber: { code: "VTUBER", color: "#41DFB3" },
+  "meme-anime": { code: "MEME", color: "#F28FB0" },
+};
+
+/**
+ * Wide full-bleed mappool-style character picker tile:
+ * Character art fades smoothly on the right (focused on upper face),
+ * dark left scrim guarantees crisp text readability, and top-right displays
+ * a color-coded type code (ANIME / GAME / VTUBER / MEME).
+ */
+export function CharacterBannerTile({
+  character,
+  selected,
+  onSelect,
+}: {
+  character: PreviewCharacter;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [character.imageUrl]);
+
+  const badge =
+    BANNER_TYPE_BADGE[character.category] ?? BANNER_TYPE_BADGE["anime-japan"];
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`group relative flex min-h-[86px] w-full flex-col justify-between overflow-hidden rounded-2xl bg-[#0C111E] px-4 py-3 text-left transition-all motion-reduce:transition-none ${
+        selected
+          ? "ring-2 ring-[#F0C457] shadow-[0_0_0_1px_rgba(240,196,87,0.35),0_10px_24px_rgba(0,0,0,0.45)]"
+          : "ring-1 ring-white/14 hover:ring-white/35"
+      }`}
+    >
+      {/* Right-aligned full-bleed character artwork with soft left feather */}
+      {character.imageUrl && !imgFailed ? (
+        <span
+          aria-hidden="true"
+          style={{
+            maskImage:
+              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.8) 38%, black 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.8) 38%, black 100%)",
+          }}
+          className="pointer-events-none absolute inset-y-0 right-0 w-[68%] overflow-hidden"
+        >
+          <img
+            src={character.imageUrl}
+            alt=""
+            width={240}
+            height={96}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover object-[50%_20%] opacity-85 transition-transform duration-300 group-hover:scale-105 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        </span>
+      ) : (
+        <span
+          aria-hidden="true"
+          style={{ color: character.crestTone }}
+          className="pointer-events-none absolute -right-1 top-1/2 -translate-y-1/2 select-none font-display text-6xl font-extrabold opacity-15"
+        >
+          {character.kanjiMark}
+        </span>
+      )}
+
+      {/* Left-to-right readability scrim */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C111E] via-[#0C111E]/80 to-[#0C111E]/25"
+      />
+
+      {/* Top row: Series origin on left + Type Code badge on top-right */}
+      <span className="relative z-10 flex items-start justify-between gap-2">
+        <span className="min-w-0 truncate text-[11px] font-semibold text-[#C4CADB]">
+          {character.origin}
+        </span>
+        <span
+          style={{ color: badge.color }}
+          className="shrink-0 rounded-md bg-[#0A0E19]/75 px-2 py-0.5 font-display text-xs font-extrabold tracking-wider ring-1 ring-white/10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+        >
+          {badge.code}
+        </span>
+      </span>
+
+      {/* Middle + bottom: Character Name + Rating / Trait */}
+      <span className="relative z-10 mt-1 block max-w-[78%]">
+        <span className="block truncate font-display text-base font-extrabold leading-tight text-[#FFFFFF] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+          {character.name}
+        </span>
+        <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-[#D6DCEB]/90">
+          <span className="tabular-nums text-[#F0C457]">
+            RT {character.previewRating}
+          </span>
+          {character.traits[0] ? (
+            <>
+              <span className="text-white/30">·</span>
+              <span className="truncate">{character.traits[0]}</span>
+            </>
+          ) : null}
+        </span>
+      </span>
+    </button>
+  );
+}
