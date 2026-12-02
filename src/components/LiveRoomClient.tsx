@@ -934,7 +934,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       onClick={() => runAction({ type: "auto_assign_afk" })}
                       className="min-h-[42px] rounded-full bg-white/10 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/45 hover:bg-[#F0C457] hover:text-[#0D111C]"
                     >
-                      Host: Auto-Assign Acak (Anti-AFK)
+                      Auto-Assign Acak
                     </button>
                   ) : null}
                 </div>
@@ -1011,7 +1011,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 : "bg-white/8 text-[#C4CADB]"
                             }`}
                           >
-                            Semua (Top {TOP_DEFAULT_LIMIT})
+                            Top {TOP_DEFAULT_LIMIT}
                           </button>
                           {CATEGORIES.map((cat) => (
                             <button
@@ -1542,7 +1542,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         onClick={() => runAction({ type: "rematch" })}
                         className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C]"
                       >
-                        Main Ronde Baru (Ke Lobby)
+                        Main Ronde Baru
                       </button>
                     ) : null}
                     <Link

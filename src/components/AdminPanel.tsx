@@ -584,8 +584,10 @@ export default function AdminPanel({
                   : "text-[#C4CADB] hover:text-[#F6F3EC]"
               }`}
             >
-              Katalog & Import AniList (
-              {isLiveMode ? liveTotalCharacters : combinedCatalog.length})
+              Katalog & Import AniList{" "}
+              <span className="ml-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] tabular-nums">
+                {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
+              </span>
             </button>
           </div>
         </div>
@@ -802,7 +804,7 @@ export default function AdminPanel({
                     onClick={() => setTitleInput("")}
                     className="min-h-[46px] rounded-full bg-white/10 px-5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 hover:bg-[#F47C87]/15"
                   >
-                    Kosongkan (Cabut)
+                    Cabut Gelar
                   </button>
                 </div>
 
@@ -878,7 +880,7 @@ export default function AdminPanel({
                       >
                         {bulkBusy
                           ? "Mengimport ke Neon..."
-                          : `Import Top 50 (Hal. ${bulkPage})`}
+                          : `Import Top 50 · Hal. ${bulkPage}`}
                       </button>
                     </div>
                   </div>

@@ -1785,7 +1785,7 @@ export default function PreviewApp() {
                   onClick={handleAutoAssignAfk}
                   className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 hover:bg-[#F0C457] hover:text-[#0D111C]"
                 >
-                  Host: Auto-Assign Acak (Anti-AFK)
+                  Auto-Assign Acak
                 </button>
               </div>
             </div>
@@ -1897,7 +1897,7 @@ export default function PreviewApp() {
                           : "bg-white/8 text-[#C4CADB] hover:bg-white/14 hover:text-[#F6F3EC]"
                       }`}
                     >
-                      Semua (Top {TOP_DEFAULT_LIMIT})
+                      Top {TOP_DEFAULT_LIMIT}
                     </button>
                     {CATEGORIES.map((cat) => (
                       <button
@@ -2233,7 +2233,7 @@ export default function PreviewApp() {
                                 title="Klik untuk pause / lanjutkan timer giliran"
                               >
                                 {timerPaused
-                                  ? `Timer Dijeda (${secondsLeft}s)`
+                                  ? `Timer Dijeda · ${secondsLeft}s`
                                   : `Timer ${secondsLeft}s · Jeda`}
                               </button>
                             ) : null}
@@ -2727,7 +2727,7 @@ export default function PreviewApp() {
                 className="relative z-10 min-h-[44px] rounded-full bg-white/12 px-5 py-2 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/20 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
               >
                 {isCardFlipped
-                  ? "Balik ke Sisi Tersegel (???)"
+                  ? "Balik ke Sisi Tersegel"
                   : "Buka Segel Kartu Sekarang"}
               </button>
             </div>
@@ -2909,7 +2909,7 @@ export default function PreviewApp() {
               href={`/u/${currentUserSlug}`}
               className="font-bold text-[#C4CADB] hover:text-[#F0C457]"
             >
-              Profil Publik (/u/{currentUserSlug})
+              Profil Publik
             </Link>
             {backendMode === "preview" || liveUser?.role === "SUPER_ADMIN" ? (
               <>
@@ -2918,7 +2918,7 @@ export default function PreviewApp() {
                   href="/admin"
                   className="font-bold text-[#F0C457] hover:underline"
                 >
-                  Super Admin (/admin)
+                  Super Admin
                 </Link>
               </>
             ) : null}

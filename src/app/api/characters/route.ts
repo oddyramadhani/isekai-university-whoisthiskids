@@ -184,13 +184,57 @@ export async function POST(request: NextRequest) {
     const cat = CATEGORY_MAP[mediaType];
     const source = body.source === "anilist" ? "anilist" : "admin";
 
+    // Prevent duplicate character & disambiguate same name across different series
+    const bareName = name.replace(/\s+\([^)]+\)$/, "").trim();
+    const existingSameName = (await sql`
+      SELECT id, name, origin
+      FROM characters
+      WHERE LOWER(REGEXP_REPLACE(name, '\s+\([^)]+\)$', '')) = ${bareName.toLowerCase()}
+        AND id <> ${id}
+    `) as Array<{ id: string; name: string; origin: string }>;
+
+    const duplicateSameSeries = existingSameName.find(
+      (ex) =>
+        ex.origin.toLowerCase().includes(origin.toLowerCase().slice(0, 10)) ||
+        origin.toLowerCase().includes(ex.origin.toLowerCase().slice(0, 10))
+    );
+    if (duplicateSameSeries) {
+      return NextResponse.json(
+        {
+          error: `"${duplicateSameSeries.name}" dari ${duplicateSameSeries.origin} sudah ada di database.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    let finalName = name;
+    let finalAliases = aliases;
+    if (existingSameName.length > 0) {
+      const shortOrig = (o: string) => {
+        const c = o.replace(/\s*\(TV\)\s*$/i, "").trim();
+        return c.length > 26 ? `${c.slice(0, 24).trim()}…` : c;
+      };
+      finalName = `${bareName} (${shortOrig(origin)})`;
+      if (!finalAliases.some((a) => a.toLowerCase() === bareName.toLowerCase())) {
+        finalAliases = [bareName, ...finalAliases].slice(0, 8);
+      }
+      await Promise.all(
+        existingSameName
+          .filter((ex) => !/\([^)]+\)$/.test(ex.name))
+          .map(
+            (ex) =>
+              sql`UPDATE characters SET name = ${`${bareName} (${shortOrig(ex.origin)})`} WHERE id = ${ex.id}`
+          )
+      );
+    }
+
     const rows = (await sql`
       INSERT INTO characters (
         id, name, aliases, origin, media_type, category, category_label,
         kanji_mark, traits, fact_sheet, crest_tone, rating, image_url, source
       )
       VALUES (
-        ${id}, ${name}, ${aliases}, ${origin}, ${mediaType}, ${cat.id}, ${cat.label},
+        ${id}, ${finalName}, ${finalAliases}, ${origin}, ${mediaType}, ${cat.id}, ${cat.label},
         ${kanjiMark}, ${traits}, ${factSheet}, ${crestTone}, ${rating}, ${safeImg}, ${source}
       )
       ON CONFLICT (id) DO UPDATE SET

@@ -345,10 +345,81 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Prevent duplicates & disambiguate same-name characters from different series
+    const existingRows = (await sql`
+      SELECT id, name, origin FROM characters
+    `) as Array<{ id: string; name: string; origin: string }>;
+
+    const stripSuffix = (n: string) => n.replace(/\s+\([^)]+\)$/, "").trim();
+    const shortSeries = (origin: string) => {
+      const cleaned = origin
+        .replace(/\s*\(TV\)\s*$/i, "")
+        .replace(/\s*Season\s*\d+\s*$/i, "")
+        .trim();
+      return cleaned.length > 26 ? `${cleaned.slice(0, 24).trim()}…` : cleaned;
+    };
+
+    const byBaseName = new Map<
+      string,
+      Array<{ id: string; name: string; origin: string }>
+    >();
+    for (const ex of existingRows) {
+      const key = stripSuffix(ex.name).toLowerCase();
+      const bucket = byBaseName.get(key) ?? [];
+      bucket.push(ex);
+      byBaseName.set(key, bucket);
+    }
+
+    const dedupedBatch: typeof rowsToInsert = [];
+    const existingRenames: Array<{ id: string; name: string }> = [];
+
+    for (const c of rowsToInsert) {
+      const baseKey = stripSuffix(c.name).toLowerCase();
+      const existingBucket = byBaseName.get(baseKey) ?? [];
+
+      // Skip if exact same person (same base name & overlapping origin) already exists under another ID
+      const sameSeriesExisting = existingBucket.find(
+        (ex) =>
+          ex.id !== c.id &&
+          (ex.origin.toLowerCase().includes(c.origin.toLowerCase().slice(0, 10)) ||
+            c.origin.toLowerCase().includes(ex.origin.toLowerCase().slice(0, 10)))
+      );
+      if (sameSeriesExisting) continue;
+
+      const diffSeriesExisting = existingBucket.filter((ex) => ex.id !== c.id);
+      if (diffSeriesExisting.length > 0) {
+        const bareName = stripSuffix(c.name);
+        c.name = `${bareName} (${shortSeries(c.origin)})`;
+        if (!c.aliases.some((a) => a.toLowerCase() === bareName.toLowerCase())) {
+          c.aliases = [bareName, ...c.aliases].slice(0, 8);
+        }
+        for (const ex of diffSeriesExisting) {
+          if (!/\([^)]+\)$/.test(ex.name)) {
+            existingRenames.push({
+              id: ex.id,
+              name: `${stripSuffix(ex.name)} (${shortSeries(ex.origin)})`,
+            });
+          }
+        }
+      }
+
+      existingBucket.push({ id: c.id, name: c.name, origin: c.origin });
+      byBaseName.set(baseKey, existingBucket);
+      dedupedBatch.push(c);
+    }
+
+    if (existingRenames.length > 0) {
+      await Promise.all(
+        existingRenames.map((r) =>
+          sql`UPDATE characters SET name = ${r.name} WHERE id = ${r.id}`
+        )
+      );
+    }
+
     // Batch upsert into Neon.tech in parallel chunks of 10
     const CONCURRENCY = 10;
-    for (let i = 0; i < rowsToInsert.length; i += CONCURRENCY) {
-      const chunk = rowsToInsert.slice(i, i + CONCURRENCY);
+    for (let i = 0; i < dedupedBatch.length; i += CONCURRENCY) {
+      const chunk = dedupedBatch.slice(i, i + CONCURRENCY);
       await Promise.all(
         chunk.map((c) =>
           sql`
@@ -381,9 +452,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       label: resolvedLabel,
-      importedCount: rowsToInsert.length,
+      importedCount: dedupedBatch.length,
       nextPage,
-      totalInDatabase: totalRows[0]?.total ?? rowsToInsert.length,
+      totalInDatabase: totalRows[0]?.total ?? dedupedBatch.length,
     });
   } catch (err) {
     console.error("[POST /api/admin/characters/bulk-sync]", err);
