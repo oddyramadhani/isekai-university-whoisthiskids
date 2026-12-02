@@ -1,0 +1,85 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { ensureStarterCharactersSeeded, getSql } from "@/lib/db";
+import {
+  generateOpaqueToken,
+  generateRoomCode,
+  hashSessionToken,
+} from "@/lib/room-helpers";
+
+const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
+
+export async function POST(request: NextRequest) {
+  const sql = getSql();
+  if (!sql) {
+    return NextResponse.json(
+      { error: "DATABASE_URL belum dikonfigurasi di server." },
+      { status: 503 }
+    );
+  }
+
+  try {
+    await ensureStarterCharactersSeeded();
+    const user = await getCurrentUser();
+    const body = (await request.json().catch(() => ({}))) as {
+      nickname?: string;
+      sigilId?: string;
+    };
+
+    const nickname = (
+      body.nickname?.trim() ||
+      user?.nickname ||
+      "Sensei"
+    ).slice(0, 20);
+    const sigilId =
+      body.sigilId && VALID_SIGILS.has(body.sigilId)
+        ? body.sigilId
+        : (user?.sigilId ?? "torii");
+
+    let code = generateRoomCode();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const existing = (await sql`
+        SELECT 1 FROM rooms WHERE code = ${code} LIMIT 1
+      `) as Array<unknown>;
+      if (existing.length === 0) break;
+      code = generateRoomCode();
+    }
+
+    const playerId = `plr_${crypto.randomUUID()}`;
+    const playerToken = generateOpaqueToken();
+    const tokenHash = hashSessionToken(playerToken);
+
+    const defaultSettings = {
+      rhythm: "turn-based",
+      maxLives: 3,
+      turnTimer: 45,
+      partyFinish: "full-ranking",
+    };
+
+    await sql`
+      INSERT INTO rooms (code, status, host_player_id, state_version, settings)
+      VALUES (${code}, 'LOBBY', ${playerId}, 1, ${JSON.stringify(defaultSettings)}::jsonb)
+    `;
+
+    await sql`
+      INSERT INTO room_players (
+        id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
+      )
+      VALUES (
+        ${playerId}, ${code}, ${user?.id ?? null}, ${nickname}, ${sigilId}, ${tokenHash}, 3, true
+      )
+    `;
+
+    return NextResponse.json({
+      code,
+      playerId,
+      playerToken,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Gagal membuat room baru di Neon.tech." },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,124 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { getBackendEnvStatus, getSql } from "@/lib/db";
+import { sanitizeProfileConfigPayload } from "@/lib/room-helpers";
+
+const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
+
+export async function GET() {
+  const env = getBackendEnvStatus();
+  const sql = getSql();
+
+  if (!sql) {
+    return NextResponse.json({
+      mode: "preview",
+      env,
+      user: null,
+      leaderboard: [],
+    });
+  }
+
+  try {
+    const user = await getCurrentUser();
+    const leaderboardRows = (await sql`
+      SELECT username_slug, nickname, sigil_id, granted_title, wins, points
+      FROM users
+      WHERE points > 0 OR wins > 0
+      ORDER BY points DESC, wins DESC, updated_at ASC
+      LIMIT 10
+    `) as Array<{
+      username_slug: string;
+      nickname: string;
+      sigil_id: string;
+      granted_title: string | null;
+      wins: number;
+      points: number;
+    }>;
+
+    return NextResponse.json({
+      mode: "live",
+      env,
+      user,
+      leaderboard: leaderboardRows.map((row, idx) => ({
+        rank: idx + 1,
+        slug: row.username_slug,
+        nickname: row.nickname,
+        sigilId: row.sigil_id,
+        grantedTitle: row.granted_title ?? "",
+        wins: Number(row.wins) || 0,
+        points: Number(row.points) || 0,
+      })),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        mode: "live",
+        env,
+        user: null,
+        leaderboard: [],
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal membaca data dari Neon.tech.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const sql = getSql();
+  if (!sql) {
+    return NextResponse.json(
+      { error: "DATABASE_URL belum dikonfigurasi." },
+      { status: 503 }
+    );
+  }
+
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Login Discord diperlukan untuk menyimpan profil ke database." },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as {
+      nickname?: string;
+      sigilId?: string;
+      profileConfig?: Record<string, unknown>;
+    };
+
+    const nextNickname =
+      typeof body.nickname === "string" && body.nickname.trim().length > 0
+        ? body.nickname.trim().slice(0, 20)
+        : user.nickname;
+
+    const nextSigil =
+      typeof body.sigilId === "string" && VALID_SIGILS.has(body.sigilId)
+        ? body.sigilId
+        : user.sigilId;
+
+    const nextConfig = body.profileConfig
+      ? sanitizeProfileConfigPayload(body.profileConfig)
+      : user.profileConfig;
+
+    await sql`
+      UPDATE users
+      SET nickname = ${nextNickname},
+          sigil_id = ${nextSigil},
+          profile_config = ${JSON.stringify(nextConfig)}::jsonb,
+          updated_at = NOW()
+      WHERE id = ${user.id}
+    `;
+
+    const updated = await getCurrentUser();
+    return NextResponse.json({ user: updated });
+  } catch {
+    return NextResponse.json(
+      { error: "Gagal memperbarui profil." },
+      { status: 400 }
+    );
+  }
+}

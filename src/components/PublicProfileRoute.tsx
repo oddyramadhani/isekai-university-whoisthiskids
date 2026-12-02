@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   HOUSE_SIGILS,
   PREVIEW_LEADERBOARD,
+  type PreviewCharacter,
 } from "@/data/preview-data";
 import {
   DEFAULT_PROFILE_CONFIG,
@@ -21,6 +22,60 @@ import {
   type PersistedAppState,
 } from "@/lib/preview-store";
 
+interface LiveProfilePayload {
+  id: string;
+  usernameSlug: string;
+  nickname: string;
+  sigilId: string;
+  grantedTitle: string;
+  profileConfig: Record<string, unknown>;
+  wins: number;
+  points: number;
+  oshiCharacters: PreviewCharacter[];
+}
+
+function hydrateProfileConfig(
+  raw: Record<string, unknown> | null | undefined,
+  grantedTitle: string
+): UserProfileConfig {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    ...DEFAULT_PROFILE_CONFIG,
+    layout:
+      src.layout === "banner-hero" ||
+      src.layout === "oshi-spotlight" ||
+      src.layout === "compact-card"
+        ? src.layout
+        : DEFAULT_PROFILE_CONFIG.layout,
+    bannerId:
+      typeof src.bannerId === "string" && src.bannerId
+        ? src.bannerId
+        : DEFAULT_PROFILE_CONFIG.bannerId,
+    bannerImageUrl:
+      typeof src.bannerImageUrl === "string" ? src.bannerImageUrl : "",
+    avatarImageUrl:
+      typeof src.avatarImageUrl === "string" ? src.avatarImageUrl : "",
+    accentColor:
+      typeof src.accentColor === "string" && src.accentColor
+        ? src.accentColor
+        : DEFAULT_PROFILE_CONFIG.accentColor,
+    bioBBCode:
+      typeof src.bioBBCode === "string"
+        ? src.bioBBCode
+        : DEFAULT_PROFILE_CONFIG.bioBBCode,
+    oshiIds: Array.isArray(src.oshiIds)
+      ? src.oshiIds.filter((x): x is string => typeof x === "string").slice(0, 3)
+      : DEFAULT_PROFILE_CONFIG.oshiIds,
+    tags: Array.isArray(src.tags)
+      ? src.tags.filter((x): x is string => typeof x === "string").slice(0, 5)
+      : DEFAULT_PROFILE_CONFIG.tags,
+    blocks: Array.isArray(src.blocks)
+      ? (src.blocks as UserProfileConfig["blocks"])
+      : DEFAULT_PROFILE_CONFIG.blocks,
+    customTitle: grantedTitle,
+  };
+}
+
 export default function PublicProfileRoute({ username }: { username: string }) {
   const router = useRouter();
   const [appState, setAppState] = useState<PersistedAppState>(
@@ -28,15 +83,191 @@ export default function PublicProfileRoute({ username }: { username: string }) {
   );
   const [studioOpen, setStudioOpen] = useState(false);
 
-  useEffect(() => {
-    setAppState(loadPersistedState());
-  }, []);
+  const [mode, setMode] = useState<"loading" | "live" | "preview">("loading");
+  const [liveProfile, setLiveProfile] = useState<LiveProfilePayload | null>(
+    null
+  );
+  const [liveIsOwner, setLiveIsOwner] = useState(false);
+  const [liveNotFound, setLiveNotFound] = useState(false);
+  const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[]>([]);
+  const [draftNickname, setDraftNickname] = useState("");
+  const [draftSigil, setDraftSigil] = useState("torii");
+  const [draftConfig, setDraftConfig] = useState<UserProfileConfig>(
+    DEFAULT_PROFILE_CONFIG
+  );
+  const [saveNotice, setSaveNotice] = useState("");
 
   const targetSlug = slugifyUsername(decodeURIComponent(username));
+
+  const fetchLiveProfile = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/users/${encodeURIComponent(decodeURIComponent(username))}`,
+        { cache: "no-store" }
+      );
+      const data = (await res.json()) as {
+        mode?: "live" | "preview";
+        isOwner?: boolean;
+        profile?: LiveProfilePayload | null;
+      };
+
+      if (data.mode === "live") {
+        setMode("live");
+        if (res.status === 404 || !data.profile) {
+          setLiveNotFound(true);
+          setLiveProfile(null);
+          return;
+        }
+        setLiveNotFound(false);
+        setLiveProfile(data.profile);
+        setLiveIsOwner(Boolean(data.isOwner));
+        setDraftNickname(data.profile.nickname);
+        setDraftSigil(data.profile.sigilId || "torii");
+        setDraftConfig(
+          hydrateProfileConfig(
+            data.profile.profileConfig,
+            data.profile.grantedTitle
+          )
+        );
+
+        if (data.isOwner) {
+          const charRes = await fetch("/api/characters?all=1", {
+            cache: "no-store",
+          });
+          if (charRes.ok) {
+            const charJson = (await charRes.json()) as {
+              characters?: PreviewCharacter[];
+            };
+            setLiveCatalog(charJson.characters ?? []);
+          }
+        }
+        return;
+      }
+
+      setMode("preview");
+    } catch {
+      setMode("preview");
+    }
+  }, [username]);
+
+  useEffect(() => {
+    setAppState(loadPersistedState());
+    fetchLiveProfile();
+  }, [fetchLiveProfile]);
+
+  async function handleCloseLiveStudio() {
+    setStudioOpen(false);
+    if (mode !== "live" || !liveIsOwner || !liveProfile) return;
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname: draftNickname.trim() || liveProfile.nickname,
+          sigilId: draftSigil,
+          profileConfig: draftConfig,
+        }),
+      });
+      if (res.ok) {
+        setSaveNotice("Perubahan profil tersimpan ke Neon.tech.");
+        await fetchLiveProfile();
+      }
+    } catch {
+      setSaveNotice("Gagal menyimpan profil ke server.");
+    }
+  }
+
+  async function handleLiveLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/");
+  }
+
+  if (mode === "loading") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0D111C] px-4 text-sm text-[#C4CADB]">
+        Memuat profil /u/{targetSlug}...
+      </div>
+    );
+  }
+
+  if (mode === "live" && liveNotFound) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D111C] px-4 text-center text-[#F6F3EC]">
+        <div className="panel-soft max-w-md rounded-3xl p-8">
+          <h1 className="font-display text-2xl font-extrabold">
+            Profil Tidak Ditemukan
+          </h1>
+          <p className="mt-2 text-sm text-[#C4CADB]">
+            Mahasiswa dengan alamat <code>/u/{targetSlug}</code> belum terdaftar
+            di Isekai University.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex min-h-[44px] items-center rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "live" && liveProfile) {
+    return (
+      <div className="min-h-screen bg-[#0D111C] px-4 py-8 text-[#F6F3EC] sm:px-6">
+        <div className="mx-auto max-w-6xl space-y-4">
+          {saveNotice ? (
+            <p
+              role="status"
+              className="rounded-2xl bg-[#41DFB3]/16 px-4 py-2.5 text-xs font-bold text-[#41DFB3]"
+            >
+              {saveNotice}
+            </p>
+          ) : null}
+
+          <UserProfileFullPage
+            nickname={liveIsOwner ? draftNickname : liveProfile.nickname}
+            sigilId={liveIsOwner ? draftSigil : liveProfile.sigilId}
+            discordConnected={true}
+            discordLabel={`@${liveProfile.usernameSlug}`}
+            usernameSlug={liveProfile.usernameSlug}
+            wins={liveProfile.wins}
+            points={liveProfile.points}
+            canEdit={liveIsOwner}
+            catalog={liveCatalog}
+            oshiCharactersOverride={
+              liveIsOwner && liveCatalog.length > 0
+                ? undefined
+                : liveProfile.oshiCharacters
+            }
+            config={draftConfig}
+            onOpenStudio={liveIsOwner ? () => setStudioOpen(true) : undefined}
+            onToggleDiscord={liveIsOwner ? handleLiveLogout : undefined}
+            onBackHome={() => router.push("/")}
+          />
+        </div>
+
+        {liveIsOwner ? (
+          <ProfileStudioModal
+            open={studioOpen}
+            onClose={handleCloseLiveStudio}
+            nickname={draftNickname}
+            onChangeNickname={setDraftNickname}
+            sigilId={draftSigil}
+            onChangeSigil={setDraftSigil}
+            discordConnected={true}
+            catalog={liveCatalog}
+            config={draftConfig}
+            onChangeConfig={setDraftConfig}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  // Fallback local preview mode when DATABASE_URL is absent
   const ownSlug = slugifyUsername(appState.nickname);
   const isOwnProfile = targetSlug === ownSlug;
-
-  // Resolve sample leaderboard profiles when visiting e.g. /u/raka-id
   const sampleMatch = PREVIEW_LEADERBOARD.find((row) => {
     const clean = row.name.replace(/\s*\(Contoh\)$/i, "");
     return slugifyUsername(clean) === targetSlug;
@@ -82,30 +313,31 @@ export default function PublicProfileRoute({ username }: { username: string }) {
           nickname={resolvedName}
           sigilId={resolvedSigil}
           discordConnected={isOwnProfile ? appState.discordConnected : true}
+          usernameSlug={targetSlug}
+          wins={
+            isOwnProfile
+              ? appState.userWins
+              : sampleMatch?.wins ?? 0
+          }
+          points={
+            isOwnProfile
+              ? appState.userPoints
+              : sampleMatch?.points ?? 0
+          }
+          canEdit={isOwnProfile}
           config={resolvedConfig}
-          onOpenStudio={() => {
-            if (isOwnProfile) setStudioOpen(true);
-            else router.push("/");
-          }}
-          onToggleDiscord={() => {
-            if (!isOwnProfile) return;
-            updateState({
-              ...appState,
-              discordConnected: !appState.discordConnected,
-            });
-          }}
+          onOpenStudio={isOwnProfile ? () => setStudioOpen(true) : undefined}
+          onToggleDiscord={
+            isOwnProfile
+              ? () =>
+                  updateState({
+                    ...appState,
+                    discordConnected: !appState.discordConnected,
+                  })
+              : undefined
+          }
           onBackHome={() => router.push("/")}
         />
-
-        {!isOwnProfile ? (
-          <div className="mt-6 text-center text-xs text-[#C4CADB]">
-            Kamu sedang melihat profil publik <code>/u/{targetSlug}</code>.{" "}
-            <Link href="/admin" className="font-bold text-[#F0C457] underline">
-              Buka Super Admin untuk atur gelarnya
-            </Link>
-            .
-          </div>
-        ) : null}
       </div>
 
       {isOwnProfile ? (

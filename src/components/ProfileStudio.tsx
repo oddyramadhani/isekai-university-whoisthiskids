@@ -177,6 +177,10 @@ interface UserProfileCardProps {
   nickname: string;
   sigilId: string;
   discordConnected: boolean;
+  discordLabel?: string;
+  wins?: number;
+  points?: number;
+  catalog?: PreviewCharacter[];
   config: UserProfileConfig;
   onOpenStudio?: () => void;
   onOpenProfilePage?: () => void;
@@ -191,6 +195,10 @@ export function UserProfileCard({
   nickname,
   sigilId,
   discordConnected,
+  discordLabel,
+  wins = 0,
+  points = 0,
+  catalog,
   config,
   onOpenStudio,
   onOpenProfilePage,
@@ -201,8 +209,9 @@ export function UserProfileCard({
     HOUSE_SIGILS.find((s) => s.id === sigilId) ?? HOUSE_SIGILS[0];
   const banner =
     PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
+  const oshiSource = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
   const oshiList: PreviewCharacter[] = config.oshiIds
-    .map((oid) => PREVIEW_CHARACTERS.find((c) => c.id === oid))
+    .map((oid) => oshiSource.find((c) => c.id === oid))
     .filter((c): c is PreviewCharacter => Boolean(c));
 
   const displayName = nickname.trim() || "Sensei";
@@ -316,13 +325,13 @@ export function UserProfileCard({
               style={{ color: config.accentColor }}
               className="font-display text-base font-extrabold tabular-nums"
             >
-              0
+              {wins}
             </p>
-            <p className="text-[10px] text-[#C4CADB]">Menang (Preview)</p>
+            <p className="text-[10px] text-[#C4CADB]">Total Menang</p>
           </div>
           <div>
             <p className="font-display text-base font-extrabold tabular-nums text-[#F6F3EC]">
-              0 pt
+              {points} pt
             </p>
             <p className="text-[10px] text-[#C4CADB]">Skor Neon</p>
           </div>
@@ -411,7 +420,7 @@ export function UserProfileCard({
             </div>
             <p className="mt-0.5 text-xs font-medium text-[#E3E7F2]">
               {discordConnected
-                ? `Discord (@oddy.sensei) · ${sigil.faculty}`
+                ? `Discord${discordLabel ? ` (${discordLabel})` : ""} · ${sigil.faculty}`
                 : `Tamu · ${sigil.faculty}`}
             </p>
           </div>
@@ -479,6 +488,7 @@ interface ProfileStudioModalProps {
   sigilId: string;
   onChangeSigil: (val: string) => void;
   discordConnected: boolean;
+  catalog?: PreviewCharacter[];
   config: UserProfileConfig;
   onChangeConfig: (next: UserProfileConfig) => void;
 }
@@ -491,9 +501,11 @@ export function ProfileStudioModal({
   sigilId,
   onChangeSigil,
   discordConnected,
+  catalog,
   config,
   onChangeConfig,
 }: ProfileStudioModalProps) {
+  const oshiCatalog = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
   const [tab, setTab] = useState<"visual" | "blocks" | "bbcode">("visual");
   const [tagsDraft, setTagsDraft] = useState(config.tags.join(", "));
 
@@ -961,7 +973,7 @@ export function ProfileStudioModal({
                     Pilih Karakter Oshi dari Database (Maks 3)
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {PREVIEW_CHARACTERS.slice(0, 12).map((char) => {
+                    {oshiCatalog.slice(0, 18).map((char) => {
                       const picked = config.oshiIds.includes(char.id);
                       return (
                         <button
@@ -1040,6 +1052,7 @@ export function ProfileStudioModal({
               nickname={nickname}
               sigilId={sigilId}
               discordConnected={discordConnected}
+              catalog={oshiCatalog}
               config={config}
             />
           </div>
@@ -1068,21 +1081,35 @@ interface UserProfileFullPageProps {
   nickname: string;
   sigilId: string;
   discordConnected: boolean;
+  discordLabel?: string;
+  usernameSlug?: string;
+  wins?: number;
+  points?: number;
+  canEdit?: boolean;
+  catalog?: PreviewCharacter[];
+  oshiCharactersOverride?: PreviewCharacter[];
   config: UserProfileConfig;
-  onOpenStudio: () => void;
-  onToggleDiscord: () => void;
+  onOpenStudio?: () => void;
+  onToggleDiscord?: () => void;
   onBackHome: () => void;
 }
 
 /**
- * Dedicated full User Profile Page (/u/<username> preview):
+ * Dedicated full User Profile Page (/u/<username>):
  * Full-width HTTPS banner, large HTTPS avatar, shareable URL copy,
- * spacious BBCode bio, Full-Art TCG Oshi Showcase, tags, and preview match stats.
+ * spacious BBCode bio, Full-Art TCG Oshi Showcase, tags, and live match stats.
  */
 export function UserProfileFullPage({
   nickname,
   sigilId,
   discordConnected,
+  discordLabel,
+  usernameSlug,
+  wins = 0,
+  points = 0,
+  canEdit = true,
+  catalog,
+  oshiCharactersOverride,
   config,
   onOpenStudio,
   onToggleDiscord,
@@ -1092,15 +1119,21 @@ export function UserProfileFullPage({
     HOUSE_SIGILS.find((s) => s.id === sigilId) ?? HOUSE_SIGILS[0];
   const banner =
     PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
-  const oshiList: PreviewCharacter[] = config.oshiIds
-    .map((oid) => PREVIEW_CHARACTERS.find((c) => c.id === oid))
-    .filter((c): c is PreviewCharacter => Boolean(c));
+  const oshiSource = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
+  const oshiList: PreviewCharacter[] = oshiCharactersOverride
+    ? oshiCharactersOverride
+    : config.oshiIds
+        .map((oid) => oshiSource.find((c) => c.id === oid))
+        .filter((c): c is PreviewCharacter => Boolean(c));
 
   const displayName = nickname.trim() || "Sensei";
-  const slug = displayName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "sensei";
+  const slug =
+    usernameSlug?.trim() ||
+    displayName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") ||
+    "sensei";
   const sharePath = `/u/${slug}`;
 
   const safeBannerUrl = sanitizeBannerUrl(config.bannerImageUrl);
@@ -1148,14 +1181,16 @@ export function UserProfileFullPage({
             <CopyDocIcon className="h-3.5 w-3.5 text-[#F0C457]" />
             {copiedLink ? "Link Tersalin!" : `Salin ${sharePath}`}
           </button>
-          <button
-            type="button"
-            onClick={onOpenStudio}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
-          >
-            <QuillNoteIcon className="h-3.5 w-3.5" />
-            Edit di Profile Studio
-          </button>
+          {canEdit && onOpenStudio ? (
+            <button
+              type="button"
+              onClick={onOpenStudio}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+            >
+              <QuillNoteIcon className="h-3.5 w-3.5" />
+              Edit di Profile Studio
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -1233,25 +1268,27 @@ export function UserProfileFullPage({
                 </div>
                 <p className="mt-1 text-xs font-medium text-[#C4CADB] sm:text-sm">
                   {discordConnected
-                    ? `Terhubung Discord (@oddy.sensei, Preview) · ${sigil.faculty}`
+                    ? `Terhubung Discord${discordLabel ? ` (${discordLabel})` : ""} · ${sigil.faculty}`
                     : `Akun Tamu · ${sigil.faculty}`}{" "}
                   · <span className="text-[#F0C457]">{sharePath}</span>
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleDiscord}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
-                discordConnected
-                  ? "bg-[#41DFB3] text-[#0B1512]"
-                  : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/20 hover:bg-white/16"
-              }`}
-            >
-              <DiscordMarkIcon className="h-4 w-4" />
-              {discordConnected ? "Discord Aktif" : "Hubungkan Discord"}
-            </button>
+            {canEdit && onToggleDiscord ? (
+              <button
+                type="button"
+                onClick={onToggleDiscord}
+                className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+                  discordConnected
+                    ? "bg-[#41DFB3] text-[#0B1512]"
+                    : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/20 hover:bg-white/16"
+                }`}
+              >
+                <DiscordMarkIcon className="h-4 w-4" />
+                {discordConnected ? "Discord Aktif" : "Hubungkan Discord"}
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -1287,13 +1324,15 @@ export function UserProfileFullPage({
                   Full-Art TCG.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onOpenStudio}
-                className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
-              >
-                Ganti Oshi
-              </button>
+              {canEdit && onOpenStudio ? (
+                <button
+                  type="button"
+                  onClick={onOpenStudio}
+                  className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
+                >
+                  Ganti Oshi
+                </button>
+              ) : null}
             </div>
 
             {oshiList.length === 0 ? (
@@ -1346,13 +1385,13 @@ export function UserProfileFullPage({
                   style={{ color: config.accentColor }}
                   className="font-display text-xl font-extrabold tabular-nums"
                 >
-                  0
+                  {wins}
                 </p>
                 <p className="text-[11px] text-[#C4CADB]">Total Menang</p>
               </div>
               <div className="rounded-2xl bg-[var(--bg-canvas)]/75 p-3.5 text-center ring-1 ring-white/8">
                 <p className="font-display text-xl font-extrabold tabular-nums text-[#F6F3EC]">
-                  0 pt
+                  {points} pt
                 </p>
                 <p className="text-[11px] text-[#C4CADB]">Poin Musim</p>
               </div>

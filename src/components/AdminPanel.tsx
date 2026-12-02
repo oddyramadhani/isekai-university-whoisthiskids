@@ -25,20 +25,53 @@ import {
 } from "./Icons";
 import { RevealedIdentityCard } from "./StudentTarotCard";
 
+interface AdminCurrentUser {
+  id: string;
+  discordId: string | null;
+  usernameSlug: string;
+  nickname: string;
+  role: "USER" | "SUPER_ADMIN";
+}
+
+interface LiveManagedUser {
+  id: string;
+  discordId: string | null;
+  usernameSlug: string;
+  nickname: string;
+  sigilId: string;
+  role: string;
+  grantedTitle: string;
+  wins: number;
+  points: number;
+}
+
 interface AdminPanelProps {
   envStatus: {
     hasDatabaseUrl: boolean;
     hasDiscordAuth: boolean;
     superAdminCount: number;
   };
+  currentUser: AdminCurrentUser | null;
 }
 
-export default function AdminPanel({ envStatus }: AdminPanelProps) {
+export default function AdminPanel({
+  envStatus,
+  currentUser,
+}: AdminPanelProps) {
+  const isLiveMode = envStatus.hasDatabaseUrl;
+  const isAuthorized = !isLiveMode || currentUser?.role === "SUPER_ADMIN";
+
   const [appState, setAppState] = useState<PersistedAppState>(
     getDefaultPersistedState
   );
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<"titles" | "catalog">("titles");
+
+  // Live Neon data state
+  const [liveUsers, setLiveUsers] = useState<LiveManagedUser[]>([]);
+  const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [liveBusy, setLiveBusy] = useState(false);
 
   // Title manager state
   const [selectedSlug, setSelectedSlug] = useState("sensei");
@@ -66,47 +99,148 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
   useEffect(() => {
     const loaded = loadPersistedState();
     setAppState(loaded);
-    const currentSlug = slugifyUsername(loaded.nickname);
-    setSelectedSlug(currentSlug);
-    setTitleInput(
-      loaded.grantedTitlesBySlug[currentSlug] ?? loaded.profileConfig.customTitle
-    );
-    setHydrated(true);
-  }, []);
 
-  const currentUserSlug = slugifyUsername(appState.nickname);
-  const managedUsers = [
-    {
-      slug: currentUserSlug,
-      name: `${appState.nickname} (Kamu)`,
-      role: "Aktif di Browser",
-    },
-    ...PREVIEW_LEADERBOARD.map((row) => {
-      const clean = row.name.replace(/\s*\(Contoh\)$/i, "");
-      return {
-        slug: slugifyUsername(clean),
-        name: clean,
-        role: `Leaderboard #${row.rank}`,
-      };
-    }),
-  ];
+    if (!isLiveMode) {
+      const currentSlug = slugifyUsername(loaded.nickname);
+      setSelectedSlug(currentSlug);
+      setTitleInput(
+        loaded.grantedTitlesBySlug[currentSlug] ?? loaded.profileConfig.customTitle
+      );
+      setHydrated(true);
+      return;
+    }
 
-  const combinedCatalog = getCombinedCatalog(appState.customCatalog);
+    if (!isAuthorized) {
+      setHydrated(true);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadLiveAdminData() {
+      try {
+        const [usersRes, charsRes] = await Promise.all([
+          fetch("/api/admin/users", { cache: "no-store" }),
+          fetch("/api/characters?all=1", { cache: "no-store" }),
+        ]);
+        if (!cancelled && usersRes.ok) {
+          const uData = (await usersRes.json()) as {
+            users?: LiveManagedUser[];
+          };
+          const list = uData.users ?? [];
+          setLiveUsers(list);
+          if (list.length > 0) {
+            setSelectedUserId(list[0].id);
+            setSelectedSlug(list[0].usernameSlug);
+            setTitleInput(list[0].grantedTitle);
+          }
+        }
+        if (!cancelled && charsRes.ok) {
+          const cData = (await charsRes.json()) as {
+            characters?: PreviewCharacter[];
+          };
+          setLiveCatalog(cData.characters ?? []);
+        }
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    }
+
+    loadLiveAdminData();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLiveMode, isAuthorized]);
+
+  const currentUserSlug = isLiveMode
+    ? currentUser?.usernameSlug || "sensei"
+    : slugifyUsername(appState.nickname);
+
+  const managedUsers = isLiveMode
+    ? liveUsers.map((u) => ({
+        id: u.id,
+        slug: u.usernameSlug,
+        name: u.nickname,
+        role: `${u.role} · ${u.points} pt`,
+        grantedTitle: u.grantedTitle,
+      }))
+    : [
+        {
+          id: currentUserSlug,
+          slug: currentUserSlug,
+          name: `${appState.nickname} (Kamu)`,
+          role: "Aktif di Browser",
+          grantedTitle: appState.grantedTitlesBySlug[currentUserSlug] ?? "",
+        },
+        ...PREVIEW_LEADERBOARD.map((row) => {
+          const clean = row.name.replace(/\s*\(Contoh\)$/i, "");
+          const s = slugifyUsername(clean);
+          return {
+            id: s,
+            slug: s,
+            name: clean,
+            role: `Leaderboard #${row.rank}`,
+            grantedTitle: appState.grantedTitlesBySlug[s] ?? "",
+          };
+        }),
+      ];
+
+  const starterIdSet = new Set(PREVIEW_CHARACTERS.map((c) => c.id));
+  const combinedCatalog = isLiveMode
+    ? liveCatalog
+    : getCombinedCatalog(appState.customCatalog);
+  const customOnlyCatalog = isLiveMode
+    ? liveCatalog.filter((c) => !starterIdSet.has(c.id))
+    : appState.customCatalog;
 
   function persistNext(next: PersistedAppState) {
     setAppState(next);
     savePersistedState(next);
   }
 
-  function handleSelectUser(slug: string) {
+  function handleSelectUser(userId: string, slug: string, currentTitle: string) {
+    setSelectedUserId(userId);
     setSelectedSlug(slug);
-    setTitleInput(appState.grantedTitlesBySlug[slug] ?? "");
+    setTitleInput(currentTitle);
     setTitleNotice("");
   }
 
-  function handleSaveTitle(event: React.FormEvent) {
+  async function handleSaveTitle(event: React.FormEvent) {
     event.preventDefault();
     const cleaned = titleInput.trim();
+
+    if (isLiveMode) {
+      if (!selectedUserId) return;
+      setLiveBusy(true);
+      try {
+        const res = await fetch("/api/admin/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: selectedUserId,
+            grantedTitle: cleaned,
+          }),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setTitleNotice(data.error ?? "Gagal memperbarui gelar di Neon.tech.");
+          return;
+        }
+        setLiveUsers((prev) =>
+          prev.map((u) =>
+            u.id === selectedUserId ? { ...u, grantedTitle: cleaned } : u
+          )
+        );
+        setTitleNotice(
+          cleaned
+            ? `Gelar "${cleaned}" tersimpan di Neon.tech untuk /u/${selectedSlug}.`
+            : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
+        );
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+
     const nextTitles = { ...appState.grantedTitlesBySlug };
     if (cleaned) {
       nextTitles[selectedSlug] = cleaned;
@@ -163,12 +297,38 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
     }
   }
 
-  function handleAddCharacterToCatalog(char: PreviewCharacter) {
+  async function handleAddCharacterToCatalog(char: PreviewCharacter) {
     const exists = combinedCatalog.some((c) => c.id === char.id);
     if (exists) {
       setCatalogNotice(`"${char.name}" sudah ada di katalog.`);
       return;
     }
+
+    if (isLiveMode) {
+      setLiveBusy(true);
+      try {
+        const res = await fetch("/api/characters", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(char),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setCatalogNotice(
+            data.error ?? "Gagal menyimpan karakter ke database Neon.tech."
+          );
+          return;
+        }
+        setLiveCatalog((prev) => [char, ...prev]);
+        setCatalogNotice(
+          `"${char.name}" (${char.origin}) tersimpan permanen di database Neon.tech.`
+        );
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+
     const nextState: PersistedAppState = {
       ...appState,
       customCatalog: [char, ...appState.customCatalog],
@@ -179,7 +339,23 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
     );
   }
 
-  function handleRemoveCustomCharacter(id: string) {
+  async function handleRemoveCustomCharacter(id: string) {
+    if (isLiveMode) {
+      setLiveBusy(true);
+      try {
+        const res = await fetch(`/api/characters/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          setLiveCatalog((prev) => prev.filter((c) => c.id !== id));
+          setCatalogNotice("Karakter dihapus dari database Neon.tech.");
+        }
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+
     const nextState: PersistedAppState = {
       ...appState,
       customCatalog: appState.customCatalog.filter((c) => c.id !== id),
@@ -370,7 +546,61 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
           </span>
         </div>
 
-        {!hydrated ? (
+        {!isAuthorized ? (
+          <section className="panel-soft mx-auto max-w-xl rounded-3xl p-8 text-center">
+            <h2 className="font-display text-2xl font-extrabold text-[#F6F3EC]">
+              Akses Khusus Super Admin
+            </h2>
+            {currentUser ? (
+              <div className="mt-3 space-y-2 text-sm text-[#C4CADB]">
+                <p>
+                  Kamu sedang login sebagai{" "}
+                  <strong className="text-[#F6F3EC]">
+                    {currentUser.nickname}
+                  </strong>{" "}
+                  (role: <code>{currentUser.role}</code>).
+                </p>
+                <p className="text-xs">
+                  Discord ID kamu:{" "}
+                  <code className="rounded bg-white/10 px-2 py-0.5 text-[#F0C457]">
+                    {currentUser.discordId ?? "-"}
+                  </code>
+                  . Pastikan ID ini sudah dimasukkan ke Environment Variable{" "}
+                  <code>SUPER_ADMIN_DISCORD_IDS</code> di Vercel lalu login
+                  ulang via Discord.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 pt-3">
+                  <a
+                    href="/api/auth/discord"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#F0C457] px-5 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  >
+                    Login Ulang Discord
+                  </a>
+                  <Link
+                    href="/"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-white/10 px-5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15"
+                  >
+                    Kembali ke Beranda
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-4 text-sm text-[#C4CADB]">
+                <p>
+                  Database Neon.tech aktif. Silakan login menggunakan akun
+                  Discord yang terdaftar di <code>SUPER_ADMIN_DISCORD_IDS</code>{" "}
+                  untuk membuka konsol ini.
+                </p>
+                <a
+                  href="/api/auth/discord"
+                  className="inline-flex min-h-[46px] items-center rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                >
+                  Login Discord Super Admin
+                </a>
+              </div>
+            )}
+          </section>
+        ) : !hydrated ? (
           <p className="text-sm text-[#C4CADB]">Memuat data konsol...</p>
         ) : activeTab === "titles" ? (
           <section className="grid gap-6 lg:grid-cols-12">
@@ -384,44 +614,54 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
                 mencabut gelar khusus pada profil pemain.
               </p>
 
-              <ul className="mt-4 space-y-2">
-                {managedUsers.map((user) => {
-                  const active = selectedSlug === user.slug;
-                  const title = appState.grantedTitlesBySlug[user.slug];
-                  return (
-                    <li key={user.slug}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectUser(user.slug)}
-                        aria-pressed={active}
-                        className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all ${
-                          active
-                            ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                            : "bg-[#1D253B]/70 hover:bg-[#1D253B]"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#F6F3EC]">
-                            {user.name}
-                          </p>
-                          <p className="text-xs text-[#C4CADB]">
-                            /u/{user.slug} · {user.role}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                            title
-                              ? "bg-[#F0C457] text-[#0D111C]"
-                              : "bg-white/10 text-[#C4CADB]"
+              {managedUsers.length === 0 ? (
+                <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
+                  Belum ada pemain yang login via Discord di database Neon.tech.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {managedUsers.map((user) => {
+                    const active = isLiveMode
+                      ? selectedUserId === user.id
+                      : selectedSlug === user.slug;
+                    const title = user.grantedTitle;
+                    return (
+                      <li key={user.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectUser(user.id, user.slug, title)
+                          }
+                          aria-pressed={active}
+                          className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all ${
+                            active
+                              ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
+                              : "bg-[#1D253B]/70 hover:bg-[#1D253B]"
                           }`}
                         >
-                          {title || "Tanpa Gelar"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                              {user.name}
+                            </p>
+                            <p className="text-xs text-[#C4CADB]">
+                              /u/{user.slug} · {user.role}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              title
+                                ? "bg-[#F0C457] text-[#0D111C]"
+                                : "bg-white/10 text-[#C4CADB]"
+                            }`}
+                          >
+                            {title || "Tanpa Gelar"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
 
             {/* Grant / Revoke Form */}
@@ -474,9 +714,10 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
                 <div className="flex flex-wrap gap-2.5 pt-2">
                   <button
                     type="submit"
-                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                    disabled={liveBusy}
+                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-60"
                   >
-                    Simpan Gelar
+                    {liveBusy ? "Menyimpan..." : "Simpan Gelar"}
                   </button>
                   <button
                     type="button"
@@ -753,7 +994,7 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
               {/* Added Custom Characters List */}
               <div className="panel-soft rounded-3xl p-6 lg:col-span-5">
                 <h2 className="font-display text-xl font-extrabold">
-                  Karakter Tambahan Admin ({appState.customCatalog.length})
+                  Karakter Tambahan Admin ({customOnlyCatalog.length})
                 </h2>
                 <p className="mt-1 text-xs text-[#C4CADB]">
                   Katalog bawaan berisi {PREVIEW_CHARACTERS.length} karakter.
@@ -761,14 +1002,14 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
                   langsung muncul di Pilih Kartu.
                 </p>
 
-                {appState.customCatalog.length === 0 ? (
+                {customOnlyCatalog.length === 0 ? (
                   <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
                     Belum ada karakter tambahan. Coba cari karakter di AniList
                     di atas lalu klik + Tambah ke Katalog.
                   </p>
                 ) : (
                   <ul className="mt-4 space-y-2">
-                    {appState.customCatalog.map((item) => (
+                    {customOnlyCatalog.map((item) => (
                       <li
                         key={item.id}
                         className="flex items-center justify-between gap-2 rounded-2xl bg-[#0D111C]/80 px-3.5 py-2.5"
@@ -784,8 +1025,9 @@ export default function AdminPanel({ envStatus }: AdminPanelProps) {
                         </div>
                         <button
                           type="button"
+                          disabled={liveBusy}
                           onClick={() => handleRemoveCustomCharacter(item.id)}
-                          className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C]"
+                          className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C] disabled:opacity-50"
                         >
                           Hapus
                         </button>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BACKGROUND_THEMES,
   CATEGORIES,
@@ -13,6 +14,7 @@ import {
   type PreviewCharacter,
 } from "@/data/preview-data";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
+import { roomTokenStorageKey } from "./LiveRoomClient";
 import {
   buildRankedLeaderboard,
   getCombinedCatalog,
@@ -96,8 +98,96 @@ const INITIAL_QA: QAEntry[] = [
   },
 ];
 
+interface LiveUserDTO {
+  id: string;
+  discordId: string | null;
+  usernameSlug: string;
+  nickname: string;
+  sigilId: string;
+  role: "USER" | "SUPER_ADMIN";
+  grantedTitle: string;
+  profileConfig: Record<string, unknown>;
+  wins: number;
+  points: number;
+}
+
+interface LiveLeaderboardRow {
+  rank: number;
+  slug: string;
+  nickname: string;
+  sigilId: string;
+  grantedTitle: string;
+  wins: number;
+  points: number;
+}
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  discord_denied: "Login Discord dibatalkan.",
+  discord_env_missing:
+    "ENV Discord OAuth di Vercel belum lengkap (DISCORD_CLIENT_ID / SECRET).",
+  state_mismatch:
+    "Sesi login Discord kadaluarsa atau tidak cocok. Coba klik Login Discord lagi.",
+  token_exchange:
+    "Gagal menukar token Discord. Pastikan Redirect URI di Discord Developer Portal sudah sesuai domain Vercel.",
+  discord_profile: "Gagal membaca profil dari Discord API.",
+  server_error: "Terjadi kendala server saat login Discord. Coba lagi sebentar.",
+};
+
+function mergeLiveProfileConfig(
+  raw: Record<string, unknown> | null | undefined,
+  grantedTitle: string
+): UserProfileConfig {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    ...DEFAULT_PROFILE_CONFIG,
+    layout:
+      src.layout === "banner-hero" ||
+      src.layout === "oshi-spotlight" ||
+      src.layout === "compact-card"
+        ? src.layout
+        : DEFAULT_PROFILE_CONFIG.layout,
+    bannerId:
+      typeof src.bannerId === "string" && src.bannerId
+        ? src.bannerId
+        : DEFAULT_PROFILE_CONFIG.bannerId,
+    bannerImageUrl:
+      typeof src.bannerImageUrl === "string" ? src.bannerImageUrl : "",
+    avatarImageUrl:
+      typeof src.avatarImageUrl === "string" ? src.avatarImageUrl : "",
+    accentColor:
+      typeof src.accentColor === "string" && src.accentColor
+        ? src.accentColor
+        : DEFAULT_PROFILE_CONFIG.accentColor,
+    bioBBCode:
+      typeof src.bioBBCode === "string"
+        ? src.bioBBCode
+        : DEFAULT_PROFILE_CONFIG.bioBBCode,
+    oshiIds: Array.isArray(src.oshiIds)
+      ? src.oshiIds.filter((x): x is string => typeof x === "string").slice(0, 3)
+      : DEFAULT_PROFILE_CONFIG.oshiIds,
+    tags: Array.isArray(src.tags)
+      ? src.tags.filter((x): x is string => typeof x === "string").slice(0, 5)
+      : DEFAULT_PROFILE_CONFIG.tags,
+    blocks: Array.isArray(src.blocks)
+      ? (src.blocks as UserProfileConfig["blocks"])
+      : DEFAULT_PROFILE_CONFIG.blocks,
+    customTitle: grantedTitle,
+  };
+}
+
 export default function PreviewApp() {
+  const router = useRouter();
   const [stage, setStage] = useState<StageId>("landing");
+  const [backendMode, setBackendMode] = useState<"preview" | "live">("preview");
+  const [liveUser, setLiveUser] = useState<LiveUserDTO | null>(null);
+  const [liveLeaderboard, setLiveLeaderboard] = useState<LiveLeaderboardRow[]>(
+    []
+  );
+  const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[] | null>(
+    null
+  );
+  const [roomSubmitting, setRoomSubmitting] = useState(false);
+  const [authNotice, setAuthNotice] = useState("");
 
   // 10 simple random background themes (randomized once on client mount)
   const [themeIndex, setThemeIndex] = useState<number>(0);
@@ -196,8 +286,8 @@ export default function PreviewApp() {
   const [guessesUsed, setGuessesUsed] = useState(1);
 
   const fullCatalog = useMemo(
-    () => getCombinedCatalog(customCatalog),
-    [customCatalog]
+    () => (liveCatalog && liveCatalog.length > 0 ? liveCatalog : getCombinedCatalog(customCatalog)),
+    [liveCatalog, customCatalog]
   );
 
   const uniqueSeries = useMemo(
@@ -209,14 +299,17 @@ export default function PreviewApp() {
   const activeSigil =
     HOUSE_SIGILS.find((s) => s.id === selectedSigil) ?? HOUSE_SIGILS[0];
   const activePlayerName = nickname.trim() || "Sensei";
-  const currentUserSlug = slugifyUsername(activePlayerName);
+  const currentUserSlug =
+    liveUser?.usernameSlug || slugifyUsername(activePlayerName);
   const effectiveProfileConfig: UserProfileConfig = useMemo(
     () => ({
       ...profileConfig,
       customTitle:
-        grantedTitlesBySlug[currentUserSlug] ?? profileConfig.customTitle,
+        backendMode === "live"
+          ? liveUser?.grantedTitle ?? ""
+          : grantedTitlesBySlug[currentUserSlug] ?? profileConfig.customTitle,
     }),
-    [profileConfig, grantedTitlesBySlug, currentUserSlug]
+    [profileConfig, backendMode, liveUser, grantedTitlesBySlug, currentUserSlug]
   );
 
   const sortedByRating = useMemo(
@@ -252,6 +345,83 @@ export default function PreviewApp() {
       setReconnectedBanner(true);
     }
     setHydrated(true);
+
+    // Inspect OAuth callback errors if redirected back from Discord
+    const params = new URLSearchParams(window.location.search);
+    const errCode = params.get("authError");
+    if (errCode) {
+      setAuthNotice(
+        AUTH_ERROR_MESSAGES[errCode] ??
+          "Terjadi kesalahan saat proses login Discord."
+      );
+      params.delete("authError");
+      const cleanSearch = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}`
+      );
+    }
+
+    // Hydrate live Neon.tech session, leaderboard, and catalog when backend is configured
+    let cancelled = false;
+    async function loadLiveBackend() {
+      try {
+        const [meRes, charRes] = await Promise.all([
+          fetch("/api/me", { cache: "no-store" }),
+          fetch("/api/characters?all=1", { cache: "no-store" }),
+        ]);
+
+        if (!cancelled && charRes.ok) {
+          const charData = (await charRes.json()) as {
+            characters?: PreviewCharacter[];
+          };
+          if (
+            Array.isArray(charData.characters) &&
+            charData.characters.length > 0
+          ) {
+            setLiveCatalog(charData.characters);
+          }
+        }
+
+        if (!cancelled && meRes.ok) {
+          const meData = (await meRes.json()) as {
+            mode?: "live" | "preview";
+            user?: LiveUserDTO | null;
+            leaderboard?: LiveLeaderboardRow[];
+          };
+
+          if (meData.mode === "live") {
+            setBackendMode("live");
+            setLiveLeaderboard(meData.leaderboard ?? []);
+            if (meData.user) {
+              setLiveUser(meData.user);
+              setDiscordConnected(true);
+              setNickname(meData.user.nickname);
+              setSelectedSigil(meData.user.sigilId || HOUSE_SIGILS[0].id);
+              setUserWins(meData.user.wins);
+              setUserPoints(meData.user.points);
+              setProfileConfig(
+                mergeLiveProfileConfig(
+                  meData.user.profileConfig,
+                  meData.user.grantedTitle
+                )
+              );
+            } else {
+              setLiveUser(null);
+              setDiscordConnected(false);
+            }
+          }
+        }
+      } catch {
+        // Stay cleanly on local preview fallback if offline or unconfigured
+      }
+    }
+
+    loadLiveBackend();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Persist changes cleanly to localStorage for Reconnect & cross-route sync
@@ -365,7 +535,24 @@ export default function PreviewApp() {
     setThemeIndex((prev) => (prev + 1) % BACKGROUND_THEMES.length);
   }
 
-  function handleToggleDiscordPreview() {
+  async function handleToggleDiscordPreview() {
+    if (backendMode === "live") {
+      if (liveUser) {
+        try {
+          await fetch("/api/auth/logout", { method: "POST" });
+        } finally {
+          setLiveUser(null);
+          setDiscordConnected(false);
+          setUserWins(0);
+          setUserPoints(0);
+          setAuthNotice("Berhasil keluar dari akun Discord.");
+        }
+      } else {
+        window.location.href = "/api/auth/discord";
+      }
+      return;
+    }
+
     setDiscordConnected((prev) => {
       const next = !prev;
       if (next && nickname === "Sensei") {
@@ -375,27 +562,138 @@ export default function PreviewApp() {
     });
   }
 
-  function handleCreateRoom(event: React.FormEvent) {
+  async function handleCloseStudio() {
+    setStudioOpen(false);
+    if (backendMode === "live" && liveUser) {
+      try {
+        const res = await fetch("/api/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nickname: nickname.trim() || liveUser.nickname,
+            sigilId: selectedSigil,
+            profileConfig,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { user?: LiveUserDTO | null };
+          if (data.user) {
+            setLiveUser(data.user);
+            setProfileConfig(
+              mergeLiveProfileConfig(
+                data.user.profileConfig,
+                data.user.grantedTitle
+              )
+            );
+          }
+        }
+      } catch {
+        // Non-fatal: keep local UI responsive
+      }
+    }
+  }
+
+  async function handleCreateRoom(event: React.FormEvent) {
     event.preventDefault();
     if (!nickname.trim()) {
       setEntryError("Isi nama panggilan dulu sebelum membuka room.");
       return;
     }
     setEntryError("");
+
+    if (backendMode === "live") {
+      setRoomSubmitting(true);
+      try {
+        const res = await fetch("/api/rooms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nickname: nickname.trim(),
+            sigilId: selectedSigil,
+          }),
+        });
+        const data = (await res.json()) as {
+          roomCode?: string;
+          playerToken?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.roomCode || !data.playerToken) {
+          setEntryError(data.error ?? "Gagal membuat room di server.");
+          return;
+        }
+        window.localStorage.setItem(
+          roomTokenStorageKey(data.roomCode),
+          data.playerToken
+        );
+        router.push(`/room/${data.roomCode}`);
+      } catch {
+        setEntryError("Koneksi server gagal saat membuat room.");
+      } finally {
+        setRoomSubmitting(false);
+      }
+      return;
+    }
+
     setStage("lobby");
   }
 
-  function handleJoinRoom(event: React.FormEvent) {
+  async function handleJoinRoom(event: React.FormEvent) {
     event.preventDefault();
     if (!nickname.trim()) {
       setEntryError("Isi nama panggilan dulu sebelum masuk room.");
       return;
     }
-    if (joinCode.trim().length < 4) {
+    const cleanCode = joinCode.trim().toUpperCase();
+    if (cleanCode.length < 4) {
       setEntryError("Masukkan kode room minimal 4 karakter, contoh: ISU-742.");
       return;
     }
     setEntryError("");
+
+    if (backendMode === "live") {
+      setRoomSubmitting(true);
+      try {
+        const existingToken = window.localStorage.getItem(
+          roomTokenStorageKey(cleanCode)
+        );
+        if (existingToken) {
+          router.push(`/room/${cleanCode}`);
+          return;
+        }
+
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(cleanCode)}/join`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              nickname: nickname.trim(),
+              sigilId: selectedSigil,
+            }),
+          }
+        );
+        const data = (await res.json()) as {
+          roomCode?: string;
+          playerToken?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.playerToken) {
+          setEntryError(data.error ?? "Gagal masuk ke room tersebut.");
+          return;
+        }
+        window.localStorage.setItem(
+          roomTokenStorageKey(data.roomCode ?? cleanCode),
+          data.playerToken
+        );
+        router.push(`/room/${data.roomCode ?? cleanCode}`);
+      } catch {
+        setEntryError("Koneksi server gagal saat masuk room.");
+      } finally {
+        setRoomSubmitting(false);
+      }
+      return;
+    }
+
     setStage("lobby");
   }
 
@@ -804,6 +1102,22 @@ export default function PreviewApp() {
         id="main-content"
         className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
       >
+        {authNotice ? (
+          <div
+            role="status"
+            className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F0C457]/14 px-4 py-2.5 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/45"
+          >
+            <span>{authNotice}</span>
+            <button
+              type="button"
+              onClick={() => setAuthNotice("")}
+              className="min-h-[30px] rounded-full bg-white/10 px-3 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+            >
+              Tutup
+            </button>
+          </div>
+        ) : null}
+
         {/* Auto-Reconnect Banner after browser refresh mid-match */}
         {reconnectedBanner && stage !== "landing" && stage !== "profile" ? (
           <div
@@ -868,9 +1182,10 @@ export default function PreviewApp() {
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="submit"
-                      className="min-h-[46px] rounded-full bg-[#F0C457] px-6 py-2.5 text-sm font-extrabold text-[#0D111C] shadow-[0_8px_20px_rgba(240,196,87,0.28)] transition-all hover:bg-[#f7d57b] active:translate-y-[1px]"
+                      disabled={roomSubmitting}
+                      className="min-h-[46px] rounded-full bg-[#F0C457] px-6 py-2.5 text-sm font-extrabold text-[#0D111C] shadow-[0_8px_20px_rgba(240,196,87,0.28)] transition-all hover:bg-[#f7d57b] active:translate-y-[1px] disabled:opacity-60"
                     >
-                      Buat Room Privat
+                      {roomSubmitting ? "Membuka Room..." : "Buat Room Privat"}
                     </button>
 
                     <div className="flex items-center rounded-full bg-[var(--bg-surface)]/95 p-1 ring-1 ring-white/15 focus-within:ring-2 focus-within:ring-[#F0C457]">
@@ -890,8 +1205,9 @@ export default function PreviewApp() {
                       />
                       <button
                         type="button"
+                        disabled={roomSubmitting}
                         onClick={handleJoinRoom}
-                        className="min-h-[38px] rounded-full bg-white/14 px-4 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/24 sm:text-sm"
+                        className="min-h-[38px] rounded-full bg-white/14 px-4 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/24 disabled:opacity-60 sm:text-sm"
                       >
                         Masuk
                       </button>
@@ -918,9 +1234,7 @@ export default function PreviewApp() {
                   <button
                     type="button"
                     onClick={() =>
-                      setShowcaseIndex(
-                        (prev) => (prev + 1) % PREVIEW_CHARACTERS.length
-                      )
+                      setShowcaseIndex((prev) => (prev + 1) % fullCatalog.length)
                     }
                     className="min-h-[40px] rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
                   >
@@ -957,6 +1271,12 @@ export default function PreviewApp() {
                   nickname={nickname}
                   sigilId={selectedSigil}
                   discordConnected={discordConnected}
+                  discordLabel={
+                    liveUser ? `@${liveUser.usernameSlug}` : undefined
+                  }
+                  wins={userWins}
+                  points={userPoints}
+                  catalog={fullCatalog}
                   config={effectiveProfileConfig}
                   onOpenProfilePage={() => setStage("profile")}
                   onToggleDiscord={handleToggleDiscordPreview}
@@ -978,62 +1298,132 @@ export default function PreviewApp() {
                     </p>
                   </div>
                   <span className="rounded-full bg-[#F0C457]/14 px-3 py-1 text-xs font-bold text-[#F0C457]">
-                    Discord Verified
+                    {backendMode === "live" ? "Live Neon.tech" : "Discord Verified"}
                   </span>
                 </div>
 
-                <ol className="space-y-2.5">
-                  {rankedLeaderboard.map((row) => (
-                    <li
-                      key={`${row.slug}-${row.isCurrentUser ? "me" : "sample"}`}
-                      className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
-                        row.isCurrentUser
-                          ? "bg-[#F0C457]/12 ring-1 ring-[#F0C457]/55"
-                          : "bg-[var(--bg-card)]/75 hover:bg-[var(--bg-card)]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
-                            row.rank === 1
-                              ? "bg-[#F0C457] text-[#0D111C]"
-                              : row.isCurrentUser && row.rank === 0
-                                ? "bg-[#F0C457]/20 text-[#F0C457]"
-                                : "bg-white/10 text-[#F6F3EC]"
-                          }`}
-                        >
-                          {row.rank > 0 ? `#${row.rank}` : "-"}
-                        </span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/80 font-display text-base font-extrabold text-[#F0C457]">
-                          {row.kanji}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Link
-                              href={`/u/${row.slug}`}
-                              className="truncate text-sm font-bold text-[#F6F3EC] underline-offset-4 hover:text-[#F0C457] hover:underline"
-                            >
-                              {row.name}
-                            </Link>
-                            {row.grantedTitle ? (
-                              <span className="rounded-full bg-[#F0C457]/18 px-2 py-[1px] text-[10px] font-bold text-[#F0C457]">
-                                {row.grantedTitle}
+                {backendMode === "live" ? (
+                  liveLeaderboard.length === 0 ? (
+                    <div className="rounded-2xl bg-[var(--bg-canvas)]/70 p-6 text-center ring-1 ring-white/10">
+                      <p className="text-sm font-bold text-[#F6F3EC]">
+                        Belum ada pemenang tercatat di musim ini.
+                      </p>
+                      <p className="mt-1 text-xs text-[#C4CADB]">
+                        Login Discord lalu buat room multiplayer minimal 2
+                        pemain untuk mulai mengumpulkan skor.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="space-y-2.5">
+                      {liveLeaderboard.map((row) => {
+                        const rowSigil =
+                          HOUSE_SIGILS.find((s) => s.id === row.sigilId) ??
+                          HOUSE_SIGILS[0];
+                        const isMe = liveUser?.usernameSlug === row.slug;
+                        return (
+                          <li
+                            key={row.slug}
+                            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
+                              isMe
+                                ? "bg-[#F0C457]/12 ring-1 ring-[#F0C457]/55"
+                                : "bg-[var(--bg-card)]/75 hover:bg-[var(--bg-card)]"
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
+                                  row.rank === 1
+                                    ? "bg-[#F0C457] text-[#0D111C]"
+                                    : "bg-white/10 text-[#F6F3EC]"
+                                }`}
+                              >
+                                #{row.rank}
                               </span>
-                            ) : null}
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/80 font-display text-base font-extrabold text-[#F0C457]">
+                                {rowSigil.kanji}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Link
+                                    href={`/u/${row.slug}`}
+                                    className="truncate text-sm font-bold text-[#F6F3EC] underline-offset-4 hover:text-[#F0C457] hover:underline"
+                                  >
+                                    {row.nickname}
+                                  </Link>
+                                  {row.grantedTitle ? (
+                                    <span className="rounded-full bg-[#F0C457]/18 px-2 py-[1px] text-[10px] font-bold text-[#F0C457]">
+                                      {row.grantedTitle}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-[#C4CADB]">
+                                  Fakultas {rowSigil.shortLabel} · {row.wins}{" "}
+                                  menang
+                                </p>
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-display text-base font-extrabold tabular-nums text-[#F0C457]">
+                              {row.points} pt
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )
+                ) : (
+                  <ol className="space-y-2.5">
+                    {rankedLeaderboard.map((row) => (
+                      <li
+                        key={`${row.slug}-${row.isCurrentUser ? "me" : "sample"}`}
+                        className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${
+                          row.isCurrentUser
+                            ? "bg-[#F0C457]/12 ring-1 ring-[#F0C457]/55"
+                            : "bg-[var(--bg-card)]/75 hover:bg-[var(--bg-card)]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
+                              row.rank === 1
+                                ? "bg-[#F0C457] text-[#0D111C]"
+                                : row.isCurrentUser && row.rank === 0
+                                  ? "bg-[#F0C457]/20 text-[#F0C457]"
+                                  : "bg-white/10 text-[#F6F3EC]"
+                            }`}
+                          >
+                            {row.rank > 0 ? `#${row.rank}` : "-"}
+                          </span>
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-canvas)]/80 font-display text-base font-extrabold text-[#F0C457]">
+                            {row.kanji}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/u/${row.slug}`}
+                                className="truncate text-sm font-bold text-[#F6F3EC] underline-offset-4 hover:text-[#F0C457] hover:underline"
+                              >
+                                {row.name}
+                              </Link>
+                              {row.grantedTitle ? (
+                                <span className="rounded-full bg-[#F0C457]/18 px-2 py-[1px] text-[10px] font-bold text-[#F0C457]">
+                                  {row.grantedTitle}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-xs text-[#C4CADB]">
+                              {row.isCurrentUser && !discordConnected
+                                ? "Tamu · Login Discord untuk simpan skor"
+                                : `Fakultas ${row.faculty} · ${row.wins} menang`}
+                            </p>
                           </div>
-                          <p className="text-xs text-[#C4CADB]">
-                            {row.isCurrentUser && !discordConnected
-                              ? "Tamu · Login Discord untuk simpan skor"
-                              : `Fakultas ${row.faculty} · ${row.wins} menang`}
-                          </p>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-display text-base font-extrabold tabular-nums text-[#F0C457]">
-                        {row.points} pt
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                        <span className="shrink-0 font-display text-base font-extrabold tabular-nums text-[#F0C457]">
+                          {row.points} pt
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             </section>
           </div>
@@ -1045,6 +1435,11 @@ export default function PreviewApp() {
             nickname={nickname}
             sigilId={selectedSigil}
             discordConnected={discordConnected}
+            discordLabel={liveUser ? `@${liveUser.usernameSlug}` : undefined}
+            usernameSlug={currentUserSlug}
+            wins={userWins}
+            points={userPoints}
+            catalog={fullCatalog}
             config={effectiveProfileConfig}
             onOpenStudio={() => setStudioOpen(true)}
             onToggleDiscord={handleToggleDiscordPreview}
@@ -2486,7 +2881,7 @@ export default function PreviewApp() {
       {/* Profile Studio Modal (Hybrid Visual Builder + Safe BBCode) */}
       <ProfileStudioModal
         open={studioOpen}
-        onClose={() => setStudioOpen(false)}
+        onClose={handleCloseStudio}
         nickname={nickname}
         onChangeNickname={(val) => {
           setNickname(val);
@@ -2495,6 +2890,7 @@ export default function PreviewApp() {
         sigilId={selectedSigil}
         onChangeSigil={setSelectedSigil}
         discordConnected={discordConnected}
+        catalog={fullCatalog}
         config={effectiveProfileConfig}
         onChangeConfig={setProfileConfig}
       />
