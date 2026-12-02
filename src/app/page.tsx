@@ -61,7 +61,16 @@ export default async function HomePage() {
         }
       : null;
 
-    initialLiveCatalog = chars.slice(0, 30);
+    // Partial Fisher-Yates: pick 30 random characters with portraits so Home hero card is fresh every visit
+    const portraitPool = chars.filter((c) => Boolean(c.imageUrl));
+    const sourcePool = portraitPool.length >= 30 ? portraitPool : chars;
+    const poolCopy = [...sourcePool];
+    const sampleCount = Math.min(30, poolCopy.length);
+    for (let i = 0; i < sampleCount; i++) {
+      const j = i + Math.floor(Math.random() * (poolCopy.length - i));
+      [poolCopy[i], poolCopy[j]] = [poolCopy[j], poolCopy[i]];
+    }
+    initialLiveCatalog = poolCopy.slice(0, sampleCount);
 
     const leaderboardRows = rawLeaderboard as Array<{
       username_slug: string;

@@ -213,7 +213,10 @@ export default function PreviewApp({
 
   useEffect(() => {
     setThemeIndex(Math.floor(Math.random() * BACKGROUND_THEMES.length));
-  }, []);
+    if (initialBackendMode !== "live") {
+      setShowcaseIndex(Math.floor(Math.random() * PREVIEW_CHARACTERS.length));
+    }
+  }, [initialBackendMode]);
 
   const currentTheme = BACKGROUND_THEMES[themeIndex];
 
