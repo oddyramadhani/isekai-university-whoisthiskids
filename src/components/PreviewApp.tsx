@@ -369,7 +369,7 @@ export default function PreviewApp() {
       try {
         const [meRes, charRes] = await Promise.all([
           fetch("/api/me", { cache: "no-store" }),
-          fetch("/api/characters?all=1", { cache: "no-store" }),
+          fetch("/api/characters?all=1"),
         ]);
 
         if (!cancelled && charRes.ok) {

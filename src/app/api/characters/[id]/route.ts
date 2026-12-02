@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getSql } from "@/lib/db";
+import { getSql, invalidateCharacterCache } from "@/lib/db";
 
 export async function DELETE(
   _request: NextRequest,
@@ -25,6 +25,7 @@ export async function DELETE(
   const { id } = await context.params;
   try {
     await sql`DELETE FROM characters WHERE id = ${id}`;
+    invalidateCharacterCache();
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(

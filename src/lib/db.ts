@@ -8,6 +8,34 @@ import {
 
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let seededChecked = false;
+let characterCache: { data: PreviewCharacter[]; expiresAt: number } | null = null;
+const CHARACTER_CACHE_TTL_MS = 60_000;
+
+export function invalidateCharacterCache(): void {
+  characterCache = null;
+}
+
+export async function getCachedDbCharacters(): Promise<PreviewCharacter[]> {
+  if (characterCache && Date.now() < characterCache.expiresAt) {
+    return characterCache.data;
+  }
+  const sql = getSql();
+  if (!sql) return PREVIEW_CHARACTERS;
+
+  await ensureStarterCharactersSeeded();
+  const rows = (await sql`
+    SELECT id, name, aliases, origin, media_type, category, category_label,
+           kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+    FROM characters
+    ORDER BY rating DESC, name ASC
+  `) as DbCharacterRow[];
+  const mapped = rows.map(mapDbCharacter);
+  characterCache = {
+    data: mapped,
+    expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+  };
+  return mapped;
+}
 
 export function getBackendEnvStatus() {
   const superAdminIds = (process.env.SUPER_ADMIN_DISCORD_IDS ?? "")

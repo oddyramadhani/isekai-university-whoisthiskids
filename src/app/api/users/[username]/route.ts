@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  ensureStarterCharactersSeeded,
-  getSql,
-  mapDbCharacter,
-  type DbCharacterRow,
-} from "@/lib/db";
+import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
 
 export async function GET(
   _request: NextRequest,
@@ -21,15 +16,16 @@ export async function GET(
   }
 
   try {
-    await ensureStarterCharactersSeeded();
-    const viewer = await getCurrentUser();
-
-    const rows = (await sql`
-      SELECT id, username_slug, nickname, sigil_id, granted_title, profile_config, wins, points
-      FROM users
-      WHERE LOWER(username_slug) = ${slug}
-      LIMIT 1
-    `) as Array<{
+    const [viewer, rawRows] = await Promise.all([
+      getCurrentUser(),
+      sql`
+        SELECT id, username_slug, nickname, sigil_id, granted_title, profile_config, wins, points
+        FROM users
+        WHERE LOWER(username_slug) = ${slug}
+        LIMIT 1
+      `,
+    ]);
+    const rows = rawRows as Array<{
       id: string;
       username_slug: string;
       nickname: string;

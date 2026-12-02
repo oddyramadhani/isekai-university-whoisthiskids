@@ -39,6 +39,11 @@ export async function GET(
   const { code: rawCode } = await context.params;
   const code = decodeURIComponent(rawCode).toUpperCase().trim();
   const playerToken = request.headers.get("x-player-token")?.trim() ?? "";
+  const rawVersion = request.nextUrl.searchParams.get("v");
+  const clientVersion =
+    rawVersion !== null && /^\d+$/.test(rawVersion)
+      ? Number.parseInt(rawVersion, 10)
+      : null;
 
   try {
     const rooms = (await sql`
@@ -64,13 +69,66 @@ export async function GET(
       );
     }
 
-    const players = (await sql`
-      SELECT id, user_id, nickname, sigil_id, session_token_hash,
-             lives_remaining, is_ready, has_assigned, finished_rank, kicked_at
-      FROM room_players
-      WHERE room_code = ${code} AND kicked_at IS NULL
-      ORDER BY joined_at ASC
-    `) as DbPlayerRow[];
+    // Fast path: if client already holds this exact stateVersion, skip all heavy joins & queries
+    if (
+      playerToken &&
+      clientVersion !== null &&
+      room.state_version === clientVersion
+    ) {
+      return NextResponse.json({
+        unchanged: true,
+        stateVersion: room.state_version,
+      });
+    }
+
+    const needAssignments = room.status !== "LOBBY";
+    const needMessages =
+      room.status === "PLAYING" || room.status === "FINISHED";
+
+    const [rawPlayers, rawAssignments, rawMessages] = await Promise.all([
+      sql`
+        SELECT id, user_id, nickname, sigil_id, session_token_hash,
+               lives_remaining, is_ready, has_assigned, finished_rank, kicked_at
+        FROM room_players
+        WHERE room_code = ${code} AND kicked_at IS NULL
+        ORDER BY joined_at ASC
+      `,
+      needAssignments
+        ? sql`
+            SELECT ra.assigner_player_id, ra.target_player_id,
+                   c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+                   c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url
+            FROM room_assignments ra
+            JOIN characters c ON c.id = ra.character_id
+            WHERE ra.room_code = ${code}
+          `
+        : Promise.resolve([]),
+      needMessages
+        ? sql`
+            SELECT id, sender_player_id, kind, body, votes, created_at
+            FROM room_messages
+            WHERE room_code = ${code}
+            ORDER BY created_at ASC
+            LIMIT 100
+          `
+        : Promise.resolve([]),
+    ]);
+
+    const players = rawPlayers as DbPlayerRow[];
+    const assignmentRows = rawAssignments as Array<
+      DbCharacterRow & {
+        assigner_player_id: string;
+        target_player_id: string;
+      }
+    >;
+    const messages = rawMessages as Array<{
+      id: string;
+      sender_player_id: string;
+      kind: "question" | "guess" | "system";
+      body: string;
+      votes: Record<string, string> | null;
+      created_at: string;
+    }>;
 
     const tokenHash = playerToken ? hashSessionToken(playerToken) : "";
     const me = tokenHash
@@ -96,20 +154,6 @@ export async function GET(
       room.status === "FINISHED" ||
       me.finished_rank !== null ||
       (maxLives > 0 && me.lives_remaining <= 0);
-
-    const assignmentRows = (await sql`
-      SELECT ra.assigner_player_id, ra.target_player_id,
-             c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
-             c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url
-      FROM room_assignments ra
-      JOIN characters c ON c.id = ra.character_id
-      WHERE ra.room_code = ${code}
-    `) as Array<
-      DbCharacterRow & {
-        assigner_player_id: string;
-        target_player_id: string;
-      }
-    >;
 
     const assignmentByTarget = new Map<
       string,
@@ -145,21 +189,6 @@ export async function GET(
         character: showCard && assigned ? assigned.character : null,
       };
     });
-
-    const messages = (await sql`
-      SELECT id, sender_player_id, kind, body, votes, created_at
-      FROM room_messages
-      WHERE room_code = ${code}
-      ORDER BY created_at ASC
-      LIMIT 100
-    `) as Array<{
-      id: string;
-      sender_player_id: string;
-      kind: "question" | "guess" | "system";
-      body: string;
-      votes: Record<string, string> | null;
-      created_at: string;
-    }>;
 
     const myTargetPlayerId =
       room.status === "ASSIGNING" && settings.assignmentMap

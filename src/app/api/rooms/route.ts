@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { ensureStarterCharactersSeeded, getSql } from "@/lib/db";
+import { getSql } from "@/lib/db";
 import {
   generateOpaqueToken,
   generateRoomCode,
@@ -20,12 +20,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await ensureStarterCharactersSeeded();
-    const user = await getCurrentUser();
-    const body = (await request.json().catch(() => ({}))) as {
-      nickname?: string;
-      sigilId?: string;
-    };
+    const [user, body] = await Promise.all([
+      getCurrentUser(),
+      request.json().catch(() => ({})) as Promise<{
+        nickname?: string;
+        sigilId?: string;
+      }>,
+    ]);
 
     const nickname = (
       body.nickname?.trim() ||

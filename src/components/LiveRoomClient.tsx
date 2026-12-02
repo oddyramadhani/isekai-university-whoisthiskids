@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BACKGROUND_THEMES,
@@ -126,56 +126,81 @@ export default function LiveRoomClient({ code }: { code: string }) {
     null
   );
 
+  const stateVersionRef = useRef<number | null>(null);
+  const pollInFlightRef = useRef(false);
+
   useEffect(() => {
     setThemeIndex(Math.floor(Math.random() * BACKGROUND_THEMES.length));
     const saved = window.localStorage.getItem(
       roomTokenStorageKey(normalizedCode)
     );
-    if (saved) setPlayerToken(saved);
+    if (saved) {
+      setPlayerToken(saved);
+    } else {
+      // Only pre-fill nickname from Discord profile when user has not joined yet
+      fetch("/api/me")
+        .then((r) => r.json())
+        .then(
+          (data: { user?: { nickname?: string; sigilId?: string } | null }) => {
+            if (data.user?.nickname) setJoinNickname(data.user.nickname);
+            if (data.user?.sigilId) setJoinSigil(data.user.sigilId);
+          }
+        )
+        .catch(() => {});
+    }
     setTokenReady(true);
-
-    // Pre-fill nickname from logged-in Discord profile if available
-    fetch("/api/me")
-      .then((r) => r.json())
-      .then(
-        (data: { user?: { nickname?: string; sigilId?: string } | null }) => {
-          if (data.user?.nickname) setJoinNickname(data.user.nickname);
-          if (data.user?.sigilId) setJoinSigil(data.user.sigilId);
-        }
-      )
-      .catch(() => {});
   }, [normalizedCode]);
 
-  const fetchRoomState = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `/api/rooms/${encodeURIComponent(normalizedCode)}`,
-        {
-          headers: playerToken ? { "x-player-token": playerToken } : {},
-          cache: "no-store",
+  const fetchRoomState = useCallback(
+    async (force = false) => {
+      if (pollInFlightRef.current && !force) return;
+      pollInFlightRef.current = true;
+      try {
+        const versionQuery =
+          !force && playerToken && stateVersionRef.current !== null
+            ? `?v=${stateVersionRef.current}`
+            : "";
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(normalizedCode)}${versionQuery}`,
+          {
+            headers: playerToken ? { "x-player-token": playerToken } : {},
+            cache: "no-store",
+          }
+        );
+        const data = (await res.json()) as RoomStateDTO & {
+          error?: string;
+          unchanged?: boolean;
+          stateVersion?: number;
+        };
+        if (res.ok && data.unchanged) {
+          return;
         }
-      );
-      const data = (await res.json()) as RoomStateDTO & { error?: string };
-      if (!res.ok) {
-        setRoomError(data.error ?? "Room tidak ditemukan.");
-        setState(null);
-      } else {
-        setRoomError("");
-        setState(data);
+        if (!res.ok) {
+          stateVersionRef.current = null;
+          setRoomError(data.error ?? "Room tidak ditemukan.");
+          setState(null);
+        } else {
+          stateVersionRef.current = data.room?.stateVersion ?? null;
+          setRoomError("");
+          setState(data);
+        }
+      } catch {
+        setRoomError("Gagal menyambung ke server room.");
+      } finally {
+        pollInFlightRef.current = false;
+        setLoading(false);
       }
-    } catch {
-      setRoomError("Gagal menyambung ke server room.");
-    } finally {
-      setLoading(false);
-    }
-  }, [normalizedCode, playerToken]);
+    },
+    [normalizedCode, playerToken]
+  );
 
   useEffect(() => {
     if (!tokenReady) return;
-    fetchRoomState();
+    stateVersionRef.current = null;
+    fetchRoomState(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        fetchRoomState();
+        fetchRoomState(false);
       }
     }, 1500);
     return () => window.clearInterval(timer);
@@ -251,6 +276,40 @@ export default function LiveRoomClient({ code }: { code: string }) {
     if (!playerToken) return null;
     setActionError("");
     setActionBusy(true);
+
+    // Instant optimistic UI feedback for frequent clicks
+    if (payload.type === "toggle_ready") {
+      setState((prev) =>
+        prev?.players
+          ? {
+              ...prev,
+              players: prev.players.map((p) =>
+                p.isMe ? { ...p, isReady: !p.isReady } : p
+              ),
+            }
+          : prev
+      );
+    } else if (
+      payload.type === "vote_message" &&
+      typeof payload.messageId === "string" &&
+      typeof payload.vote === "string"
+    ) {
+      const msgId = payload.messageId;
+      const voteVal = payload.vote as QuickAnswer;
+      setState((prev) =>
+        prev?.messages && prev.myPlayerId
+          ? {
+              ...prev,
+              messages: prev.messages.map((m) =>
+                m.id === msgId
+                  ? { ...m, votes: { ...m.votes, [prev.myPlayerId!]: voteVal } }
+                  : m
+              ),
+            }
+          : prev
+      );
+    }
+
     try {
       const res = await fetch(
         `/api/rooms/${encodeURIComponent(normalizedCode)}/action`,
@@ -266,12 +325,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
       const data = (await res.json()) as Record<string, unknown>;
       if (!res.ok) {
         setActionError(String(data.error ?? "Aksi gagal diproses."));
+        await fetchRoomState(true);
         return null;
       }
-      await fetchRoomState();
+      await fetchRoomState(true);
       return data;
     } catch {
       setActionError("Gagal menghubungi server.");
+      await fetchRoomState(true);
       return null;
     } finally {
       setActionBusy(false);

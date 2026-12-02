@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import {
-  ensureStarterCharactersSeeded,
+  getCachedDbCharacters,
   getSql,
+  invalidateCharacterCache,
   mapDbCharacter,
   type DbCharacterRow,
 } from "@/lib/db";
@@ -26,14 +27,7 @@ export async function GET(request: NextRequest) {
 
   if (sql) {
     try {
-      await ensureStarterCharactersSeeded();
-      const rows = (await sql`
-        SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM characters
-        ORDER BY rating DESC, name ASC
-      `) as DbCharacterRow[];
-      list = rows.map(mapDbCharacter);
+      list = await getCachedDbCharacters();
       mode = "live";
     } catch {
       return NextResponse.json(
@@ -66,13 +60,20 @@ export async function GET(request: NextRequest) {
     ? filtered.slice(0, TOP_DEFAULT_LIMIT)
     : filtered;
 
-  return NextResponse.json({
-    mode,
-    totalInDatabase: list.length,
-    isDefaultTop20,
-    uniqueSeries,
-    characters,
-  });
+  return NextResponse.json(
+    {
+      mode,
+      totalInDatabase: list.length,
+      isDefaultTop20,
+      uniqueSeries,
+      characters,
+    },
+    {
+      headers: {
+        "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+      },
+    }
+  );
 }
 
 const CATEGORY_MAP: Record<MediaType, { id: CategoryId; label: string }> = {
@@ -188,6 +189,7 @@ export async function POST(request: NextRequest) {
                 kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
     `) as DbCharacterRow[];
 
+    invalidateCharacterCache();
     return NextResponse.json({ character: mapDbCharacter(rows[0]) });
   } catch {
     return NextResponse.json(

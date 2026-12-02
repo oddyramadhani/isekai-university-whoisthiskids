@@ -19,14 +19,17 @@ export async function GET() {
   }
 
   try {
-    const user = await getCurrentUser();
-    const leaderboardRows = (await sql`
-      SELECT username_slug, nickname, sigil_id, granted_title, wins, points
-      FROM users
-      WHERE points > 0 OR wins > 0
-      ORDER BY points DESC, wins DESC, updated_at ASC
-      LIMIT 10
-    `) as Array<{
+    const [user, rawLeaderboard] = await Promise.all([
+      getCurrentUser(),
+      sql`
+        SELECT username_slug, nickname, sigil_id, granted_title, wins, points
+        FROM users
+        WHERE points > 0 OR wins > 0
+        ORDER BY points DESC, wins DESC, updated_at ASC
+        LIMIT 10
+      `,
+    ]);
+    const leaderboardRows = rawLeaderboard as Array<{
       username_slug: string;
       nickname: string;
       sigil_id: string;

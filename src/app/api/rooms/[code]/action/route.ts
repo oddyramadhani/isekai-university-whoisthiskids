@@ -52,18 +52,31 @@ export async function POST(
   }
 
   try {
-    const rooms = (await sql`
-      SELECT code, status, host_player_id, settings, active_turn_player_id
-      FROM rooms
-      WHERE code = ${code}
-      LIMIT 1
-    `) as Array<{
+    const [rawRooms, rawPlayers, body] = await Promise.all([
+      sql`
+        SELECT code, status, host_player_id, settings, active_turn_player_id
+        FROM rooms
+        WHERE code = ${code}
+        LIMIT 1
+      `,
+      sql`
+        SELECT id, user_id, nickname, session_token_hash, lives_remaining,
+               is_ready, has_assigned, finished_rank
+        FROM room_players
+        WHERE room_code = ${code} AND kicked_at IS NULL
+        ORDER BY joined_at ASC
+      `,
+      request.json() as Promise<{ type: string; [key: string]: unknown }>,
+    ]);
+
+    const rooms = rawRooms as Array<{
       code: string;
       status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
       host_player_id: string;
       settings: RoomSettings | null;
       active_turn_player_id: string | null;
     }>;
+    const players = rawPlayers as DbPlayerRow[];
 
     const room = rooms[0];
     if (!room) {
@@ -72,14 +85,6 @@ export async function POST(
         { status: 404 }
       );
     }
-
-    const players = (await sql`
-      SELECT id, user_id, nickname, session_token_hash, lives_remaining,
-             is_ready, has_assigned, finished_rank
-      FROM room_players
-      WHERE room_code = ${code} AND kicked_at IS NULL
-      ORDER BY joined_at ASC
-    `) as DbPlayerRow[];
 
     const tokenHash = hashSessionToken(playerToken);
     const me = players.find((p) => p.session_token_hash === tokenHash);
@@ -92,10 +97,6 @@ export async function POST(
 
     const isHost = me.id === room.host_player_id;
     const settings: RoomSettings = room.settings ?? {};
-    const body = (await request.json()) as {
-      type: string;
-      [key: string]: unknown;
-    };
 
     const bumpVersion = async () => {
       await sql`
@@ -132,18 +133,20 @@ export async function POST(
           partyFinish,
         };
 
-        await sql`
-          UPDATE rooms
-          SET settings = ${JSON.stringify(nextSettings)}::jsonb,
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-        `;
-        await sql`
-          UPDATE room_players
-          SET lives_remaining = ${maxLives}
-          WHERE room_code = ${code} AND kicked_at IS NULL
-        `;
+        await Promise.all([
+          sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `,
+          sql`
+            UPDATE room_players
+            SET lives_remaining = ${maxLives}
+            WHERE room_code = ${code} AND kicked_at IS NULL
+          `,
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -151,10 +154,12 @@ export async function POST(
         if (room.status !== "LOBBY") {
           return NextResponse.json({ ok: true });
         }
-        await sql`
-          UPDATE room_players SET is_ready = ${!me.is_ready} WHERE id = ${me.id}
-        `;
-        await bumpVersion();
+        await Promise.all([
+          sql`
+            UPDATE room_players SET is_ready = ${!me.is_ready} WHERE id = ${me.id}
+          `,
+          bumpVersion(),
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -178,22 +183,24 @@ export async function POST(
         const maxLives = Number(settings.maxLives ?? 3);
         const nextSettings: RoomSettings = { ...settings, assignmentMap };
 
-        await sql`DELETE FROM room_assignments WHERE room_code = ${code}`;
-        await sql`DELETE FROM room_messages WHERE room_code = ${code}`;
-        await sql`
-          UPDATE room_players
-          SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
-          WHERE room_code = ${code} AND kicked_at IS NULL
-        `;
-        await sql`
-          UPDATE rooms
-          SET status = 'ASSIGNING',
-              settings = ${JSON.stringify(nextSettings)}::jsonb,
-              active_turn_player_id = NULL,
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-        `;
+        await Promise.all([
+          sql`DELETE FROM room_assignments WHERE room_code = ${code}`,
+          sql`DELETE FROM room_messages WHERE room_code = ${code}`,
+          sql`
+            UPDATE room_players
+            SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+            WHERE room_code = ${code} AND kicked_at IS NULL
+          `,
+          sql`
+            UPDATE rooms
+            SET status = 'ASSIGNING',
+                settings = ${JSON.stringify(nextSettings)}::jsonb,
+                active_turn_player_id = NULL,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `,
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -321,18 +328,20 @@ export async function POST(
         }
 
         const msgId = `msg_${crypto.randomUUID()}`;
-        await sql`
-          INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
-          VALUES (${msgId}, ${code}, ${me.id}, 'question', ${text}, '{}'::jsonb)
-        `;
-        await sql`
-          UPDATE rooms
-          SET active_turn_player_id = ${me.id},
-              turn_started_at = NOW(),
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-        `;
+        await Promise.all([
+          sql`
+            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
+            VALUES (${msgId}, ${code}, ${me.id}, 'question', ${text}, '{}'::jsonb)
+          `,
+          sql`
+            UPDATE rooms
+            SET active_turn_player_id = ${me.id},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `,
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -375,12 +384,14 @@ export async function POST(
         }
 
         const nextVotes = { ...(msg.votes ?? {}), [me.id]: vote };
-        await sql`
-          UPDATE room_messages
-          SET votes = ${JSON.stringify(nextVotes)}::jsonb
-          WHERE id = ${msg.id}
-        `;
-        await bumpVersion();
+        await Promise.all([
+          sql`
+            UPDATE room_messages
+            SET votes = ${JSON.stringify(nextVotes)}::jsonb
+            WHERE id = ${msg.id}
+          `,
+          bumpVersion(),
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -611,21 +622,23 @@ export async function POST(
           );
         }
         const maxLives = Number(settings.maxLives ?? 3);
-        await sql`DELETE FROM room_assignments WHERE room_code = ${code}`;
-        await sql`DELETE FROM room_messages WHERE room_code = ${code}`;
-        await sql`
-          UPDATE room_players
-          SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
-          WHERE room_code = ${code} AND kicked_at IS NULL
-        `;
-        await sql`
-          UPDATE rooms
-          SET status = 'LOBBY',
-              active_turn_player_id = NULL,
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-        `;
+        await Promise.all([
+          sql`DELETE FROM room_assignments WHERE room_code = ${code}`,
+          sql`DELETE FROM room_messages WHERE room_code = ${code}`,
+          sql`
+            UPDATE room_players
+            SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+            WHERE room_code = ${code} AND kicked_at IS NULL
+          `,
+          sql`
+            UPDATE rooms
+            SET status = 'LOBBY',
+                active_turn_player_id = NULL,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `,
+        ]);
         return NextResponse.json({ ok: true });
       }
 
