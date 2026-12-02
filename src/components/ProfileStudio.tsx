@@ -554,9 +554,18 @@ export function ProfileStudioModal({
 
   const resolvedOshiPool = Object.values(knownOshiMap);
 
+  const tagsKey = config.tags.join("|");
   useEffect(() => {
-    setTagsDraft(config.tags.join(", "));
-  }, [config.tags]);
+    setTagsDraft((prev) => {
+      const prevKey = prev
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5)
+        .join("|");
+      return prevKey === tagsKey ? prev : config.tags.join(", ");
+    });
+  }, [open, tagsKey, config.tags]);
 
   useEffect(() => {
     if (!open) return;
@@ -1008,7 +1017,8 @@ export function ProfileStudioModal({
                         .slice(0, 5);
                       onChangeConfig({ ...config, tags: parsed });
                     }}
-                    placeholder="Blue Archive, HoloID, Meme"
+                    onBlur={() => setTagsDraft(config.tags.join(", "))}
+                    placeholder="Blue Archive, HoloID, Genshin"
                     className="mt-1.5 min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15"
                   />
                 </div>
