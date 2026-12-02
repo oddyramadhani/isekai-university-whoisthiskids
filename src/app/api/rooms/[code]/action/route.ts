@@ -180,8 +180,39 @@ export async function POST(
         const assignmentMap = buildCircularAssignments(
           players.map((p) => p.id)
         );
-        const maxLives = Number(settings.maxLives ?? 3);
-        const nextSettings: RoomSettings = { ...settings, assignmentMap };
+        const incoming =
+          body.settings && typeof body.settings === "object"
+            ? (body.settings as Record<string, unknown>)
+            : null;
+        const rhythm =
+          incoming?.rhythm === "free-flow"
+            ? "free-flow"
+            : incoming?.rhythm === "turn-based"
+              ? "turn-based"
+              : settings.rhythm ?? "turn-based";
+        const maxLives =
+          incoming && [0, 1, 3, 5].includes(Number(incoming.maxLives))
+            ? Number(incoming.maxLives)
+            : Number(settings.maxLives ?? 3);
+        const turnTimer =
+          incoming && [0, 30, 45].includes(Number(incoming.turnTimer))
+            ? Number(incoming.turnTimer)
+            : Number(settings.turnTimer ?? 45);
+        const partyFinish =
+          incoming?.partyFinish === "first-winner"
+            ? "first-winner"
+            : incoming?.partyFinish === "full-ranking"
+              ? "full-ranking"
+              : settings.partyFinish ?? "full-ranking";
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          rhythm,
+          maxLives,
+          turnTimer,
+          partyFinish,
+          assignmentMap,
+        };
 
         await Promise.all([
           sql`DELETE FROM room_assignments WHERE room_code = ${code}`,

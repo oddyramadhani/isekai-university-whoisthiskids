@@ -126,11 +126,71 @@ export default function LiveRoomClient({ code }: { code: string }) {
     null
   );
 
+  // Local Lobby draft settings (0ms clicks; sent once on Start)
+  const draftStorageKey = `isu_room_draft_${normalizedCode}`;
+  const [draftSettings, setDraftSettings] = useState<{
+    rhythm: "turn-based" | "free-flow";
+    maxLives: number;
+    turnTimer: number;
+    partyFinish: "first-winner" | "full-ranking";
+  }>({
+    rhythm: "turn-based",
+    maxLives: 3,
+    turnTimer: 45,
+    partyFinish: "full-ranking",
+  });
+  const draftHydratedRef = useRef(false);
+
   const stateVersionRef = useRef<number | null>(null);
   const pollInFlightRef = useRef(false);
 
+  function updateDraftSettings(
+    patch: Partial<{
+      rhythm: "turn-based" | "free-flow";
+      maxLives: number;
+      turnTimer: number;
+      partyFinish: "first-winner" | "full-ranking";
+    }>
+  ) {
+    setDraftSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.sessionStorage.setItem(draftStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }
+
   useEffect(() => {
     setThemeIndex(Math.floor(Math.random() * BACKGROUND_THEMES.length));
+    try {
+      const rawDraft = window.sessionStorage.getItem(draftStorageKey);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as Partial<typeof draftSettings>;
+        setDraftSettings((prev) => ({
+          rhythm:
+            parsed.rhythm === "free-flow" || parsed.rhythm === "turn-based"
+              ? parsed.rhythm
+              : prev.rhythm,
+          maxLives: [0, 1, 3, 5].includes(Number(parsed.maxLives))
+            ? Number(parsed.maxLives)
+            : prev.maxLives,
+          turnTimer: [0, 30, 45].includes(Number(parsed.turnTimer))
+            ? Number(parsed.turnTimer)
+            : prev.turnTimer,
+          partyFinish:
+            parsed.partyFinish === "first-winner" ||
+            parsed.partyFinish === "full-ranking"
+              ? parsed.partyFinish
+              : prev.partyFinish,
+        }));
+        draftHydratedRef.current = true;
+      }
+    } catch {
+      // ignore invalid sessionStorage JSON
+    }
     const saved = window.localStorage.getItem(
       roomTokenStorageKey(normalizedCode)
     );
@@ -181,6 +241,10 @@ export default function LiveRoomClient({ code }: { code: string }) {
           setState(null);
         } else {
           stateVersionRef.current = data.room?.stateVersion ?? null;
+          if (!draftHydratedRef.current && data.room?.settings) {
+            setDraftSettings(data.room.settings);
+            draftHydratedRef.current = true;
+          }
           setRoomError("");
           setState(data);
         }
@@ -694,104 +758,109 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
                 <div className="panel-soft flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
                   <div className="space-y-4">
-                    <h2 className="font-display text-xl font-extrabold">
-                      Pengaturan Ronde {state.isHost ? "(Host)" : "(Hanya Lihat)"}
-                    </h2>
+                    <div>
+                      <h2 className="font-display text-xl font-extrabold">
+                        Pengaturan Ronde{" "}
+                        {state.isHost ? "(Host)" : "(Diatur Host)"}
+                      </h2>
+                      <p className="mt-1 text-xs text-[#C4CADB]">
+                        {state.isHost
+                          ? "Tersimpan lokal (instan), langsung diterapkan saat klik Mulai."
+                          : "Host sedang menentukan mode & batas nyawa ronde ini."}
+                      </p>
+                    </div>
 
-                    <fieldset disabled={!state.isHost}>
-                      <legend className="text-xs font-bold uppercase text-[#C4CADB]">
-                        Ritme Tanya-Jawab
-                      </legend>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        {(["turn-based", "free-flow"] as const).map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            disabled={!state.isHost}
-                            onClick={() =>
-                              runAction({
-                                type: "update_settings",
-                                ...settings,
-                                rhythm: r,
-                              })
-                            }
-                            className={`min-h-[44px] rounded-full px-3 text-xs font-bold ${
-                              settings.rhythm === r
-                                ? "bg-[#F0C457] text-[#0D111C]"
-                                : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
-                            }`}
-                          >
-                            {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
+                    {state.isHost ? (
+                      <>
+                        <fieldset>
+                          <legend className="text-xs font-bold uppercase text-[#C4CADB]">
+                            Ritme Tanya-Jawab
+                          </legend>
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            {(["turn-based", "free-flow"] as const).map((r) => (
+                              <button
+                                key={r}
+                                type="button"
+                                aria-pressed={draftSettings.rhythm === r}
+                                onClick={() => updateDraftSettings({ rhythm: r })}
+                                className={`min-h-[44px] rounded-full px-3 text-xs font-bold transition-colors ${
+                                  draftSettings.rhythm === r
+                                    ? "bg-[#F0C457] text-[#0D111C]"
+                                    : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                                }`}
+                              >
+                                {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
 
-                    <fieldset disabled={!state.isHost}>
-                      <legend className="text-xs font-bold uppercase text-[#C4CADB]">
-                        Batas Salah Tebak
-                      </legend>
-                      <div className="mt-2 grid grid-cols-4 gap-2">
-                        {[
-                          { val: 1, label: "1" },
-                          { val: 3, label: "3" },
-                          { val: 5, label: "5" },
-                          { val: 0, label: "Bebas" },
-                        ].map((opt) => (
-                          <button
-                            key={opt.val}
-                            type="button"
-                            disabled={!state.isHost}
-                            onClick={() =>
-                              runAction({
-                                type: "update_settings",
-                                ...settings,
-                                maxLives: opt.val,
-                              })
-                            }
-                            className={`min-h-[42px] rounded-full text-xs font-bold ${
-                              settings.maxLives === opt.val
-                                ? "bg-[#F0C457] text-[#0D111C]"
-                                : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
+                        <fieldset>
+                          <legend className="text-xs font-bold uppercase text-[#C4CADB]">
+                            Batas Salah Tebak
+                          </legend>
+                          <div className="mt-2 grid grid-cols-4 gap-2">
+                            {[
+                              { val: 1, label: "1" },
+                              { val: 3, label: "3" },
+                              { val: 5, label: "5" },
+                              { val: 0, label: "Bebas" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                aria-pressed={draftSettings.maxLives === opt.val}
+                                onClick={() =>
+                                  updateDraftSettings({ maxLives: opt.val })
+                                }
+                                className={`min-h-[42px] rounded-full text-xs font-bold transition-colors ${
+                                  draftSettings.maxLives === opt.val
+                                    ? "bg-[#F0C457] text-[#0D111C]"
+                                    : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
 
-                    <fieldset disabled={!state.isHost}>
-                      <legend className="text-xs font-bold uppercase text-[#C4CADB]">
-                        Kondisi Selesai
-                      </legend>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        {[
-                          { id: "first-winner" as const, label: "Juara 1 Selesai" },
-                          { id: "full-ranking" as const, label: "Full Ranking" },
-                        ].map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={!state.isHost}
-                            onClick={() =>
-                              runAction({
-                                type: "update_settings",
-                                ...settings,
-                                partyFinish: opt.id,
-                              })
-                            }
-                            className={`min-h-[42px] rounded-full px-3 text-xs font-bold ${
-                              settings.partyFinish === opt.id
-                                ? "bg-[#41DFB3]/20 text-[#41DFB3] ring-1 ring-[#41DFB3]"
-                                : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                        <fieldset>
+                          <legend className="text-xs font-bold uppercase text-[#C4CADB]">
+                            Kondisi Selesai
+                          </legend>
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            {[
+                              { id: "first-winner" as const, label: "Juara 1 Selesai" },
+                              { id: "full-ranking" as const, label: "Full Ranking" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                aria-pressed={draftSettings.partyFinish === opt.id}
+                                onClick={() =>
+                                  updateDraftSettings({ partyFinish: opt.id })
+                                }
+                                className={`min-h-[42px] rounded-full px-3 text-xs font-bold transition-colors ${
+                                  draftSettings.partyFinish === opt.id
+                                    ? "bg-[#41DFB3]/20 text-[#41DFB3] ring-1 ring-[#41DFB3]"
+                                    : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
+                      </>
+                    ) : (
+                      <div className="rounded-2xl bg-[var(--bg-canvas)]/65 p-4 text-xs leading-relaxed text-[#C4CADB] ring-1 ring-white/10">
+                        Klik <strong className="text-[#F6F3EC]">Tandai Siap</strong>{" "}
+                        di sebelah kiri. Aturan final (ritme, batas nyawa, dan
+                        kondisi selesai) akan langsung aktif begitu Host memulai
+                        ronde.
                       </div>
-                    </fieldset>
+                    )}
                   </div>
 
                   <div className="mt-6">
@@ -799,12 +868,19 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       <button
                         type="button"
                         disabled={players.length < 2 || actionBusy}
-                        onClick={() => runAction({ type: "start_assign" })}
+                        onClick={() =>
+                          runAction({
+                            type: "start_assign",
+                            settings: draftSettings,
+                          })
+                        }
                         className="min-h-[50px] w-full rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] disabled:opacity-45"
                       >
                         {players.length < 2
                           ? "Tunggu Minimal 2 Pemain"
-                          : "Mulai Fase Pilih Kartu"}
+                          : actionBusy
+                            ? "Memulai Ronde..."
+                            : "Mulai Fase Pilih Kartu"}
                       </button>
                     ) : (
                       <p className="rounded-2xl bg-[var(--bg-canvas)]/70 p-3 text-center text-xs text-[#C4CADB]">
