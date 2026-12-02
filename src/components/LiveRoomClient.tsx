@@ -100,8 +100,10 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const [joinSigil, setJoinSigil] = useState(HOUSE_SIGILS[0].id);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Assign catalog state
+  // Assign catalog state (server-side searched across 2,000+ DB characters)
   const [catalog, setCatalog] = useState<PreviewCharacter[]>([]);
+  const [totalInDatabase, setTotalInDatabase] = useState(0);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [uniqueSeries, setUniqueSeries] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [seriesQuery, setSeriesQuery] = useState("");
@@ -270,24 +272,53 @@ export default function LiveRoomClient({ code }: { code: string }) {
     return () => window.clearInterval(timer);
   }, [tokenReady, fetchRoomState]);
 
-  // Load DB character catalog when entering ASSIGNING phase
+  // Load & server-filter DB character catalog during ASSIGNING phase (scales to 2,000+ rows)
   useEffect(() => {
-    if (state?.room.status !== "ASSIGNING" || catalog.length > 0) return;
-    fetch("/api/characters?all=1")
-      .then((r) => r.json())
-      .then(
-        (data: {
-          characters?: PreviewCharacter[];
-          uniqueSeries?: string[];
-        }) => {
-          const list = data.characters ?? [];
-          setCatalog(list);
-          setUniqueSeries(data.uniqueSeries ?? []);
-          if (list[0]) setPickedChar(list[0]);
-        }
-      )
-      .catch(() => {});
-  }, [state?.room.status, catalog.length]);
+    if (state?.room.status !== "ASSIGNING") return;
+    let cancelled = false;
+    const isDefault =
+      !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
+    const delay = isDefault && catalog.length === 0 ? 0 : 200;
+
+    const timer = window.setTimeout(() => {
+      setCatalogLoading(true);
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (seriesQuery.trim()) params.set("series", seriesQuery.trim());
+      if (filterCategory !== "all") params.set("category", filterCategory);
+      params.set("limit", isDefault ? String(TOP_DEFAULT_LIMIT) : "40");
+
+      fetch(`/api/characters?${params.toString()}`)
+        .then((r) => r.json())
+        .then(
+          (data: {
+            characters?: PreviewCharacter[];
+            uniqueSeries?: string[];
+            totalInDatabase?: number;
+          }) => {
+            if (cancelled) return;
+            const list = data.characters ?? [];
+            setCatalog(list);
+            if (typeof data.totalInDatabase === "number") {
+              setTotalInDatabase(data.totalInDatabase);
+            }
+            if (data.uniqueSeries && data.uniqueSeries.length > 0) {
+              setUniqueSeries(data.uniqueSeries);
+            }
+            setPickedChar((prev) => prev ?? list[0] ?? null);
+          }
+        )
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setCatalogLoading(false);
+        });
+    }, delay);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [state?.room.status, searchQuery, seriesQuery, filterCategory]);
 
   useEffect(() => {
     if (!factSheetTarget) return;
@@ -313,23 +344,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const isDefaultTop20 =
     !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
 
-  const filteredCatalog = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const sq = seriesQuery.trim().toLowerCase();
-    const matched = catalog.filter((item) => {
-      if (filterCategory !== "all" && item.category !== filterCategory)
-        return false;
-      if (sq && !item.origin.toLowerCase().includes(sq)) return false;
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.origin.toLowerCase().includes(q) ||
-        item.mediaType.toLowerCase().includes(q) ||
-        item.aliases.some((a) => a.toLowerCase().includes(q))
-      );
-    });
-    return isDefaultTop20 ? matched.slice(0, TOP_DEFAULT_LIMIT) : matched;
-  }, [catalog, searchQuery, seriesQuery, filterCategory, isDefaultTop20]);
+  const filteredCatalog = catalog;
 
   const latestQuestion = useMemo(() => {
     const qs = messages.filter((m) => m.kind === "question");
@@ -1013,6 +1028,16 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </button>
                           ))}
                         </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-[#C4CADB]">
+                        <span>
+                          {catalogLoading
+                            ? "Mencari di database..."
+                            : isDefaultTop20
+                              ? `Top ${filteredCatalog.length} terpopuler dari ${totalInDatabase || filteredCatalog.length} karakter`
+                              : `Menampilkan ${filteredCatalog.length} hasil (total database: ${totalInDatabase})`}
+                        </span>
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2">

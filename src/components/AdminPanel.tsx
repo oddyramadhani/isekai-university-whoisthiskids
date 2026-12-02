@@ -70,8 +70,16 @@ export default function AdminPanel({
   // Live Neon data state
   const [liveUsers, setLiveUsers] = useState<LiveManagedUser[]>([]);
   const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[]>([]);
+  const [liveTotalCharacters, setLiveTotalCharacters] = useState(0);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [liveBusy, setLiveBusy] = useState(false);
+
+  // Bulk import from AniList (Super Admin)
+  const [bulkPage, setBulkPage] = useState(1);
+  const [bulkFranchise, setBulkFranchise] = useState("");
+  const [bulkCategory, setBulkCategory] = useState<CategoryId | "auto">("auto");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState("");
 
   // Title manager state
   const [selectedSlug, setSelectedSlug] = useState("sensei");
@@ -120,7 +128,7 @@ export default function AdminPanel({
       try {
         const [usersRes, charsRes] = await Promise.all([
           fetch("/api/admin/users", { cache: "no-store" }),
-          fetch("/api/characters?all=1", { cache: "no-store" }),
+          fetch("/api/characters?limit=60", { cache: "no-store" }),
         ]);
         if (!cancelled && usersRes.ok) {
           const uData = (await usersRes.json()) as {
@@ -137,8 +145,11 @@ export default function AdminPanel({
         if (!cancelled && charsRes.ok) {
           const cData = (await charsRes.json()) as {
             characters?: PreviewCharacter[];
+            totalInDatabase?: number;
           };
-          setLiveCatalog(cData.characters ?? []);
+          const chars = cData.characters ?? [];
+          setLiveCatalog(chars);
+          setLiveTotalCharacters(cData.totalInDatabase ?? chars.length);
         }
       } finally {
         if (!cancelled) setHydrated(true);
@@ -263,6 +274,72 @@ export default function AdminPanel({
         ? `Gelar "${cleaned}" berhasil diberikan ke /u/${selectedSlug}.`
         : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
     );
+  }
+
+  async function handleBulkImport(mode: "top" | "franchise") {
+    if (!isLiveMode) {
+      setBulkStatus("Bulk Import otomatis aktif saat terhubung ke Neon.tech.");
+      return;
+    }
+    if (mode === "franchise" && bulkFranchise.trim().length < 2) {
+      setBulkStatus("Masukkan nama anime/game minimal 2 huruf.");
+      return;
+    }
+    setBulkBusy(true);
+    setBulkStatus("");
+    try {
+      const res = await fetch("/api/admin/characters/bulk-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "top"
+            ? { mode: "top", page: bulkPage, category: bulkCategory }
+            : {
+                mode: "franchise",
+                search: bulkFranchise.trim(),
+                category: bulkCategory,
+              }
+        ),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        label?: string;
+        importedCount?: number;
+        nextPage?: number | null;
+        totalInDatabase?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setBulkStatus(data.error ?? "Bulk Import gagal.");
+        return;
+      }
+      if (typeof data.totalInDatabase === "number") {
+        setLiveTotalCharacters(data.totalInDatabase);
+      }
+      if (mode === "top" && data.nextPage) {
+        setBulkPage(data.nextPage);
+      }
+      setBulkStatus(
+        `Berhasil import ${data.importedCount ?? 0} karakter dari "${data.label}". Total database sekarang: ${data.totalInDatabase ?? liveTotalCharacters}.`
+      );
+      const refreshRes = await fetch("/api/characters?limit=60", {
+        cache: "no-store",
+      });
+      if (refreshRes.ok) {
+        const refreshed = (await refreshRes.json()) as {
+          characters?: PreviewCharacter[];
+          totalInDatabase?: number;
+        };
+        setLiveCatalog(refreshed.characters ?? []);
+        if (typeof refreshed.totalInDatabase === "number") {
+          setLiveTotalCharacters(refreshed.totalInDatabase);
+        }
+      }
+    } catch {
+      setBulkStatus("Koneksi ke endpoint Bulk Import gagal.");
+    } finally {
+      setBulkBusy(false);
+    }
   }
 
   async function handleSearchAniList(event: React.FormEvent) {
@@ -507,7 +584,8 @@ export default function AdminPanel({
                   : "text-[#C4CADB] hover:text-[#F6F3EC]"
               }`}
             >
-              Katalog & Import AniList ({combinedCatalog.length})
+              Katalog & Import AniList (
+              {isLiveMode ? liveTotalCharacters : combinedCatalog.length})
             </button>
           </div>
         </div>
@@ -749,6 +827,113 @@ export default function AdminPanel({
               >
                 {catalogNotice}
               </p>
+            ) : null}
+
+            {/* Bulk Import Otomatis (Top Populer / 1 Franchise Penuh) */}
+            {isLiveMode ? (
+              <div className="panel-soft rounded-3xl p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-extrabold">
+                      Bulk Import Massal{" "}
+                      <span className="text-[#F0C457]">(Sekali Klik → Neon.tech)</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-[#C4CADB]">
+                      Tarik 50 karakter terpopuler per halaman atau seluruh cast
+                      utama 1 anime/game langsung ke database (otomatis filter
+                      portrait resmi & skip figuran/NSFW).
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1 text-xs font-extrabold text-[#41DFB3] tabular-nums">
+                    Total DB: {liveTotalCharacters} karakter
+                  </span>
+                </div>
+
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  {/* Bulk Mode 1: Top Popular Pages */}
+                  <div className="rounded-2xl bg-[#0D111C]/75 p-4 ring-1 ring-white/10">
+                    <p className="text-xs font-bold text-[#F0C457]">
+                      1. Tarik Top Populer Global (50 karakter / klik)
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <label htmlFor="bulk-page-num" className="text-xs text-[#C4CADB]">
+                        Halaman:
+                      </label>
+                      <input
+                        id="bulk-page-num"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={bulkPage}
+                        onChange={(e) =>
+                          setBulkPage(Math.max(1, Number(e.target.value) || 1))
+                        }
+                        className="min-h-[42px] w-20 rounded-xl bg-[#151B2C] px-3 text-sm font-bold text-[#F6F3EC] ring-1 ring-white/15"
+                      />
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => handleBulkImport("top")}
+                        className="min-h-[42px] flex-1 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-50"
+                      >
+                        {bulkBusy
+                          ? "Mengimport ke Neon..."
+                          : `Import Top 50 (Hal. ${bulkPage})`}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Bulk Mode 2: Whole Franchise */}
+                  <div className="rounded-2xl bg-[#0D111C]/75 p-4 ring-1 ring-white/10">
+                    <p className="text-xs font-bold text-[#41DFB3]">
+                      2. Tarik 1 Franchise Penuh (maks 25 karakter utama)
+                    </p>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="text"
+                        aria-label="Nama Franchise Anime atau Game"
+                        value={bulkFranchise}
+                        onChange={(e) => setBulkFranchise(e.target.value)}
+                        placeholder="Misal: Blue Archive, Jujutsu Kaisen, Hololive..."
+                        className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[#151B2C] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/15"
+                      />
+                      <select
+                        aria-label="Kategori import"
+                        value={bulkCategory}
+                        onChange={(e) =>
+                          setBulkCategory(
+                            e.target.value as CategoryId | "auto"
+                          )
+                        }
+                        className="min-h-[42px] rounded-xl bg-[#151B2C] px-2.5 text-xs text-[#F6F3EC] ring-1 ring-white/15"
+                      >
+                        <option value="auto">Kategori: Auto</option>
+                        <option value="anime-japan">Anime & JP</option>
+                        <option value="game-anime">Game Anime</option>
+                        <option value="vtuber">VTuber</option>
+                        <option value="meme-anime">Meme</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => handleBulkImport("franchise")}
+                        className="min-h-[42px] shrink-0 rounded-full bg-[#41DFB3] px-4 text-xs font-extrabold text-[#0B1512] disabled:opacity-50"
+                      >
+                        Import Series
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {bulkStatus ? (
+                  <p
+                    role="status"
+                    className="mt-3 rounded-2xl bg-[#41DFB3]/16 px-4 py-2 text-xs font-bold text-[#41DFB3]"
+                  >
+                    {bulkStatus}
+                  </p>
+                ) : null}
+              </div>
             ) : null}
 
             {/* Live AniList GraphQL Import */}

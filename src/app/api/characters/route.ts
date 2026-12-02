@@ -20,6 +20,11 @@ export async function GET(request: NextRequest) {
   const series = request.nextUrl.searchParams.get("series")?.trim().toLowerCase() ?? "";
   const category = request.nextUrl.searchParams.get("category")?.trim() ?? "all";
   const allFlag = request.nextUrl.searchParams.get("all") === "1";
+  const rawLimit = request.nextUrl.searchParams.get("limit");
+  const requestedLimit =
+    rawLimit && /^\d+$/.test(rawLimit)
+      ? Math.min(120, Math.max(1, Number.parseInt(rawLimit, 10)))
+      : null;
 
   const sql = getSql();
   let list = PREVIEW_CHARACTERS;
@@ -41,7 +46,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const uniqueSeries = Array.from(new Set(list.map((c) => c.origin)));
+  // Return top 24 most represented popular series for fast quick-chips even at 2,000+ rows
+  const seriesCounts = new Map<string, number>();
+  for (const item of list) {
+    seriesCounts.set(item.origin, (seriesCounts.get(item.origin) ?? 0) + 1);
+  }
+  const uniqueSeries = Array.from(seriesCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 24)
+    .map(([name]) => name);
+
   const isDefaultTop20 = !allFlag && !search && !series && category === "all";
 
   const filtered = list.filter((item) => {
@@ -56,14 +70,15 @@ export async function GET(request: NextRequest) {
     );
   });
 
-  const characters = isDefaultTop20
-    ? filtered.slice(0, TOP_DEFAULT_LIMIT)
-    : filtered;
+  const effectiveLimit =
+    requestedLimit ?? (isDefaultTop20 ? TOP_DEFAULT_LIMIT : allFlag ? 60 : 48);
+  const characters = filtered.slice(0, effectiveLimit);
 
   return NextResponse.json(
     {
       mode,
       totalInDatabase: list.length,
+      totalMatched: filtered.length,
       isDefaultTop20,
       uniqueSeries,
       characters,
