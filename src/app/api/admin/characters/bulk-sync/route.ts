@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql, invalidateCharacterCache } from "@/lib/db";
+import {
+  fetchDedicatedGameCharacters,
+  type GameSourceId,
+} from "@/lib/game-adapters";
 import type { CategoryId, MediaType, PreviewCharacter } from "@/data/preview-data";
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
@@ -390,11 +394,13 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       action?: "preview" | "commit";
-      mode?: "top" | "franchise";
+      mode?: "top" | "franchise" | "game";
+      gameId?: GameSourceId;
       page?: number;
       search?: string;
       category?: CategoryId | "auto";
       includeBackground?: boolean;
+      includeVariants?: boolean;
       characters?: Array<PreviewCharacter & { externalId?: string }>;
     };
 
@@ -454,34 +460,34 @@ export async function POST(request: NextRequest) {
       for (let i = 0; i < toInsert.length; i += CONCURRENCY) {
         const chunk = toInsert.slice(i, i + CONCURRENCY);
         const results = await Promise.all(
-          chunk.map(
-            (c) =>
-              sql`
-                INSERT INTO characters (
-                  id, name, aliases, origin, media_type, category, category_label,
-                  kanji_mark, traits, fact_sheet, crest_tone, rating, image_url, source, external_id
-                )
-                VALUES (
-                  ${c.id},
-                  ${c.name.slice(0, 80)},
-                  ${c.aliases.slice(0, 8)},
-                  ${c.origin.slice(0, 80)},
-                  ${c.mediaType},
-                  ${c.category},
-                  ${c.categoryLabel},
-                  ${c.kanjiMark.slice(0, 2)},
-                  ${c.traits.slice(0, 4)},
-                  ${c.factSheet.slice(0, 260)},
-                  ${c.crestTone},
-                  ${Math.min(99, Math.max(50, Number(c.previewRating) || 80))},
-                  ${c.imageUrl ?? null},
-                  'anilist',
-                  ${c.externalId}
-                )
-                ON CONFLICT (id) DO NOTHING
-                RETURNING id
-              `
-          )
+          chunk.map((c) => {
+            const sourceTag = c.id.startsWith("ani-") ? "anilist" : "game-api";
+            return sql`
+              INSERT INTO characters (
+                id, name, aliases, origin, media_type, category, category_label,
+                kanji_mark, traits, fact_sheet, crest_tone, rating, image_url, source, external_id
+              )
+              VALUES (
+                ${c.id},
+                ${c.name.slice(0, 80)},
+                ${c.aliases.slice(0, 8)},
+                ${c.origin.slice(0, 80)},
+                ${c.mediaType},
+                ${c.category},
+                ${c.categoryLabel},
+                ${c.kanjiMark.slice(0, 2)},
+                ${c.traits.slice(0, 4)},
+                ${c.factSheet.slice(0, 260)},
+                ${c.crestTone},
+                ${Math.min(99, Math.max(50, Number(c.previewRating) || 80))},
+                ${c.imageUrl ?? null},
+                ${sourceTag},
+                ${c.externalId}
+              )
+              ON CONFLICT (id) DO NOTHING
+              RETURNING id
+            `;
+          })
         );
         for (const rows of results) {
           if (Array.isArray(rows) && rows.length > 0) insertedCount++;
@@ -501,16 +507,43 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // ==================== ACTION 1: PREVIEW FROM ANILIST (NO DB WRITE) ====================
-    const mode = body.mode === "franchise" ? "franchise" : "top";
+    // ==================== ACTION 1: PREVIEW (ANILIST OR DEDICATED GAME APIs, NO DB WRITE) ====================
+    const mode =
+      body.mode === "game"
+        ? "game"
+        : body.mode === "franchise"
+          ? "franchise"
+          : "top";
     const includeBackground = Boolean(body.includeBackground);
+    const includeVariants = Boolean(body.includeVariants);
     const rawCandidates: Array<
       PreviewCharacter & { externalId: string; role?: string }
     > = [];
     let resolvedLabel = "";
     let nextPage: number | null = null;
 
-    if (mode === "franchise") {
+    if (mode === "game") {
+      const validGames = new Set<GameSourceId>([
+        "genshin",
+        "hsr",
+        "blue-archive",
+        "fgo",
+        "arknights",
+      ]);
+      const gameId = body.gameId;
+      if (!gameId || !validGames.has(gameId)) {
+        return NextResponse.json(
+          { error: "Pilih sumber game yang valid terlebih dahulu." },
+          { status: 400 }
+        );
+      }
+      const fetched = await fetchDedicatedGameCharacters(
+        gameId,
+        includeVariants
+      );
+      resolvedLabel = fetched.label;
+      rawCandidates.push(...fetched.characters);
+    } else if (mode === "franchise") {
       const search = body.search?.trim();
       if (!search || search.length < 2) {
         return NextResponse.json(

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import type { CategoryId, PreviewCharacter } from "@/data/preview-data";
+import { GAME_SOURCES, type GameSourceId } from "@/lib/game-adapters";
 import {
   CheckSealIcon,
   SearchGlassIcon,
@@ -31,9 +32,11 @@ export default function BulkImportStudio({
   isLiveMode: boolean;
   initialTotalInDatabase: number;
 }) {
-  const [sourceMode, setSourceMode] = useState<"franchise" | "top">(
-    "franchise"
+  const [sourceMode, setSourceMode] = useState<"game" | "franchise" | "top">(
+    "game"
   );
+  const [selectedGame, setSelectedGame] = useState<GameSourceId>("genshin");
+  const [includeVariants, setIncludeVariants] = useState(false);
   const [franchiseQuery, setFranchiseQuery] = useState("");
   const [topPage, setTopPage] = useState(1);
   const [category, setCategory] = useState<CategoryId | "auto">("auto");
@@ -41,6 +44,7 @@ export default function BulkImportStudio({
 
   const [fetching, setFetching] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [commitProgress, setCommitProgress] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [resultNotice, setResultNotice] = useState("");
 
@@ -93,20 +97,27 @@ export default function BulkImportStudio({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          sourceMode === "franchise"
+          sourceMode === "game"
             ? {
                 action: "preview",
-                mode: "franchise",
-                search: franchiseQuery.trim(),
-                category,
-                includeBackground,
+                mode: "game",
+                gameId: selectedGame,
+                includeVariants,
               }
-            : {
-                action: "preview",
-                mode: "top",
-                page: topPage,
-                category,
-              }
+            : sourceMode === "franchise"
+              ? {
+                  action: "preview",
+                  mode: "franchise",
+                  search: franchiseQuery.trim(),
+                  category,
+                  includeBackground,
+                }
+              : {
+                  action: "preview",
+                  mode: "top",
+                  page: topPage,
+                  category,
+                }
         ),
       });
 
@@ -182,70 +193,92 @@ export default function BulkImportStudio({
     setErrorMsg("");
     setResultNotice("");
     setCommitting(true);
+    setCommitProgress("");
 
     try {
-      const res = await fetch("/api/admin/characters/bulk-sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "commit",
-          characters: picked,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        insertedCount?: number;
-        skippedCount?: number;
-        totalInDatabase?: number;
-        error?: string;
-      };
+      // Commit in chunks of 60 to stay comfortably under Vercel's 10s serverless timeout
+      const CHUNK_SIZE = 60;
+      let totalInserted = 0;
+      let totalSkipped = 0;
+      let latestDbTotal = totalInDb;
+      const committedSet = new Set<string>();
 
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "Gagal menyimpan karakter ke Neon.tech.");
-        return;
+      for (let i = 0; i < picked.length; i += CHUNK_SIZE) {
+        const chunk = picked.slice(i, i + CHUNK_SIZE);
+        setCommitProgress(
+          `Menyimpan ${Math.min(i + chunk.length, picked.length)}/${picked.length}...`
+        );
+        const res = await fetch("/api/admin/characters/bulk-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "commit",
+            characters: chunk,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          insertedCount?: number;
+          skippedCount?: number;
+          totalInDatabase?: number;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          setErrorMsg(data.error ?? "Gagal menyimpan sebagian karakter ke Neon.tech.");
+          break;
+        }
+
+        totalInserted += data.insertedCount ?? 0;
+        totalSkipped += data.skippedCount ?? 0;
+        if (typeof data.totalInDatabase === "number") {
+          latestDbTotal = data.totalInDatabase;
+        }
+        for (const p of chunk) committedSet.add(p.id);
       }
 
-      const inserted = data.insertedCount ?? 0;
-      const skipped = data.skippedCount ?? 0;
-      if (typeof data.totalInDatabase === "number") {
-        setTotalInDb(data.totalInDatabase);
-      }
+      setTotalInDb(latestDbTotal);
       if (sourceMode === "top" && nextTopPage) {
         setTopPage(nextTopPage);
       }
 
-      // Mark committed items as already in DB so they cannot be double-submitted
-      const committedSet = new Set(picked.map((p) => p.id));
-      setStagedList((prev) =>
-        prev.map((item) =>
-          committedSet.has(item.id)
+      if (committedSet.size > 0) {
+        setStagedList((prev) =>
+          prev.map((item) =>
+            committedSet.has(item.id)
+              ? {
+                  ...item,
+                  importStatus: "duplicate",
+                  statusReason: "Baru saja disimpan ke database",
+                }
+              : item
+          )
+        );
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of committedSet) next.delete(id);
+          return next;
+        });
+        setSummary((prev) =>
+          prev
             ? {
-                ...item,
-                importStatus: "duplicate",
-                statusReason: "Baru saja disimpan ke database",
+                ...prev,
+                newCount: Math.max(0, prev.newCount - totalInserted),
+                duplicateCount: prev.duplicateCount + committedSet.size,
               }
-            : item
-        )
-      );
-      setSelectedIds(new Set());
-      setSummary((prev) =>
-        prev
-          ? {
-              ...prev,
-              newCount: Math.max(0, prev.newCount - inserted),
-              duplicateCount: prev.duplicateCount + picked.length,
-            }
-          : prev
-      );
-      setResultNotice(
-        `Berhasil menambahkan +${inserted} karakter baru ke Neon.tech${
-          skipped > 0 ? ` · ${skipped} dilewati karena sudah ada` : ""
-        }. Total database sekarang: ${data.totalInDatabase ?? totalInDb} karakter.`
-      );
+            : prev
+        );
+        setResultNotice(
+          `Berhasil menambahkan +${totalInserted} karakter baru ke Neon.tech${
+            totalSkipped > 0 ? ` · ${totalSkipped} dilewati karena sudah ada` : ""
+          }. Total database sekarang: ${latestDbTotal} karakter.`
+        );
+      }
     } catch {
       setErrorMsg("Koneksi gagal saat menyimpan ke database.");
     } finally {
       setCommitting(false);
+      setCommitProgress("");
     }
   }
 
@@ -296,21 +329,34 @@ export default function BulkImportStudio({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h1 className="font-display text-2xl font-extrabold sm:text-3xl">
-                Tarik & Kurasi <span className="text-[#F0C457]">Karakter AniList</span>
+                Tarik & Kurasi{" "}
+                <span className="text-[#F0C457]">Game & Anime</span>
               </h1>
               <p className="mt-1 text-xs text-[#C4CADB] sm:text-sm">
-                Data ditarik ke layar preview terlebih dahulu dan otomatis
-                dicek terhadap database Neon.tech (anti-duplikat ID, nama
-                terbalik, dan auto-label series) sebelum kamu pilih untuk
-                disimpan.
+                Tarik langsung dari API khusus game (Genshin, HSR, Blue Archive,
+                FGO, Arknights) atau AniList ke layar preview dulu, cek otomatis
+                duplikat, lalu pilih mana yang mau dimasukkan ke Neon.tech.
               </p>
             </div>
 
             <div
               role="tablist"
               aria-label="Sumber Bulk Import"
-              className="inline-flex shrink-0 rounded-full bg-[#0D111C] p-1 ring-1 ring-white/12"
+              className="inline-flex shrink-0 flex-wrap rounded-full bg-[#0D111C] p-1 ring-1 ring-white/12"
             >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sourceMode === "game"}
+                onClick={() => setSourceMode("game")}
+                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                  sourceMode === "game"
+                    ? "bg-[#F0C457] text-[#0D111C]"
+                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                }`}
+              >
+                Database Game
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -322,7 +368,7 @@ export default function BulkImportStudio({
                     : "text-[#C4CADB] hover:text-[#F6F3EC]"
                 }`}
               >
-                Per Series
+                Anime Per Series
               </button>
               <button
                 type="button"
@@ -331,7 +377,7 @@ export default function BulkImportStudio({
                 onClick={() => setSourceMode("top")}
                 className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
                   sourceMode === "top"
-                    ? "bg-[#F0C457] text-[#0D111C]"
+                    ? "bg-[#68B5F0] text-[#0D111C]"
                     : "text-[#C4CADB] hover:text-[#F6F3EC]"
                 }`}
               >
@@ -341,83 +387,153 @@ export default function BulkImportStudio({
           </div>
 
           <form onSubmit={handlePreviewFetch} className="mt-5 space-y-3.5">
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              {sourceMode === "franchise" ? (
-                <div className="relative flex-1">
-                  <label htmlFor="import-series-input" className="sr-only">
-                    Nama Series atau Franchise
-                  </label>
-                  <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C4CADB]" />
-                  <input
-                    id="import-series-input"
-                    type="text"
-                    value={franchiseQuery}
-                    onChange={(e) => setFranchiseQuery(e.target.value)}
-                    placeholder="Ketik judul anime atau game: misal Blue Archive, Frieren, Jujutsu Kaisen, One Piece..."
-                    className="min-h-[46px] w-full rounded-2xl bg-[#0D111C] pl-11 pr-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
-                  />
+            {sourceMode === "game" ? (
+              <div className="space-y-3.5">
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                  {GAME_SOURCES.map((game) => {
+                    const active = selectedGame === game.id;
+                    return (
+                      <button
+                        key={game.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedGame(game.id)}
+                        className={`rounded-2xl p-3.5 text-left transition-all ${
+                          active
+                            ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
+                            : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
+                        }`}
+                      >
+                        <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                          {game.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
+                          {game.provider}
+                        </p>
+                        <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
+                          {game.description}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div className="flex flex-1 items-center gap-3 rounded-2xl bg-[#0D111C] px-4 ring-1 ring-white/15">
-                  <label
-                    htmlFor="import-page-input"
-                    className="text-xs font-bold text-[#C4CADB]"
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {selectedGame === "blue-archive" ||
+                  selectedGame === "fgo" ||
+                  selectedGame === "arknights" ? (
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                      <input
+                        type="checkbox"
+                        checked={includeVariants}
+                        onChange={(e) => setIncludeVariants(e.target.checked)}
+                        className="h-4 w-4 accent-[#F0C457]"
+                      />
+                      {selectedGame === "arknights"
+                        ? "Sertakan operator bintang 1 sampai 4"
+                        : "Sertakan variasi kostum alt / swimsuit"}
+                    </label>
+                  ) : (
+                    <span className="text-xs text-[#C4CADB]">
+                      Menarik seluruh karakter playable beserta portrait resminya.
+                    </span>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={fetching}
+                    className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
                   >
-                    Halaman Top 50 AniList
-                  </label>
-                  <input
-                    id="import-page-input"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={topPage}
-                    onChange={(e) =>
-                      setTopPage(Math.max(1, Number(e.target.value) || 1))
-                    }
-                    className="min-h-[46px] w-24 bg-transparent text-sm font-extrabold text-[#F0C457] focus:outline-none"
-                  />
+                    {fetching
+                      ? "Menarik Data Game..."
+                      : `Tarik Preview ${
+                          GAME_SOURCES.find((g) => g.id === selectedGame)
+                            ?.label ?? "Game"
+                        }`}
+                  </button>
                 </div>
-              )}
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  {sourceMode === "franchise" ? (
+                    <div className="relative flex-1">
+                      <label htmlFor="import-series-input" className="sr-only">
+                        Nama Series atau Franchise
+                      </label>
+                      <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C4CADB]" />
+                      <input
+                        id="import-series-input"
+                        type="text"
+                        value={franchiseQuery}
+                        onChange={(e) => setFranchiseQuery(e.target.value)}
+                        placeholder="Ketik judul anime: misal Frieren, Jujutsu Kaisen, One Piece, Solo Leveling..."
+                        className="min-h-[46px] w-full rounded-2xl bg-[#0D111C] pl-11 pr-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 items-center gap-3 rounded-2xl bg-[#0D111C] px-4 ring-1 ring-white/15">
+                      <label
+                        htmlFor="import-page-input"
+                        className="text-xs font-bold text-[#C4CADB]"
+                      >
+                        Halaman Top 50 AniList
+                      </label>
+                      <input
+                        id="import-page-input"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={topPage}
+                        onChange={(e) =>
+                          setTopPage(Math.max(1, Number(e.target.value) || 1))
+                        }
+                        className="min-h-[46px] w-24 bg-transparent text-sm font-extrabold text-[#F0C457] focus:outline-none"
+                      />
+                    </div>
+                  )}
 
-              <select
-                aria-label="Kategori import"
-                value={category}
-                onChange={(e) =>
-                  setCategory(e.target.value as CategoryId | "auto")
-                }
-                className="min-h-[46px] rounded-2xl bg-[#0D111C] px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15"
-              >
-                <option value="auto">Kategori: Deteksi Otomatis</option>
-                <option value="anime-japan">Anime & Kultur Jepang</option>
-                <option value="game-anime">Game Anime Style</option>
-                <option value="vtuber">Streamer / VTuber</option>
-                <option value="meme-anime">Meme Anime</option>
-              </select>
+                  <select
+                    aria-label="Kategori import"
+                    value={category}
+                    onChange={(e) =>
+                      setCategory(e.target.value as CategoryId | "auto")
+                    }
+                    className="min-h-[46px] rounded-2xl bg-[#0D111C] px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15"
+                  >
+                    <option value="auto">Kategori: Deteksi Otomatis</option>
+                    <option value="anime-japan">Anime & Kultur Jepang</option>
+                    <option value="game-anime">Game Anime Style</option>
+                    <option value="vtuber">Streamer / VTuber</option>
+                    <option value="meme-anime">Meme Anime</option>
+                  </select>
 
-              <button
-                type="submit"
-                disabled={fetching}
-                className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
-              >
-                {fetching
-                  ? "Menarik Preview..."
-                  : sourceMode === "franchise"
-                    ? "Tarik Preview Series"
-                    : `Tarik Top 50 · Hal. ${topPage}`}
-              </button>
-            </div>
+                  <button
+                    type="submit"
+                    disabled={fetching}
+                    className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
+                  >
+                    {fetching
+                      ? "Menarik Preview..."
+                      : sourceMode === "franchise"
+                        ? "Tarik Preview Series"
+                        : `Tarik Top 50 · Hal. ${topPage}`}
+                  </button>
+                </div>
 
-            {sourceMode === "franchise" ? (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
-                <input
-                  type="checkbox"
-                  checked={includeBackground}
-                  onChange={(e) => setIncludeBackground(e.target.checked)}
-                  className="h-4 w-4 accent-[#41DFB3]"
-                />
-                Sertakan karakter figuran / background dari series ini
-              </label>
-            ) : null}
+                {sourceMode === "franchise" ? (
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                    <input
+                      type="checkbox"
+                      checked={includeBackground}
+                      onChange={(e) => setIncludeBackground(e.target.checked)}
+                      className="h-4 w-4 accent-[#41DFB3]"
+                    />
+                    Sertakan karakter figuran / background dari series ini
+                  </label>
+                ) : null}
+              </>
+            )}
           </form>
 
           {errorMsg ? (
@@ -508,7 +624,7 @@ export default function BulkImportStudio({
                   className="min-h-[42px] rounded-full bg-[#41DFB3] px-5 text-xs font-extrabold text-[#0B1512] hover:bg-[#5ce8c0] disabled:opacity-45"
                 >
                   {committing
-                    ? "Menyimpan ke Neon..."
+                    ? commitProgress || "Menyimpan ke Neon..."
                     : `Simpan ${selectedIds.size} Terpilih ke Database`}
                 </button>
               </div>
