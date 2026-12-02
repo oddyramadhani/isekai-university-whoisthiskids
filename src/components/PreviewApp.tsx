@@ -98,7 +98,7 @@ const INITIAL_QA: QAEntry[] = [
   },
 ];
 
-interface LiveUserDTO {
+export interface LiveUserDTO {
   id: string;
   discordId: string | null;
   usernameSlug: string;
@@ -111,7 +111,7 @@ interface LiveUserDTO {
   points: number;
 }
 
-interface LiveLeaderboardRow {
+export interface LiveLeaderboardRow {
   rank: number;
   slug: string;
   nickname: string;
@@ -119,6 +119,13 @@ interface LiveLeaderboardRow {
   grantedTitle: string;
   wins: number;
   points: number;
+}
+
+interface PreviewAppProps {
+  initialBackendMode?: "preview" | "live";
+  initialLiveUser?: LiveUserDTO | null;
+  initialLiveLeaderboard?: LiveLeaderboardRow[];
+  initialLiveCatalog?: PreviewCharacter[];
 }
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -175,16 +182,23 @@ function mergeLiveProfileConfig(
   };
 }
 
-export default function PreviewApp() {
+export default function PreviewApp({
+  initialBackendMode = "preview",
+  initialLiveUser = null,
+  initialLiveLeaderboard = [],
+  initialLiveCatalog = [],
+}: PreviewAppProps) {
   const router = useRouter();
   const [stage, setStage] = useState<StageId>("landing");
-  const [backendMode, setBackendMode] = useState<"preview" | "live">("preview");
-  const [liveUser, setLiveUser] = useState<LiveUserDTO | null>(null);
+  const [backendMode, setBackendMode] = useState<"preview" | "live">(
+    initialBackendMode
+  );
+  const [liveUser, setLiveUser] = useState<LiveUserDTO | null>(initialLiveUser);
   const [liveLeaderboard, setLiveLeaderboard] = useState<LiveLeaderboardRow[]>(
-    []
+    initialLiveLeaderboard
   );
   const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[] | null>(
-    null
+    initialLiveCatalog.length > 0 ? initialLiveCatalog : null
   );
   const [roomSubmitting, setRoomSubmitting] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
@@ -198,21 +212,32 @@ export default function PreviewApp() {
 
   const currentTheme = BACKGROUND_THEMES[themeIndex];
 
-  // Player profile & Discord preview state (persisted across refresh & /admin, /u/[username])
+  // Player profile & Discord state
   const [hydrated, setHydrated] = useState(false);
   const [reconnectedBanner, setReconnectedBanner] = useState(false);
-  const [discordConnected, setDiscordConnected] = useState(false);
-  const [nickname, setNickname] = useState("Sensei");
-  const [selectedSigil, setSelectedSigil] = useState(HOUSE_SIGILS[0].id);
-  const [profileConfig, setProfileConfig] = useState<UserProfileConfig>(
-    DEFAULT_PROFILE_CONFIG
+  const [discordConnected, setDiscordConnected] = useState(
+    Boolean(initialLiveUser)
+  );
+  const [nickname, setNickname] = useState(
+    initialLiveUser?.nickname || "Sensei"
+  );
+  const [selectedSigil, setSelectedSigil] = useState(
+    initialLiveUser?.sigilId || HOUSE_SIGILS[0].id
+  );
+  const [profileConfig, setProfileConfig] = useState<UserProfileConfig>(() =>
+    initialLiveUser
+      ? mergeLiveProfileConfig(
+          initialLiveUser.profileConfig,
+          initialLiveUser.grantedTitle
+        )
+      : DEFAULT_PROFILE_CONFIG
   );
   const [grantedTitlesBySlug, setGrantedTitlesBySlug] = useState<
     Record<string, string>
   >(() => getDefaultPersistedState().grantedTitlesBySlug);
   const [customCatalog, setCustomCatalog] = useState<PreviewCharacter[]>([]);
-  const [userWins, setUserWins] = useState(0);
-  const [userPoints, setUserPoints] = useState(0);
+  const [userWins, setUserWins] = useState(initialLiveUser?.wins ?? 0);
+  const [userPoints, setUserPoints] = useState(initialLiveUser?.points ?? 0);
   const [roundScoreStatus, setRoundScoreStatus] = useState<
     "none" | "awarded" | "guest-blocked"
   >("none");
@@ -317,32 +342,38 @@ export default function PreviewApp() {
     [fullCatalog]
   );
 
-  // Hydrate persisted state on client mount (Auto-Reconnect + /admin sync)
+  // Hydrate persisted state on client mount (preview mode only for fake room reconnect)
   useEffect(() => {
     const saved = loadPersistedState();
-    setNickname(saved.nickname);
-    setSelectedSigil(saved.sigilId);
-    setDiscordConnected(saved.discordConnected);
-    setProfileConfig(saved.profileConfig);
-    setGrantedTitlesBySlug(saved.grantedTitlesBySlug);
-    setCustomCatalog(saved.customCatalog);
-    setUserWins(saved.userWins);
-    setUserPoints(saved.userPoints);
-    setPlayerMode(saved.activeRoom.playerMode);
-    setLivesLeft(saved.activeRoom.livesLeft);
-    setMaxLives(saved.activeRoom.maxLives);
-    const catalog = getCombinedCatalog(saved.customCatalog);
-    const foundOpp = catalog.find(
-      (c) => c.id === saved.activeRoom.selectedOpponentId
-    );
-    if (foundOpp) setSelectedOpponentCard(foundOpp);
-    if (
-      saved.activeRoom.stage === "lobby" ||
-      saved.activeRoom.stage === "assign" ||
-      saved.activeRoom.stage === "play"
-    ) {
-      setStage(saved.activeRoom.stage);
-      setReconnectedBanner(true);
+    if (initialBackendMode !== "live") {
+      setNickname(saved.nickname);
+      setSelectedSigil(saved.sigilId);
+      setDiscordConnected(saved.discordConnected);
+      setProfileConfig(saved.profileConfig);
+      setGrantedTitlesBySlug(saved.grantedTitlesBySlug);
+      setCustomCatalog(saved.customCatalog);
+      setUserWins(saved.userWins);
+      setUserPoints(saved.userPoints);
+      setPlayerMode(saved.activeRoom.playerMode);
+      setLivesLeft(saved.activeRoom.livesLeft);
+      setMaxLives(saved.activeRoom.maxLives);
+      const catalog = getCombinedCatalog(saved.customCatalog);
+      const foundOpp = catalog.find(
+        (c) => c.id === saved.activeRoom.selectedOpponentId
+      );
+      if (foundOpp) setSelectedOpponentCard(foundOpp);
+      if (
+        saved.activeRoom.stage === "lobby" ||
+        saved.activeRoom.stage === "assign" ||
+        saved.activeRoom.stage === "play"
+      ) {
+        setStage(saved.activeRoom.stage);
+        setReconnectedBanner(true);
+      }
+    } else if (!initialLiveUser) {
+      // Live guest: keep saved guest nickname & sigil preference only, NEVER restore fake preview lobby
+      setNickname(saved.nickname);
+      setSelectedSigil(saved.sigilId);
     }
     setHydrated(true);
 
@@ -361,6 +392,11 @@ export default function PreviewApp() {
         "",
         `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}`
       );
+    }
+
+    // If SSR already hydrated live data, skip duplicate client fetch
+    if (initialBackendMode === "live" && initialLiveCatalog.length > 0) {
+      return;
     }
 
     // Hydrate live Neon.tech session, leaderboard, and catalog when backend is configured
@@ -393,6 +429,10 @@ export default function PreviewApp() {
 
           if (meData.mode === "live") {
             setBackendMode("live");
+            setStage((prev) =>
+              prev === "profile" ? "profile" : "landing"
+            );
+            setReconnectedBanner(false);
             setLiveLeaderboard(meData.leaderboard ?? []);
             if (meData.user) {
               setLiveUser(meData.user);
@@ -422,7 +462,7 @@ export default function PreviewApp() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialBackendMode, initialLiveUser, initialLiveCatalog.length]);
 
   // Persist changes cleanly to localStorage for Reconnect & cross-route sync
   useEffect(() => {
@@ -1019,30 +1059,32 @@ export default function PreviewApp() {
             </span>
           </button>
 
-          {/* Zone 2: Centered Segmented Preview Switcher */}
-          <nav
-            aria-label="Navigasi layar preview"
-            className="order-3 flex w-full flex-wrap items-center justify-center gap-1 rounded-full bg-[var(--bg-surface)]/90 p-1 ring-1 ring-white/10 lg:order-2 lg:w-auto"
-          >
-            {STAGE_NAV.map((item) => {
-              const isActive = stage === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setStage(item.id)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
-                    isActive
-                      ? "bg-[#F0C457] text-[#0D111C]"
-                      : "text-[#C4CADB] hover:bg-white/8 hover:text-[#F6F3EC]"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Zone 2: Centered Segmented Switcher (Preview mode only; live rooms run on /room/[code]) */}
+          {backendMode === "preview" ? (
+            <nav
+              aria-label="Navigasi layar preview"
+              className="order-3 flex w-full flex-wrap items-center justify-center gap-1 rounded-full bg-[var(--bg-surface)]/90 p-1 ring-1 ring-white/10 lg:order-2 lg:w-auto"
+            >
+              {STAGE_NAV.map((item) => {
+                const isActive = stage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setStage(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                      isActive
+                        ? "bg-[#F0C457] text-[#0D111C]"
+                        : "text-[#C4CADB] hover:bg-white/8 hover:text-[#F6F3EC]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
 
           {/* Zone 3: Far-Right Theme Toggle + User PFP */}
           <div className="order-2 flex items-center gap-2.5 lg:order-3">
@@ -1254,7 +1296,7 @@ export default function PreviewApp() {
                   </div>
                   <div className="transition-transform duration-300 sm:translate-y-3 sm:rotate-3 sm:hover:rotate-0">
                     <RevealedIdentityCard
-                      ownerName="Raka (Lawan)"
+                      ownerName="Kartu Lawan"
                       assignedBy={activePlayerName}
                       character={showcaseCard}
                       size="sm"

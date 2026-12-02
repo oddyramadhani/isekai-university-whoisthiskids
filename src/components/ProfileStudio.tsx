@@ -93,7 +93,7 @@ export const DEFAULT_PROFILE_CONFIG: UserProfileConfig = {
   accentColor: "#F0C457",
   bioBBCode:
     "Suka tebak karakter [color=#F0C457]Blue Archive[/color] & [badge]HoloID[/badge]\n[quote]Kalau bingung, coba tanya warna rambut dulu.[/quote]\n[spoiler]Oshi rahasia: Takanashi Hoshino[/spoiler]",
-  oshiIds: ["ba-hoshino", "gi-furina"],
+  oshiIds: ["ani-386545", "ani-176754"],
   tags: ["Blue Archive", "Genshin", "VTuber"],
   blocks: [
     { id: "bio", label: "Bio BBCode", enabled: true },

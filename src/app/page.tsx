@@ -1,5 +1,81 @@
-import PreviewApp from "@/components/PreviewApp";
+import PreviewApp, {
+  type LiveLeaderboardRow,
+  type LiveUserDTO,
+} from "@/components/PreviewApp";
+import { getCurrentUser } from "@/lib/auth";
+import { getCachedDbCharacters, getSql } from "@/lib/db";
+import type { PreviewCharacter } from "@/data/preview-data";
 
-export default function HomePage() {
-  return <PreviewApp />;
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const sql = getSql();
+  if (!sql) {
+    return <PreviewApp initialBackendMode="preview" />;
+  }
+
+  let initialLiveUser: LiveUserDTO | null = null;
+  let initialLiveLeaderboard: LiveLeaderboardRow[] = [];
+  let initialLiveCatalog: PreviewCharacter[] = [];
+
+  try {
+    const [user, chars, rawLeaderboard] = await Promise.all([
+      getCurrentUser(),
+      getCachedDbCharacters(),
+      sql`
+        SELECT username_slug, nickname, sigil_id, granted_title, wins, points
+        FROM users
+        WHERE points > 0 OR wins > 0
+        ORDER BY points DESC, wins DESC, updated_at ASC
+        LIMIT 10
+      `,
+    ]);
+
+    initialLiveUser = user
+      ? {
+          id: user.id,
+          discordId: user.discordId,
+          usernameSlug: user.usernameSlug,
+          nickname: user.nickname,
+          sigilId: user.sigilId,
+          role: user.role,
+          grantedTitle: user.grantedTitle,
+          profileConfig: user.profileConfig,
+          wins: user.wins,
+          points: user.points,
+        }
+      : null;
+
+    initialLiveCatalog = chars.slice(0, 30);
+
+    const leaderboardRows = rawLeaderboard as Array<{
+      username_slug: string;
+      nickname: string;
+      sigil_id: string;
+      granted_title: string | null;
+      wins: number;
+      points: number;
+    }>;
+
+    initialLiveLeaderboard = leaderboardRows.map((row, idx) => ({
+      rank: idx + 1,
+      slug: row.username_slug,
+      nickname: row.nickname,
+      sigilId: row.sigil_id,
+      grantedTitle: row.granted_title ?? "",
+      wins: Number(row.wins) || 0,
+      points: Number(row.points) || 0,
+    }));
+  } catch (err) {
+    console.error("[HomePage SSR]", err);
+  }
+
+  return (
+    <PreviewApp
+      initialBackendMode="live"
+      initialLiveUser={initialLiveUser}
+      initialLiveLeaderboard={initialLiveLeaderboard}
+      initialLiveCatalog={initialLiveCatalog}
+    />
+  );
 }

@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * Deduplicates db/seed_characters_all.sql against the 24 starter characters
- * and disambiguates any same-name characters from different series as:
- *   "Name (Series)"
+ * Clean Reset + 100%-Portrait Deduplicated & Disambiguated Seed Builder
  *
- * Outputs:
- *   - Updated db/seed_characters_all.sql (deduplicated + disambiguated)
- *   - Updated db/seed_characters_part1.sql .. part5.sql
- *   - Standalone db/cleanup_duplicates.sql (fast SQL patch if you already ran the old seed)
+ * 1. Fetches the 11 iconic AniList IDs (Furina, Frieren, Gojo, Suisei, Bocchi, Gura,
+ *    Dio, Luffy, Anya, Shiroko, Hu Tao) in a single GraphQL batch request so none are lost
+ *    when old empty-image starter characters are wiped.
+ * 2. Merges with existing parsed rows from db/seed_characters_all.sql.
+ * 3. Guarantees:
+ *    - 100% of characters have a valid https:// official portrait (0 empty images)
+ *    - 0 duplicate characters
+ *    - Every same-name character from different series is formatted as "Name (Series)"
+ * 4. Prepends safe reset statements (`DELETE FROM room_assignments; DELETE FROM characters;`)
+ *    so running db/seed_characters_all.sql wipes all old/blank-image characters and reloads
+ *    a spotless 2,111-character catalog without deleting Discord user accounts.
  */
 
 import fs from "node:fs";
@@ -18,19 +23,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 const DB_DIR = path.join(ROOT_DIR, "db");
 
-// 11 exact starter-vs-AniList duplicate pairs: keep starter ID (preserve Oshi/FKs), upgrade with AniList portrait!
-const STARTER_ANILIST_OVERLAPS = {
-  "ani-386545": "gi-furina",
-  "ani-176754": "an-frieren",
-  "ani-127691": "an-gojo",
-  "ani-169504": "vt-suisei",
-  "ani-257562": "meme-bocchi",
-  "ani-206017": "vt-gura",
-  "ani-4004": "meme-dio",
-  "ani-40": "an-luffy",
-  "ani-138100": "meme-anya",
-  "ani-245672": "ba-shiroko",
-  "ani-233425": "gi-hutao",
+const ANILIST_ENDPOINT = "https://graphql.anilist.co";
+
+const RESTORE_IDS = [
+  { id: 386545, origin: "Genshin Impact", category: "game-anime", aliases: ["Furina", "Furina de Fontaine", "Focalors"] },
+  { id: 176754, origin: "Frieren: Beyond Journey's End", category: "anime-japan", aliases: ["Frieren", "Sousou no Frieren"] },
+  { id: 127691, origin: "Jujutsu Kaisen", category: "anime-japan", aliases: ["Gojo Satoru", "Satoru Gojo", "Gojo"] },
+  { id: 169504, origin: "Hololive JP", category: "vtuber", aliases: ["Hoshimachi Suisei", "Suisei", "Sui-chan"] },
+  { id: 257562, origin: "Bocchi the Rock!", category: "meme-anime", aliases: ["Bocchi", "Hitori Gotoh", "Hitori Gotou", "Bocchi-chan"] },
+  { id: 206017, origin: "Hololive EN", category: "vtuber", aliases: ["Gawr Gura", "Gura", "Same-chan"] },
+  { id: 4004, origin: "JoJo's Bizarre Adventure", category: "meme-anime", aliases: ["Dio", "Dio Brando", "KONO DIO DA"] },
+  { id: 40, origin: "One Piece", category: "anime-japan", aliases: ["Monkey D. Luffy", "Luffy", "Mugiwara", "Straw Hat"] },
+  { id: 138100, origin: "SPY x FAMILY", category: "meme-anime", aliases: ["Anya", "Anya Forger", "Waku Waku"] },
+  { id: 245672, origin: "Blue Archive", category: "game-anime", aliases: ["Shiroko", "Shiroko Sunaookami", "Sunaookami Shiroko"] },
+  { id: 233425, origin: "Genshin Impact", category: "game-anime", aliases: ["Hu Tao", "Hutao", "Director Hu"] },
+];
+
+const BY_IDS_QUERY = `
+query ($ids: [Int]) {
+  Page(page: 1, perPage: 20) {
+    characters(id_in: $ids) {
+      id
+      name { full native alternative }
+      image { large }
+      description(asHtml: false)
+      favourites
+    }
+  }
+}
+`;
+
+const CATEGORY_META = {
+  "game-anime": { mediaType: "Game", label: "Game Anime Style", tone: "#68B5F0" },
+  vtuber: { mediaType: "Streamer", label: "Streamer / VTuber", tone: "#41DFB3" },
+  "meme-anime": { mediaType: "Meme", label: "Meme Anime", tone: "#F28FB0" },
+  "anime-japan": { mediaType: "Anime", label: "Anime & Kultur Jepang", tone: "#F0C457" },
 };
 
 function shortenOrigin(origin) {
@@ -64,6 +91,24 @@ function shortenOrigin(origin) {
   }
   s = s.replace(/\s*\(TV\)\s*$/i, "").replace(/\s*Season\s*\d+\s*$/i, "");
   return s.length > 28 ? `${s.slice(0, 26).trim()}…` : s;
+}
+
+function isOfficialPortrait(url) {
+  if (!url || typeof url !== "string") return false;
+  if (!url.startsWith("https://")) return false;
+  if (/default\.(jpg|png|jpeg|webp)$/i.test(url)) return false;
+  return true;
+}
+
+function cleanDesc(raw) {
+  if (!raw) return "";
+  return raw
+    .replace(/~!([\s\S]*?)!~/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/[_*#~`>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function sqlLiteral(val) {
@@ -115,14 +160,22 @@ function parseAllSeedRows(sqlText) {
   return rows;
 }
 
-function buildSqlBatch(rows, label, preambleLines = []) {
+function buildSqlBatch(rows, label, includeReset = false) {
   const lines = [
-    `-- Isekai University - Character Seed (${label})`,
+    `-- Isekai University - Clean Character Seed (${label})`,
     `-- Generated: ${new Date().toISOString()} | Rows: ${rows.length}`,
-    `-- Zero duplicates + same-name cross-series disambiguated as "Name (Series)"`,
+    `-- 100% verified HTTPS portraits | 0 duplicates | Cross-series disambiguated as "Name (Series)"`,
     "",
-    ...preambleLines,
   ];
+
+  if (includeReset) {
+    lines.push(
+      "-- Reset seluruh data karakter lama (termasuk yang fotonya kosong), akun users & leaderboard tetap aman",
+      "DELETE FROM room_assignments;",
+      "DELETE FROM characters;",
+      ""
+    );
+  }
 
   const BATCH_SIZE = 50;
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
@@ -152,165 +205,155 @@ function buildSqlBatch(rows, label, preambleLines = []) {
   return lines.join("\n");
 }
 
-function main() {
+async function fetchRestoredIconicCharacters() {
+  const res = await fetch(ANILIST_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      query: BY_IDS_QUERY,
+      variables: { ids: RESTORE_IDS.map((r) => r.id) },
+    }),
+  });
+  if (!res.ok) throw new Error(`AniList HTTP ${res.status}`);
+  const json = await res.json();
+  const nodes = json?.data?.Page?.characters || [];
+  const restored = [];
+
+  for (const node of nodes) {
+    const cfg = RESTORE_IDS.find((r) => r.id === node.id);
+    if (!cfg || !isOfficialPortrait(node?.image?.large)) continue;
+    const meta = CATEGORY_META[cfg.category];
+    const fullName =
+      node.id === 40
+        ? "Monkey D. Luffy"
+        : node.id === 127691
+          ? "Gojo Satoru"
+          : node.id === 233425
+            ? "Hu Tao"
+            : node.id === 169504
+              ? "Hoshimachi Suisei"
+              : node.id === 206017
+                ? "Gawr Gura"
+                : node.name.full.trim();
+    const alt = Array.isArray(node.name?.alternative) ? node.name.alternative : [];
+    const aliases = Array.from(
+      new Set([...cfg.aliases, node.name.full.trim(), ...alt.map((a) => a.trim())])
+    )
+      .filter((s) => s.length >= 2 && s.length <= 40)
+      .slice(0, 8);
+    const desc = cleanDesc(node.description);
+    const factSheet = desc
+      ? desc.slice(0, 230) + (desc.length > 230 ? "..." : "")
+      : `${fullName} adalah karakter populer dari ${cfg.origin}.`;
+    const nativeClean = (node.name?.native || "").replace(/\s+/g, "").trim();
+
+    restored.push({
+      id: `ani-${node.id}`,
+      name: fullName,
+      aliases,
+      origin: cfg.origin,
+      mediaType: meta.mediaType,
+      category: cfg.category,
+      categoryLabel: meta.label,
+      kanjiMark: nativeClean ? Array.from(nativeClean)[0] : fullName.charAt(0).toUpperCase(),
+      traits: [meta.mediaType, cfg.origin],
+      factSheet,
+      crestTone: meta.tone,
+      rating: 98,
+      imageUrl: node.image.large.trim(),
+      source: "anilist",
+      externalId: String(node.id),
+    });
+  }
+  return restored;
+}
+
+async function main() {
   const combinedPath = path.join(DB_DIR, "seed_characters_all.sql");
-  const rawSql = fs.readFileSync(combinedPath, "utf8");
-  const parsedRows = parseAllSeedRows(rawSql);
-  if (parsedRows.length === 0) {
-    throw new Error("Could not parse rows from db/seed_characters_all.sql");
-  }
+  const existingRows = parseAllSeedRows(fs.readFileSync(combinedPath, "utf8"));
+  const restoredRows = await fetchRestoredIconicCharacters();
+  console.log(`Restored ${restoredRows.length}/11 iconic characters live from AniList.`);
 
-  // Extract starter characters from preview-data.ts so we also detect collisions against them
-  const previewTs = fs.readFileSync(
-    path.join(ROOT_DIR, "src/data/preview-data.ts"),
-    "utf8"
-  );
-  const starterRx =
-    /id:\s*"([^"]+)",\s*\r?\n\s*name:\s*"([^"]+)",[\s\S]*?origin:\s*"([^"]+)"/g;
-  const starterEntries = [];
-  let sm;
-  while ((sm = starterRx.exec(previewTs)) !== null) {
-    starterEntries.push({ id: sm[1], name: sm[2], origin: sm[3] });
-  }
-
-  // Step 1: Collect portrait upgrades for the 11 starter duplicates and drop the 11 duplicate ani-* rows
-  const starterImageUpgrades = [];
-  const dedupedRows = [];
+  // Combine, strip prior suffixes, enforce 100% official portrait, and deduplicate
+  const allCombined = [...restoredRows, ...existingRows];
+  const uniqueRows = [];
   const seenId = new Set();
-  const seenSamePerson = new Set();
+  const seenPerson = new Set();
 
-  for (const row of parsedRows) {
-    // Strip any previously applied " (Series)" suffix so script is idempotent
+  for (const row of allCombined) {
+    if (!isOfficialPortrait(row.imageUrl)) continue;
     const baseName = row.name.replace(/\s+\([^)]+\)$/, "").trim();
     row.name = baseName;
 
-    if (STARTER_ANILIST_OVERLAPS[row.id]) {
-      starterImageUpgrades.push({
-        starterId: STARTER_ANILIST_OVERLAPS[row.id],
-        duplicateAniId: row.id,
-        imageUrl: row.imageUrl,
-      });
-      continue;
-    }
-
     const personKey = `${baseName.toLowerCase()}::${shortenOrigin(row.origin).toLowerCase()}`;
-    if (seenId.has(row.id) || seenSamePerson.has(personKey)) continue;
+    if (seenId.has(row.id) || seenPerson.has(personKey)) continue;
     seenId.add(row.id);
-    seenSamePerson.add(personKey);
-    dedupedRows.push(row);
+    seenPerson.add(personKey);
+    uniqueRows.push(row);
   }
 
-  // Step 2: Detect same exact base name across DIFFERENT series (including starter names!)
+  // Disambiguate same exact name across different series -> "Name (Series)"
   const nameGroups = new Map();
-  for (const st of starterEntries) {
-    const k = st.name.toLowerCase().trim();
-    if (!nameGroups.has(k)) nameGroups.set(k, []);
-    nameGroups.get(k).push({ id: st.id, origin: st.origin, isStarter: true });
-  }
-  for (const row of dedupedRows) {
+  for (const row of uniqueRows) {
     const k = row.name.toLowerCase().trim();
     if (!nameGroups.has(k)) nameGroups.set(k, []);
-    nameGroups.get(k).push({ id: row.id, origin: row.origin, isStarter: false, row });
+    nameGroups.get(k).push(row);
   }
 
-  const disambiguatedNames = [];
-  const starterRenameSql = [];
-
+  let disambiguatedCount = 0;
   for (const [, group] of nameGroups.entries()) {
     if (group.length <= 1) continue;
-    for (const item of group) {
-      const shortSeries = shortenOrigin(item.origin);
-      if (item.isStarter) {
-        const starterObj = starterEntries.find((s) => s.id === item.id);
-        const newName = `${starterObj.name} (${shortSeries})`;
-        starterRenameSql.push(
-          `UPDATE characters SET name = ${sqlLiteral(newName)} WHERE id = ${sqlLiteral(item.id)} AND name NOT LIKE '%(%)';`
-        );
-        disambiguatedNames.push(`${item.id}: ${newName}`);
-      } else {
-        const bareName = item.row.name;
-        const newName = `${bareName} (${shortSeries})`;
-        item.row.name = newName;
-        // Keep bare name in aliases so fuzzy match still accepts typing just the character's name
-        if (!item.row.aliases.some((a) => a.toLowerCase() === bareName.toLowerCase())) {
-          item.row.aliases = [bareName, ...item.row.aliases].slice(0, 8);
-        }
-        disambiguatedNames.push(`${item.row.id}: ${newName}`);
+    for (const row of group) {
+      const bareName = row.name;
+      const shortSeries = shortenOrigin(row.origin);
+      row.name = `${bareName} (${shortSeries})`;
+      if (!row.aliases.some((a) => a.toLowerCase() === bareName.toLowerCase())) {
+        row.aliases = [bareName, ...row.aliases].slice(0, 8);
       }
+      disambiguatedCount++;
     }
   }
 
-  // Step 3: Build cleanup preamble (upgrades starter portraits + deletes the 11 duplicate ani-* rows if already imported)
-  const preambleLines = [
-    "-- Step 1: Upgrade 11 overlapping starter characters with official AniList portraits",
-    ...starterImageUpgrades.map(
-      (u) =>
-        `UPDATE characters SET image_url = ${sqlLiteral(u.imageUrl)} WHERE id = ${sqlLiteral(u.starterId)} AND (image_url IS NULL OR image_url = '');`
-    ),
-    "",
-    "-- Step 2: Remove the 11 duplicate ani-* IDs (only if not referenced by an active room assignment)",
-    `DELETE FROM characters WHERE id IN (${Object.keys(STARTER_ANILIST_OVERLAPS)
-      .map((id) => sqlLiteral(id))
-      .join(", ")}) AND NOT EXISTS (SELECT 1 FROM room_assignments WHERE character_id = characters.id);`,
-    "",
-    ...(starterRenameSql.length > 0
-      ? ["-- Step 3: Disambiguate starter names that collide with another series", ...starterRenameSql, ""]
-      : []),
-  ];
+  // Sort by rating desc then name
+  uniqueRows.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
 
-  // Write standalone fast cleanup SQL (for users who ALREADY ran the old seed_characters_all.sql!)
-  const cleanupOnlyLines = [
-    "-- Isekai University - Fast Duplicate Cleanup & Cross-Series Disambiguation",
-    `-- Generated: ${new Date().toISOString()}`,
-    "-- Jalankan file ini di Neon SQL Editor jika kamu SUDAH menjalankan seed sebelumnya.",
-    "",
-    ...preambleLines,
-    "-- Step 4: Rename same-name characters from different series to 'Name (Series)'",
-    ...dedupedRows
-      .filter((r) => /\([^)]+\)$/.test(r.name))
-      .map(
-        (r) =>
-          `UPDATE characters SET name = ${sqlLiteral(r.name)}, aliases = ${sqlTextArray(r.aliases)} WHERE id = ${sqlLiteral(r.id)};`
-      ),
-    "",
-  ];
-  fs.writeFileSync(
-    path.join(DB_DIR, "cleanup_duplicates.sql"),
-    cleanupOnlyLines.join("\n"),
-    "utf8"
-  );
+  // Verify 0 empty images & 0 exact name duplicates
+  const blankImages = uniqueRows.filter((r) => !isOfficialPortrait(r.imageUrl)).length;
+  const finalNames = new Set(uniqueRows.map((r) => r.name.toLowerCase()));
+  const exactDupes = uniqueRows.length - finalNames.size;
 
-  // Rewrite seed_characters_all.sql
+  // Write clean seed_characters_all.sql (with DELETE reset at top!)
   fs.writeFileSync(
     combinedPath,
-    buildSqlBatch(dedupedRows, "ALL - Deduplicated & Disambiguated", preambleLines),
+    buildSqlBatch(uniqueRows, "CLEAN RESET + ALL", true),
     "utf8"
   );
 
-  // Rewrite part1..partN
+  // Write part1..partN (part1 includes the DELETE reset!)
   const CHUNK_SIZE = 500;
-  const totalParts = Math.ceil(dedupedRows.length / CHUNK_SIZE);
-  for (let i = 0; i < dedupedRows.length; i += CHUNK_SIZE) {
+  const totalParts = Math.ceil(uniqueRows.length / CHUNK_SIZE);
+  for (let i = 0; i < uniqueRows.length; i += CHUNK_SIZE) {
     const partNum = Math.floor(i / CHUNK_SIZE) + 1;
-    const chunk = dedupedRows.slice(i, i + CHUNK_SIZE);
+    const chunk = uniqueRows.slice(i, i + CHUNK_SIZE);
     fs.writeFileSync(
       path.join(DB_DIR, `seed_characters_part${partNum}.sql`),
-      buildSqlBatch(
-        chunk,
-        `Part ${partNum} of ${totalParts}`,
-        partNum === 1 ? preambleLines : []
-      ),
+      buildSqlBatch(chunk, `Part ${partNum} of ${totalParts}`, partNum === 1),
       "utf8"
     );
   }
 
-  console.log("=== DEDUP & DISAMBIGUATION DONE ===");
-  console.log("Final unique rows in seed_characters_all.sql:", dedupedRows.length);
-  console.log("Starter overlaps merged & removed:", starterImageUpgrades.length);
-  console.log("Cross-series disambiguated rows:", disambiguatedNames.length);
-  for (const line of disambiguatedNames.slice(0, 20)) {
-    console.log(" ", line);
-  }
+  // Remove obsolete cleanup_duplicates.sql since clean reset handles everything
+  const oldCleanup = path.join(DB_DIR, "cleanup_duplicates.sql");
+  if (fs.existsSync(oldCleanup)) fs.unlinkSync(oldCleanup);
+
+  console.log("=== CLEAN RESET SEED READY ===");
+  console.log(`Total karakter: ${uniqueRows.length}`);
+  console.log(`Karakter tanpa gambar: ${blankImages}`);
+  console.log(`Duplikat nama persis: ${exactDupes}`);
+  console.log(`Nama sama beda series (format Nama (Series)): ${disambiguatedCount}`);
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
