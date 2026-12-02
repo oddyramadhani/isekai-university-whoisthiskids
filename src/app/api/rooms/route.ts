@@ -76,7 +76,8 @@ export async function POST(request: NextRequest) {
       playerId,
       playerToken,
     });
-  } catch {
+  } catch (err) {
+    console.error("[POST /api/rooms]", err);
     return NextResponse.json(
       { error: "Gagal membuat room baru di Neon.tech." },
       { status: 500 }

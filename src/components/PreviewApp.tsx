@@ -613,19 +613,19 @@ export default function PreviewApp() {
           }),
         });
         const data = (await res.json()) as {
-          roomCode?: string;
+          code?: string;
           playerToken?: string;
           error?: string;
         };
-        if (!res.ok || !data.roomCode || !data.playerToken) {
+        if (!res.ok || !data.code || !data.playerToken) {
           setEntryError(data.error ?? "Gagal membuat room di server.");
           return;
         }
         window.localStorage.setItem(
-          roomTokenStorageKey(data.roomCode),
+          roomTokenStorageKey(data.code),
           data.playerToken
         );
-        router.push(`/room/${data.roomCode}`);
+        router.push(`/room/${data.code}`);
       } catch {
         setEntryError("Koneksi server gagal saat membuat room.");
       } finally {
@@ -673,7 +673,7 @@ export default function PreviewApp() {
           }
         );
         const data = (await res.json()) as {
-          roomCode?: string;
+          code?: string;
           playerToken?: string;
           error?: string;
         };
@@ -681,11 +681,12 @@ export default function PreviewApp() {
           setEntryError(data.error ?? "Gagal masuk ke room tersebut.");
           return;
         }
+        const joinedCode = data.code ?? cleanCode;
         window.localStorage.setItem(
-          roomTokenStorageKey(data.roomCode ?? cleanCode),
+          roomTokenStorageKey(joinedCode),
           data.playerToken
         );
-        router.push(`/room/${data.roomCode ?? cleanCode}`);
+        router.push(`/room/${joinedCode}`);
       } catch {
         setEntryError("Koneksi server gagal saat masuk room.");
       } finally {
@@ -2910,13 +2911,17 @@ export default function PreviewApp() {
             >
               Profil Publik (/u/{currentUserSlug})
             </Link>
-            <span className="text-white/25">|</span>
-            <Link
-              href="/admin"
-              className="font-bold text-[#F0C457] hover:underline"
-            >
-              Super Admin (/admin)
-            </Link>
+            {backendMode === "preview" || liveUser?.role === "SUPER_ADMIN" ? (
+              <>
+                <span className="text-white/25">|</span>
+                <Link
+                  href="/admin"
+                  className="font-bold text-[#F0C457] hover:underline"
+                >
+                  Super Admin (/admin)
+                </Link>
+              </>
+            ) : null}
           </div>
         </div>
       </footer>
