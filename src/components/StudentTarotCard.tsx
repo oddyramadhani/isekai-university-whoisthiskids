@@ -1,0 +1,460 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  PREVIEW_CHARACTERS,
+  type MediaType,
+  type PreviewCharacter,
+} from "@/data/preview-data";
+import { EyeHiddenIcon, HeartLifeIcon, PortraitFrameIcon } from "./Icons";
+
+interface SealedCardProps {
+  ownerName: string;
+  livesRemaining?: number;
+  maxLives?: number;
+  size?: "xs" | "sm" | "md" | "lg";
+}
+
+const CARD_WIDTH: Record<"xs" | "sm" | "md" | "lg", string> = {
+  xs: "w-[136px] sm:w-[148px]",
+  sm: "w-[188px] sm:w-[206px]",
+  md: "w-[232px] sm:w-[248px]",
+  lg: "w-[264px] sm:w-[286px]",
+};
+
+/**
+ * Full-art TCG collector card back (5:7 portrait ratio)
+ * for the player's fully anonymous secret identity.
+ */
+export function SealedIdentityCard({
+  ownerName,
+  livesRemaining,
+  maxLives,
+  size = "md",
+}: SealedCardProps) {
+  return (
+    <div className={`mx-auto flex flex-col items-center ${CARD_WIDTH[size]}`}>
+      <div className="tcg-back-frame relative aspect-[5/7] w-full rounded-[16px] p-[6px] transition-transform duration-300 hover:-translate-y-1">
+        <div className="tarot-seal-surface relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[11px] border border-[#F0C457]/75 p-3 text-[#F6F3EC]">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#F0C457]">
+              Isekai TCG
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0D111C]/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F6F3EC]">
+              <EyeHiddenIcon className="h-2.5 w-2.5 text-[#F0C457]" />
+              Secret
+            </span>
+          </div>
+
+          <div className="relative flex flex-1 flex-col items-center justify-center text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#F0C457] bg-[#0D111C]/90 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-[#F0C457]/75 bg-[#1B2B52]">
+                <span className="font-display text-3xl font-extrabold text-[#F7D57B]">
+                  ?
+                </span>
+              </div>
+            </div>
+            <p className="mt-2.5 font-display text-xl font-extrabold tracking-widest text-[#F6F3EC]">
+              ???
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-[#C4CADB]">
+              Who is this kids??
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#F0C457]/30 pt-2">
+            <span className="max-w-[75%] truncate text-[11px] font-bold text-[#F7D57B]">
+              {ownerName}
+            </span>
+            <span className="font-display text-[10px] font-bold text-[#C4CADB]">
+              ISU
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {typeof livesRemaining === "number" && typeof maxLives === "number" ? (
+        <div
+          className="mt-2.5 flex items-center gap-1.5 rounded-full bg-[#0D111C]/85 px-3 py-1 text-[11px] font-medium tabular-nums ring-1 ring-white/15"
+          aria-label={`${livesRemaining} dari ${maxLives} nyawa tersisa`}
+        >
+          <span className="text-[#C4CADB]">Nyawa</span>
+          {maxLives > 0 ? (
+            <span className="flex items-center gap-1">
+              {Array.from({ length: maxLives }).map((_, idx) => {
+                const active = idx < livesRemaining;
+                return (
+                  <HeartLifeIcon
+                    key={idx}
+                    filled={active}
+                    className={`h-3.5 w-3.5 ${
+                      active ? "text-[#F47C87]" : "text-[#667AA8]"
+                    }`}
+                  />
+                );
+              })}
+            </span>
+          ) : (
+            <span className="font-bold text-[#41DFB3]">Bebas</span>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface RevealedCardProps {
+  ownerName?: string;
+  assignedBy?: string;
+  character: PreviewCharacter;
+  onInspectFacts?: () => void;
+  highlightSelected?: boolean;
+  isActiveTurn?: boolean;
+  finishedRank?: number;
+  size?: "xs" | "sm" | "md" | "lg";
+}
+
+const FULL_ART_BACKDROP: Record<
+  MediaType,
+  {
+    artGradient: string;
+    orbBg: string;
+  }
+> = {
+  Game: {
+    artGradient:
+      "radial-gradient(circle at 65% 28%, rgba(104, 164, 230, 0.42), transparent 55%), linear-gradient(160deg, #16294B 0%, #233E6E 45%, #111A30 100%)",
+    orbBg: "#2557A7",
+  },
+  Streamer: {
+    artGradient:
+      "radial-gradient(circle at 65% 28%, rgba(92, 194, 232, 0.42), transparent 55%), linear-gradient(160deg, #0E2F3D 0%, #19536A 45%, #0D1E28 100%)",
+    orbBg: "#0D7087",
+  },
+  Meme: {
+    artGradient:
+      "radial-gradient(circle at 65% 28%, rgba(240, 196, 87, 0.42), transparent 55%), linear-gradient(160deg, #3B2B11 0%, #5E4318 45%, #1F170B 100%)",
+    orbBg: "#9A660A",
+  },
+  Anime: {
+    artGradient:
+      "radial-gradient(circle at 65% 28%, rgba(168, 140, 232, 0.42), transparent 55%), linear-gradient(160deg, #271E42 0%, #433273 45%, #171229 100%)",
+    orbBg: "#57409E",
+  },
+};
+
+/**
+ * Full-Art Pokémon TCG (Illustration Rare style) portrait card (5:7):
+ * - Full-bleed character artwork covering the entire card
+ * - Text overlaid cleanly on top & bottom dark scrims for guaranteed WCAG AA contrast
+ * - No top-left category pill: pure focus on Character Name + Rating/Kanji orb
+ * - Full character name pops up cleanly on hover/focus when truncated
+ * - Friendly rounded typography (M PLUS Rounded 1c) for lore & traits
+ */
+export function RevealedIdentityCard({
+  ownerName,
+  assignedBy,
+  character,
+  onInspectFacts,
+  highlightSelected = false,
+  isActiveTurn = false,
+  finishedRank,
+  size = "md",
+}: RevealedCardProps) {
+  const palette = FULL_ART_BACKDROP[character.mediaType];
+  const catalogNum =
+    PREVIEW_CHARACTERS.findIndex((c) => c.id === character.id) + 1;
+  const formattedNum =
+    catalogNum > 0
+      ? `${String(catalogNum).padStart(2, "0")}/${PREVIEW_CHARACTERS.length}`
+      : "DB";
+
+  const isMini = size === "xs";
+  const isCompact = size === "sm" || size === "xs";
+  const nameContainerRef = useRef<HTMLDivElement | null>(null);
+  const nameTextRef = useRef<HTMLSpanElement | null>(null);
+  const [overflowPx, setOverflowPx] = useState(0);
+
+  useEffect(() => {
+    const measure = () => {
+      const container = nameContainerRef.current;
+      const textEl = nameTextRef.current;
+      if (!container || !textEl) return;
+      const diff = Math.ceil(textEl.scrollWidth - container.clientWidth);
+      setOverflowPx(diff > 2 ? diff + 6 : 0);
+    };
+
+    measure();
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", measure);
+    };
+  }, [character.name, size]);
+
+  const hasOverflow = overflowPx > 0;
+  const marqueeStyle = hasOverflow
+    ? ({
+        "--marquee-shift": `-${overflowPx}px`,
+        "--marquee-duration": `${Math.max(1.2, Math.min(3.6, overflowPx / 38)).toFixed(2)}s`,
+      } as React.CSSProperties)
+    : undefined;
+
+  return (
+    <div
+      className={`group/card relative mx-auto flex flex-col items-center ${CARD_WIDTH[size]}`}
+    >
+      {ownerName ? (
+        <div className="mb-1.5 flex w-full flex-col items-center text-center">
+          <div className="flex max-w-full items-center justify-center gap-1">
+            <p
+              className={`truncate font-bold text-[#F6F3EC] ${
+                isMini ? "text-[11px]" : "text-xs"
+              }`}
+            >
+              {ownerName}
+            </p>
+            {isActiveTurn ? (
+              <span className="shrink-0 rounded-full bg-[#F0C457] px-1.5 py-[1px] text-[9px] font-extrabold text-[#0D111C]">
+                Bertanya
+              </span>
+            ) : null}
+            {typeof finishedRank === "number" ? (
+              <span className="shrink-0 rounded-full bg-[#41DFB3] px-1.5 py-[1px] text-[9px] font-extrabold text-[#0B1512]">
+                #{finishedRank}
+              </span>
+            ) : null}
+          </div>
+          {assignedBy && !isMini ? (
+            <p className="truncate text-[11px] text-[#C4CADB]">
+              dari {assignedBy}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Outer Metallic Foil Bevel Frame */}
+      <div
+        tabIndex={0}
+        title={character.name}
+        aria-label={`${character.name}, ${character.mediaType} ${character.origin}, Rating ${character.previewRating}`}
+        className={`${
+          highlightSelected || isActiveTurn
+            ? "tcg-gold-frame"
+            : "tcg-silver-frame"
+        } relative aspect-[5/7] w-full transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
+          isMini ? "rounded-[13px] p-[4px]" : "rounded-[16px] p-[6px]"
+        }`}
+      >
+        {/* Full-Card Edge-to-Edge Artwork Canvas */}
+        <div
+          style={{ background: palette.artGradient }}
+          className={`relative flex h-full w-full flex-col justify-between overflow-hidden text-[#F6F3EC] ${
+            isMini ? "rounded-[9px]" : "rounded-[11px]"
+          }`}
+        >
+          {/* Full-bleed Character Portrait Image (or stylized full-card art placeholder in preview) */}
+          {character.imageUrl ? (
+            <img
+              src={character.imageUrl}
+              alt={character.name}
+              width={280}
+              height={392}
+              className="absolute inset-0 h-full w-full object-cover object-top"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="tcg-holo-sheen absolute inset-0 flex flex-col items-center justify-center"
+            >
+              <span
+                style={{ color: character.crestTone }}
+                className={`pointer-events-none select-none font-display font-extrabold leading-none opacity-[0.16] ${
+                  isMini ? "text-[92px]" : "text-[138px]"
+                }`}
+              >
+                {character.kanjiMark}
+              </span>
+              <div
+                className={`absolute inset-0 flex flex-col items-center justify-center ${
+                  isMini ? "pb-4" : "pb-8"
+                }`}
+              >
+                <div
+                  style={{
+                    borderColor: character.crestTone,
+                    color: character.crestTone,
+                  }}
+                  className={`flex items-center justify-center rounded-full border-2 bg-[#0B0F1A]/60 shadow-[0_8px_24px_rgba(0,0,0,0.4)] ${
+                    isMini ? "h-11 w-11" : "h-16 w-16"
+                  }`}
+                >
+                  <span
+                    className={`font-display font-extrabold ${
+                      isMini ? "text-xl" : "text-3xl"
+                    }`}
+                  >
+                    {character.kanjiMark}
+                  </span>
+                </div>
+                {!isMini ? (
+                  <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#0B0F1A]/75 px-2.5 py-0.5 text-[10px] font-medium text-[#F6F3EC] ring-1 ring-white/15">
+                    <PortraitFrameIcon className="h-3 w-3 text-[#F0C457]" />
+                    Full-Art API Portrait
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          {/* Top Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[36%] bg-gradient-to-b from-[#090D18]/92 via-[#090D18]/60 to-transparent"
+          />
+
+          {/* Bottom Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/84 to-transparent"
+          />
+
+          {/* 1. TOP OVERLAY: Character Name (Hover-Only Running Text if overflowing) + RT Orb */}
+          <div className={`relative z-10 ${isMini ? "px-2 pt-2" : "px-2.5 pt-2.5"}`}>
+            <div className="flex items-center justify-between gap-1">
+              <div
+                ref={nameContainerRef}
+                className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap ${
+                  hasOverflow ? "tcg-name-fade" : ""
+                }`}
+              >
+                <h3
+                  className={`font-display font-extrabold leading-tight text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${
+                    isMini
+                      ? "text-[12px]"
+                      : isCompact
+                        ? "text-[14px]"
+                        : "text-[16px]"
+                  }`}
+                >
+                  <span
+                    ref={nameTextRef}
+                    data-overflow={hasOverflow ? "true" : "false"}
+                    style={marqueeStyle}
+                    className="tcg-name-track"
+                  >
+                    {character.name}
+                  </span>
+                </h3>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-0.5">
+                {!isMini ? (
+                  <span className="text-[9px] font-bold uppercase text-[#C4CADB]">
+                    RT
+                  </span>
+                ) : null}
+                <span
+                  className={`font-display font-extrabold leading-none tabular-nums text-[#F7D57B] ${
+                    isMini
+                      ? "text-[11px]"
+                      : isCompact
+                        ? "text-[13px]"
+                        : "text-[15px]"
+                  }`}
+                >
+                  {character.previewRating}
+                </span>
+                <span
+                  style={{ backgroundColor: palette.orbBg }}
+                  className={`flex items-center justify-center rounded-full border border-white/80 font-display font-bold text-white shadow-sm ${
+                    isMini ? "h-4 w-4 text-[8px]" : "h-4.5 w-4.5 text-[9px]"
+                  }`}
+                  title={character.categoryLabel}
+                >
+                  {character.kanjiMark}
+                </span>
+              </div>
+            </div>
+
+            {!isMini ? (
+              <div className="mt-1 flex justify-end">
+                <span className="max-w-[82%] truncate rounded-full bg-[#090D18]/85 px-2 py-[2px] text-[9.5px] font-bold text-[#F7D57B] ring-1 ring-[#F0C457]/55">
+                  {character.origin}
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          {/* 2. BOTTOM OVERLAY: Friendly Rounded Lore / Ciri + Collector Footer */}
+          <div className={`relative z-10 ${isMini ? "px-2 pb-2" : "px-2.5 pb-2.5"}`}>
+            {isMini ? (
+              <>
+                <p className="truncate text-[10px] font-bold text-[#F6F3EC]">
+                  {character.traits[0]}
+                </p>
+                <div className="mt-1 flex items-center justify-between gap-1 border-t border-white/15 pt-1">
+                  <span className="truncate rounded-full bg-white/12 px-1.5 py-[1px] text-[8.5px] font-bold text-[#F7D57B]">
+                    {character.origin}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="shrink-0 rounded-full bg-[#B42336] px-2 py-[1px] text-[8.5px] font-bold uppercase tracking-wide text-white">
+                    Ciri
+                  </span>
+                  <span
+                    className={`truncate font-bold leading-snug text-[#F6F3EC] ${
+                      isCompact ? "text-[11px]" : "text-[12px]"
+                    }`}
+                  >
+                    {character.traits[0]}
+                  </span>
+                </div>
+
+                <p
+                  className={`mt-1 leading-relaxed text-[#E3E7F2] ${
+                    isCompact
+                      ? "line-clamp-2 text-[10.5px]"
+                      : "line-clamp-3 text-[11.5px]"
+                  }`}
+                >
+                  {isCompact
+                    ? character.traits.slice(1).join(" · ") ||
+                      character.factSheet
+                    : character.factSheet}
+                </p>
+
+                <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-white/15 pt-1.5">
+                  <span className="text-[9px] font-bold text-[#C4CADB] tabular-nums">
+                    ISU {formattedNum}
+                  </span>
+                  <span className="truncate rounded-full bg-white/12 px-2 py-[1px] text-[9px] font-bold text-[#F7D57B]">
+                    {character.mediaType} · {character.origin}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {onInspectFacts ? (
+        <button
+          type="button"
+          onClick={onInspectFacts}
+          className={`w-full rounded-full bg-[#0D111C]/85 font-bold text-[#F6F3EC] ring-1 ring-white/20 transition-all hover:bg-[#F0C457] hover:text-[#0D111C] hover:ring-[#F0C457] ${
+            isMini
+              ? "mt-1.5 min-h-[34px] px-2 py-1 text-[10.5px]"
+              : "mt-2.5 min-h-[38px] px-3 py-1.5 text-xs"
+          }`}
+        >
+          Fact Sheet
+        </button>
+      ) : null}
+    </div>
+  );
+}

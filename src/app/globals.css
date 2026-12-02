@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #0d111c;
+  --bg-surface: #151b2c;
+  --bg-card: #1d253b;
+  --bg-felt: #142038;
+  --bg-rail: #2b3856;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-control: #667aa8;
+  --text-primary: #f6f3ec;
+  --text-secondary: #c4cadb;
+  --accent-gold: #f0c457;
+  --accent-gold-hover: #f7d57b;
+  --semantic-yes: #41dfb3;
+  --semantic-no: #f47c87;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Pointer cursor on all enabled interactive controls (R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background-color: #f0c457;
+    color: #0d111c;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: #f0c457;
+  }
+
+  :focus-visible {
+    outline: 2px solid #f0c457;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom Academy Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 202, 219, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(240, 196, 87, 0.55);
+}
+
+/* Fluid tonal surface without rigid boxy 1px walls */
+.panel-soft {
+  background-color: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 38px rgba(0, 0, 0, 0.32);
+}
+
+.panel-elevated {
+  background-color: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 12px 26px rgba(0, 0, 0, 0.28);
+}
+
+/* Full-Art Pokémon TCG metallic foil bevel frames */
+.tcg-silver-frame {
+  background: linear-gradient(
+    145deg,
+    #e2e8f5 0%,
+    #9ca8c2 28%,
+    #f2f5fb 52%,
+    #8795b3 78%,
+    #d4dceb 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 18px 34px rgba(0, 0, 0, 0.52);
+}
+
+.tcg-gold-frame {
+  background: linear-gradient(
+    145deg,
+    #fae4a4 0%,
+    #b98b34 30%,
+    #fdf0c6 54%,
+    #a27524 78%,
+    #f0d484 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 18px 36px rgba(0, 0, 0, 0.56);
+}
+
+.tcg-back-frame {
+  background: linear-gradient(
+    145deg,
+    #2e4e91 0%,
+    #182952 45%,
+    #27417a 75%,
+    #132042 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px rgba(240, 196, 87, 0.72),
+    0 18px 34px rgba(0, 0, 0, 0.54);
+}
+
+.tcg-holo-sheen {
+  background-image: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 255, 255, 0.14) 54%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.tarot-seal-surface {
+  background-color: #131f3d;
+  background-image: radial-gradient(
+    circle at 50% 48%,
+    rgba(240, 196, 87, 0.2) 0%,
+    rgba(19, 31, 61, 0) 64%
+  );
+}
+
+/* Rounded poker table felt surface */
+.poker-table-felt {
+  background-color: var(--bg-felt);
+  background-image: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px rgba(240, 196, 87, 0.34),
+    inset 0 22px 48px rgba(0, 0, 0, 0.38),
+    0 24px 52px rgba(0, 0, 0, 0.45);
+}
+
+/* Authored 3D Card Reveal Flip */
+.card-flip-scene {
+  perspective: 1100px;
+}
+
+.card-flip-inner {
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-flip-inner.is-revealed {
+  transform: rotateY(180deg);
+}
+
+.card-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Hover-only measured running text for overflowing card names */
+.tcg-name-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+}
+
+.tcg-name-track {
+  display: inline-block;
+  transform: translateX(0);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.group\/card:hover .tcg-name-track[data-overflow="true"],
+.group\/card:focus-within .tcg-name-track[data-overflow="true"] {
+  transform: translateX(var(--marquee-shift, 0px));
+  transition: transform var(--marquee-duration, 2.2s) linear 0.15s;
+}
+
+.group\/card:hover .tcg-name-fade,
+.group\/card:focus-within .tcg-name-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .card-flip-inner,
+  .tcg-name-track {
+    transition: none;
+  }
+
+  .group\/card:hover .tcg-name-track[data-overflow="true"],
+  .group\/card:focus-within .tcg-name-track[data-overflow="true"] {
+    transform: translateX(0);
+  }
+}

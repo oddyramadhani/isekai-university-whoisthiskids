@@ -1,0 +1,803 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  PREVIEW_CHARACTERS,
+  PREVIEW_LEADERBOARD,
+  type CategoryId,
+  type MediaType,
+  type PreviewCharacter,
+} from "@/data/preview-data";
+import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
+import {
+  getCombinedCatalog,
+  getDefaultPersistedState,
+  loadPersistedState,
+  savePersistedState,
+  slugifyUsername,
+  type PersistedAppState,
+} from "@/lib/preview-store";
+import {
+  CheckSealIcon,
+  SearchGlassIcon,
+  ToriiCrestIcon,
+} from "./Icons";
+import { RevealedIdentityCard } from "./StudentTarotCard";
+
+interface AdminPanelProps {
+  envStatus: {
+    hasDatabaseUrl: boolean;
+    hasDiscordAuth: boolean;
+    superAdminCount: number;
+  };
+}
+
+export default function AdminPanel({ envStatus }: AdminPanelProps) {
+  const [appState, setAppState] = useState<PersistedAppState>(
+    getDefaultPersistedState
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<"titles" | "catalog">("titles");
+
+  // Title manager state
+  const [selectedSlug, setSelectedSlug] = useState("sensei");
+  const [titleInput, setTitleInput] = useState("");
+  const [titleNotice, setTitleNotice] = useState("");
+
+  // Live AniList search state
+  const [aniQuery, setAniQuery] = useState("");
+  const [aniResults, setAniResults] = useState<PreviewCharacter[]>([]);
+  const [aniLoading, setAniLoading] = useState(false);
+  const [aniError, setAniError] = useState("");
+  const [catalogNotice, setCatalogNotice] = useState("");
+
+  // Manual DB character form (for Game Anime Style / VTuber / Meme)
+  const [newName, setNewName] = useState("");
+  const [newOrigin, setNewOrigin] = useState("");
+  const [newMediaType, setNewMediaType] = useState<MediaType>("Game");
+  const [newRating, setNewRating] = useState("90");
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const [newAliases, setNewAliases] = useState("");
+  const [newTraits, setNewTraits] = useState("");
+  const [newFact, setNewFact] = useState("");
+  const [manualError, setManualError] = useState("");
+
+  useEffect(() => {
+    const loaded = loadPersistedState();
+    setAppState(loaded);
+    const currentSlug = slugifyUsername(loaded.nickname);
+    setSelectedSlug(currentSlug);
+    setTitleInput(
+      loaded.grantedTitlesBySlug[currentSlug] ?? loaded.profileConfig.customTitle
+    );
+    setHydrated(true);
+  }, []);
+
+  const currentUserSlug = slugifyUsername(appState.nickname);
+  const managedUsers = [
+    {
+      slug: currentUserSlug,
+      name: `${appState.nickname} (Kamu)`,
+      role: "Aktif di Browser",
+    },
+    ...PREVIEW_LEADERBOARD.map((row) => {
+      const clean = row.name.replace(/\s*\(Contoh\)$/i, "");
+      return {
+        slug: slugifyUsername(clean),
+        name: clean,
+        role: `Leaderboard #${row.rank}`,
+      };
+    }),
+  ];
+
+  const combinedCatalog = getCombinedCatalog(appState.customCatalog);
+
+  function persistNext(next: PersistedAppState) {
+    setAppState(next);
+    savePersistedState(next);
+  }
+
+  function handleSelectUser(slug: string) {
+    setSelectedSlug(slug);
+    setTitleInput(appState.grantedTitlesBySlug[slug] ?? "");
+    setTitleNotice("");
+  }
+
+  function handleSaveTitle(event: React.FormEvent) {
+    event.preventDefault();
+    const cleaned = titleInput.trim();
+    const nextTitles = { ...appState.grantedTitlesBySlug };
+    if (cleaned) {
+      nextTitles[selectedSlug] = cleaned;
+    } else {
+      delete nextTitles[selectedSlug];
+    }
+
+    const nextState: PersistedAppState = {
+      ...appState,
+      grantedTitlesBySlug: nextTitles,
+      profileConfig:
+        selectedSlug === currentUserSlug
+          ? { ...appState.profileConfig, customTitle: cleaned }
+          : appState.profileConfig,
+    };
+
+    persistNext(nextState);
+    setTitleNotice(
+      cleaned
+        ? `Gelar "${cleaned}" berhasil diberikan ke /u/${selectedSlug}.`
+        : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
+    );
+  }
+
+  async function handleSearchAniList(event: React.FormEvent) {
+    event.preventDefault();
+    if (aniQuery.trim().length < 2) {
+      setAniError("Masukkan minimal 2 huruf nama karakter anime.");
+      return;
+    }
+    setAniError("");
+    setAniLoading(true);
+    try {
+      const res = await fetch(
+        `/api/characters/anilist?search=${encodeURIComponent(aniQuery.trim())}`
+      );
+      const data = (await res.json()) as {
+        results?: PreviewCharacter[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setAniError(data.error ?? "Gagal mengambil data dari AniList.");
+        setAniResults([]);
+      } else {
+        setAniResults(data.results ?? []);
+        if ((data.results ?? []).length === 0) {
+          setAniError(`Tidak ada hasil di AniList untuk "${aniQuery.trim()}".`);
+        }
+      }
+    } catch {
+      setAniError("Koneksi ke endpoint AniList gagal.");
+    } finally {
+      setAniLoading(false);
+    }
+  }
+
+  function handleAddCharacterToCatalog(char: PreviewCharacter) {
+    const exists = combinedCatalog.some((c) => c.id === char.id);
+    if (exists) {
+      setCatalogNotice(`"${char.name}" sudah ada di katalog.`);
+      return;
+    }
+    const nextState: PersistedAppState = {
+      ...appState,
+      customCatalog: [char, ...appState.customCatalog],
+    };
+    persistNext(nextState);
+    setCatalogNotice(
+      `"${char.name}" (${char.origin}) ditambahkan ke katalog database.`
+    );
+  }
+
+  function handleRemoveCustomCharacter(id: string) {
+    const nextState: PersistedAppState = {
+      ...appState,
+      customCatalog: appState.customCatalog.filter((c) => c.id !== id),
+    };
+    persistNext(nextState);
+    setCatalogNotice("Karakter tambahan dihapus dari katalog lokal.");
+  }
+
+  function handleCreateManualCharacter(event: React.FormEvent) {
+    event.preventDefault();
+    if (!newName.trim() || !newOrigin.trim()) {
+      setManualError("Nama karakter dan asal series wajib diisi.");
+      return;
+    }
+    const safeUrl = newImageUrl.trim()
+      ? sanitizeBannerUrl(newImageUrl)
+      : null;
+    if (newImageUrl.trim() && !safeUrl) {
+      setManualError("URL gambar portrait harus diawali https:// yang valid.");
+      return;
+    }
+
+    const catMap: Record<MediaType, { id: CategoryId; label: string }> = {
+      Game: { id: "game-anime", label: "Game Anime Style" },
+      Streamer: { id: "vtuber", label: "Streamer / VTuber" },
+      Meme: { id: "meme-anime", label: "Meme Anime" },
+      Anime: { id: "anime-japan", label: "Anime & Kultur Jepang" },
+    };
+
+    const parsedRating = Math.min(
+      99,
+      Math.max(50, Number.parseInt(newRating, 10) || 85)
+    );
+
+    const created: PreviewCharacter = {
+      id: `admin-${Date.now()}`,
+      name: newName.trim(),
+      aliases: newAliases
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      origin: newOrigin.trim(),
+      mediaType: newMediaType,
+      category: catMap[newMediaType].id,
+      categoryLabel: catMap[newMediaType].label,
+      kanjiMark: newName.trim().charAt(0).toUpperCase(),
+      traits: newTraits
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3),
+      factSheet:
+        newFact.trim() || `${newName.trim()} dari ${newOrigin.trim()}.`,
+      crestTone: "#F0C457",
+      previewRating: parsedRating,
+      imageUrl: safeUrl ?? undefined,
+    };
+
+    if (created.traits.length === 0) {
+      created.traits = [newMediaType, newOrigin.trim()];
+    }
+
+    handleAddCharacterToCatalog(created);
+    setNewName("");
+    setNewOrigin("");
+    setNewImageUrl("");
+    setNewAliases("");
+    setNewTraits("");
+    setNewFact("");
+    setManualError("");
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0D111C] text-[#F6F3EC]">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0D111C]/88 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link
+            href="/"
+            className="flex min-h-[44px] items-center gap-2.5 rounded-full pr-2"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F0C457] text-[#0D111C]">
+              <ToriiCrestIcon className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block font-display text-base font-extrabold leading-tight">
+                Isekai University
+              </span>
+              <span className="block text-xs text-[#F0C457]">
+                Panel Super Admin
+              </span>
+            </span>
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/u/${currentUserSlug}`}
+              className="inline-flex min-h-[40px] items-center rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
+            >
+              Lihat /u/{currentUserSlug}
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex min-h-[40px] items-center rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+            >
+              Kembali ke Game
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
+              Konsol <span className="text-[#F0C457]">Super Admin</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#C4CADB]">
+              Berikan gelar khusus (Custom Title) ke pemain dan kelola katalog
+              karakter lintas API (AniList + Game/VTuber/Meme).
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Menu Super Admin"
+            className="inline-flex rounded-full bg-[#151B2C] p-1 ring-1 ring-white/12"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "titles"}
+              onClick={() => setActiveTab("titles")}
+              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+                activeTab === "titles"
+                  ? "bg-[#F0C457] text-[#0D111C]"
+                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+              }`}
+            >
+              Kelola Custom Title
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "catalog"}
+              onClick={() => setActiveTab("catalog")}
+              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+                activeTab === "catalog"
+                  ? "bg-[#F0C457] text-[#0D111C]"
+                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+              }`}
+            >
+              Katalog & Import AniList ({combinedCatalog.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Backend Readiness Strip */}
+        <div className="panel-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`rounded-full px-2.5 py-1 font-bold ${
+                envStatus.hasDatabaseUrl
+                  ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                  : "bg-[#F0C457]/16 text-[#F0C457]"
+              }`}
+            >
+              Neon.tech:{" "}
+              {envStatus.hasDatabaseUrl
+                ? "Terhubung"
+                : "Mode Preview Lokal (Isi DATABASE_URL di .env.local)"}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-1 font-bold ${
+                envStatus.hasDiscordAuth
+                  ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                  : "bg-white/10 text-[#C4CADB]"
+              }`}
+            >
+              Discord OAuth:{" "}
+              {envStatus.hasDiscordAuth ? "Aktif" : "Menunggu ENV"}
+            </span>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 font-bold text-[#C4CADB]">
+              Super Admin IDs: {envStatus.superAdminCount}
+            </span>
+          </div>
+          <span className="text-[#C4CADB]">
+            Skema SQL siap di <code>db/schema.sql</code>
+          </span>
+        </div>
+
+        {!hydrated ? (
+          <p className="text-sm text-[#C4CADB]">Memuat data konsol...</p>
+        ) : activeTab === "titles" ? (
+          <section className="grid gap-6 lg:grid-cols-12">
+            {/* User Directory */}
+            <div className="panel-soft rounded-3xl p-6 lg:col-span-6">
+              <h2 className="font-display text-xl font-extrabold">
+                Pilih Pemain
+              </h2>
+              <p className="mt-1 text-xs text-[#C4CADB]">
+                Hanya role <code>SUPER_ADMIN</code> yang dapat memberikan atau
+                mencabut gelar khusus pada profil pemain.
+              </p>
+
+              <ul className="mt-4 space-y-2">
+                {managedUsers.map((user) => {
+                  const active = selectedSlug === user.slug;
+                  const title = appState.grantedTitlesBySlug[user.slug];
+                  return (
+                    <li key={user.slug}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectUser(user.slug)}
+                        aria-pressed={active}
+                        className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all ${
+                          active
+                            ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
+                            : "bg-[#1D253B]/70 hover:bg-[#1D253B]"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                            {user.name}
+                          </p>
+                          <p className="text-xs text-[#C4CADB]">
+                            /u/{user.slug} · {user.role}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            title
+                              ? "bg-[#F0C457] text-[#0D111C]"
+                              : "bg-white/10 text-[#C4CADB]"
+                          }`}
+                        >
+                          {title || "Tanpa Gelar"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* Grant / Revoke Form */}
+            <div className="panel-soft rounded-3xl p-6 lg:col-span-6">
+              <h2 className="font-display text-xl font-extrabold">
+                Atur Gelar untuk{" "}
+                <span className="text-[#F0C457]">/u/{selectedSlug}</span>
+              </h2>
+              <p className="mt-1 text-xs text-[#C4CADB]">
+                Kosongkan lalu simpan untuk mencabut gelar dari pemain ini.
+              </p>
+
+              <form onSubmit={handleSaveTitle} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-grant-title"
+                    className="block text-xs font-bold text-[#C4CADB]"
+                  >
+                    Teks Custom Title (Maks 28 karakter)
+                  </label>
+                  <input
+                    id="admin-grant-title"
+                    type="text"
+                    maxLength={28}
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder="Contoh: Grand Oracle, Juara Musim 1, Sensei Abydos"
+                    className="mt-1.5 min-h-[46px] w-full rounded-2xl bg-[#0D111C] px-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Sensei Abydos",
+                    "Grand Oracle",
+                    "Juara Turnamen",
+                    "Founder Isekai",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setTitleInput(preset)}
+                      className="min-h-[34px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#C4CADB] hover:bg-[#F0C457] hover:text-[#0D111C]"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2.5 pt-2">
+                  <button
+                    type="submit"
+                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  >
+                    Simpan Gelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTitleInput("")}
+                    className="min-h-[46px] rounded-full bg-white/10 px-5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 hover:bg-[#F47C87]/15"
+                  >
+                    Kosongkan (Cabut)
+                  </button>
+                </div>
+
+                {titleNotice ? (
+                  <p
+                    role="status"
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-[#41DFB3]/16 px-3.5 py-2 text-xs font-bold text-[#41DFB3]"
+                  >
+                    <CheckSealIcon className="h-4 w-4" />
+                    {titleNotice}
+                  </p>
+                ) : null}
+              </form>
+            </div>
+          </section>
+        ) : (
+          <section className="space-y-6">
+            {catalogNotice ? (
+              <p
+                role="status"
+                className="rounded-2xl bg-[#41DFB3]/16 px-4 py-2.5 text-xs font-bold text-[#41DFB3]"
+              >
+                {catalogNotice}
+              </p>
+            ) : null}
+
+            {/* Live AniList GraphQL Import */}
+            <div className="panel-soft rounded-3xl p-6">
+              <h2 className="font-display text-xl font-extrabold">
+                Import Langsung dari{" "}
+                <span className="text-[#41DFB3]">AniList API</span>
+              </h2>
+              <p className="mt-1 text-xs text-[#C4CADB]">
+                Menarik karakter anime lengkap dengan foto portrait resmi &
+                alias langsung ke katalog kartu Full-Art TCG.
+              </p>
+
+              <form
+                onSubmit={handleSearchAniList}
+                className="mt-4 flex flex-col gap-2.5 sm:flex-row"
+              >
+                <div className="relative flex-1">
+                  <label htmlFor="anilist-search" className="sr-only">
+                    Cari karakter di AniList
+                  </label>
+                  <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C4CADB]" />
+                  <input
+                    id="anilist-search"
+                    type="search"
+                    value={aniQuery}
+                    onChange={(e) => setAniQuery(e.target.value)}
+                    placeholder="Cari di AniList: misal Rem, Fern, Makima, Eren..."
+                    className="min-h-[46px] w-full rounded-full bg-[#0D111C] pl-11 pr-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={aniLoading}
+                  className="min-h-[46px] rounded-full bg-[#41DFB3] px-6 text-sm font-extrabold text-[#0B1512] disabled:opacity-60"
+                >
+                  {aniLoading ? "Mencari..." : "Cari di AniList"}
+                </button>
+              </form>
+
+              {aniError ? (
+                <p role="alert" className="mt-3 text-xs font-bold text-[#F47C87]">
+                  {aniError}
+                </p>
+              ) : null}
+
+              {aniResults.length > 0 ? (
+                <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                  {aniResults.map((char) => {
+                    const alreadyAdded = combinedCatalog.some(
+                      (c) => c.id === char.id
+                    );
+                    return (
+                      <div key={char.id} className="flex flex-col items-center gap-2">
+                        <RevealedIdentityCard character={char} size="sm" />
+                        <button
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => handleAddCharacterToCatalog(char)}
+                          className="min-h-[38px] w-full max-w-[206px] rounded-full bg-[#F0C457] px-3 text-xs font-extrabold text-[#0D111C] disabled:bg-white/10 disabled:text-[#C4CADB]"
+                        >
+                          {alreadyAdded
+                            ? "Sudah di Katalog"
+                            : "+ Tambah ke Katalog"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Manual Add (for Game Anime Style / VTuber / Meme) */}
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="panel-soft rounded-3xl p-6 lg:col-span-7">
+                <h2 className="font-display text-xl font-extrabold">
+                  Tambah Karakter Manual (Game / VTuber / Meme)
+                </h2>
+                <form
+                  onSubmit={handleCreateManualCharacter}
+                  className="mt-4 space-y-3.5"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-char-name"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Nama Karakter
+                      </label>
+                      <input
+                        id="admin-char-name"
+                        type="text"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder="Contoh: Arona / Vestia Zeta"
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-char-origin"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Series / Agensi
+                      </label>
+                      <input
+                        id="admin-char-origin"
+                        type="text"
+                        value={newOrigin}
+                        onChange={(e) => setNewOrigin(e.target.value)}
+                        placeholder="Contoh: Blue Archive / Hololive ID"
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-char-media"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Tipe Media
+                      </label>
+                      <select
+                        id="admin-char-media"
+                        value={newMediaType}
+                        onChange={(e) =>
+                          setNewMediaType(e.target.value as MediaType)
+                        }
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      >
+                        <option value="Game">Game Anime Style</option>
+                        <option value="Streamer">Streamer / VTuber</option>
+                        <option value="Meme">Meme Anime</option>
+                        <option value="Anime">Anime & Kultur Jepang</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-char-rating"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Rating (50-99)
+                      </label>
+                      <input
+                        id="admin-char-rating"
+                        type="number"
+                        min={50}
+                        max={99}
+                        value={newRating}
+                        onChange={(e) => setNewRating(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-char-img"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Link Gambar Portrait (HTTPS, Opsional)
+                    </label>
+                    <input
+                      id="admin-char-img"
+                      type="url"
+                      value={newImageUrl}
+                      onChange={(e) => setNewImageUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-char-aliases"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Alias (Pisah koma)
+                      </label>
+                      <input
+                        id="admin-char-aliases"
+                        type="text"
+                        value={newAliases}
+                        onChange={(e) => setNewAliases(e.target.value)}
+                        placeholder="Zeta, Cat, Secret Agent"
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-char-traits"
+                        className="block text-xs font-bold text-[#C4CADB]"
+                      >
+                        Ciri Singkat (Pisah koma)
+                      </label>
+                      <input
+                        id="admin-char-traits"
+                        type="text"
+                        value={newTraits}
+                        onChange={(e) => setNewTraits(e.target.value)}
+                        placeholder="Rambut perak, Bukan kucing, Agen rahasia"
+                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-char-fact"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Fact Sheet Singkat
+                    </label>
+                    <textarea
+                      id="admin-char-fact"
+                      rows={2}
+                      value={newFact}
+                      onChange={(e) => setNewFact(e.target.value)}
+                      placeholder="Deskripsi singkat untuk membantu pemain menjawab pertanyaan."
+                      className="mt-1 w-full rounded-2xl bg-[#0D111C] p-3 text-sm ring-1 ring-white/15"
+                    />
+                  </div>
+
+                  {manualError ? (
+                    <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                      {manualError}
+                    </p>
+                  ) : null}
+
+                  <button
+                    type="submit"
+                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  >
+                    Simpan ke Katalog
+                  </button>
+                </form>
+              </div>
+
+              {/* Added Custom Characters List */}
+              <div className="panel-soft rounded-3xl p-6 lg:col-span-5">
+                <h2 className="font-display text-xl font-extrabold">
+                  Karakter Tambahan Admin ({appState.customCatalog.length})
+                </h2>
+                <p className="mt-1 text-xs text-[#C4CADB]">
+                  Katalog bawaan berisi {PREVIEW_CHARACTERS.length} karakter.
+                  Karakter yang kamu import dari AniList atau tambah manual
+                  langsung muncul di Pilih Kartu.
+                </p>
+
+                {appState.customCatalog.length === 0 ? (
+                  <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
+                    Belum ada karakter tambahan. Coba cari karakter di AniList
+                    di atas lalu klik + Tambah ke Katalog.
+                  </p>
+                ) : (
+                  <ul className="mt-4 space-y-2">
+                    {appState.customCatalog.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl bg-[#0D111C]/80 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                            {item.name}
+                          </p>
+                          <p className="truncate text-xs text-[#C4CADB]">
+                            {item.mediaType} · {item.origin} · RT{" "}
+                            {item.previewRating}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomCharacter(item.id)}
+                          className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C]"
+                        >
+                          Hapus
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

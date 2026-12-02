@@ -1,0 +1,1380 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  HOUSE_SIGILS,
+  PREVIEW_CHARACTERS,
+  type PreviewCharacter,
+} from "@/data/preview-data";
+import { SafeBBCodeView } from "@/lib/safe-bbcode";
+import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
+import {
+  CopyDocIcon,
+  CrossSealIcon,
+  DiscordMarkIcon,
+  QuillNoteIcon,
+} from "./Icons";
+import { RevealedIdentityCard } from "./StudentTarotCard";
+
+export type ProfileLayoutId = "banner-hero" | "oshi-spotlight" | "compact-card";
+export type ProfileBlockId = "bio" | "oshi" | "tags" | "stats";
+
+export interface ProfileBlockConfig {
+  id: ProfileBlockId;
+  label: string;
+  enabled: boolean;
+}
+
+export interface UserProfileConfig {
+  customTitle: string;
+  layout: ProfileLayoutId;
+  bannerId: string;
+  bannerImageUrl: string;
+  avatarImageUrl: string;
+  accentColor: string;
+  bioBBCode: string;
+  oshiIds: string[];
+  tags: string[];
+  blocks: ProfileBlockConfig[];
+}
+
+export const PROFILE_BANNERS: {
+  id: string;
+  label: string;
+  background: string;
+}[] = [
+  {
+    id: "midnight-torii",
+    label: "Midnight Torii",
+    background:
+      "radial-gradient(circle at 82% 24%, rgba(240,196,87,0.34), transparent 52%), linear-gradient(135deg, #162244 0%, #243766 55%, #11182E 100%)",
+  },
+  {
+    id: "sakura-night",
+    label: "Sakura Night",
+    background:
+      "radial-gradient(circle at 80% 30%, rgba(242,143,176,0.38), transparent 52%), linear-gradient(135deg, #2B172B 0%, #482346 55%, #19101E 100%)",
+  },
+  {
+    id: "mint-shibuya",
+    label: "Mint Cyber",
+    background:
+      "radial-gradient(circle at 78% 26%, rgba(65,223,179,0.34), transparent 52%), linear-gradient(135deg, #0E2B2B 0%, #174948 55%, #0D1B22 100%)",
+  },
+  {
+    id: "crimson-duel",
+    label: "Crimson Shrine",
+    background:
+      "radial-gradient(circle at 82% 28%, rgba(242,109,125,0.38), transparent 52%), linear-gradient(135deg, #33131C 0%, #592030 55%, #1D0F16 100%)",
+  },
+  {
+    id: "amber-archive",
+    label: "Golden Archive",
+    background:
+      "radial-gradient(circle at 80% 28%, rgba(240,196,87,0.4), transparent 54%), linear-gradient(135deg, #2F2411 0%, #523D1B 55%, #1B150C 100%)",
+  },
+];
+
+export const PROFILE_ACCENTS: { label: string; hex: string }[] = [
+  { label: "Gold", hex: "#F0C457" },
+  { label: "Mint", hex: "#41DFB3" },
+  { label: "Sakura", hex: "#F28FB0" },
+  { label: "Sky", hex: "#68B5F0" },
+  { label: "Crimson", hex: "#F26D7D" },
+  { label: "Lavender", hex: "#B39DF2" },
+];
+
+export const DEFAULT_PROFILE_CONFIG: UserProfileConfig = {
+  customTitle: "Sensei Abydos",
+  layout: "banner-hero",
+  bannerId: "midnight-torii",
+  bannerImageUrl: "",
+  avatarImageUrl: "",
+  accentColor: "#F0C457",
+  bioBBCode:
+    "Suka tebak karakter [color=#F0C457]Blue Archive[/color] & [badge]HoloID[/badge]\n[quote]Kalau bingung, coba tanya warna rambut dulu.[/quote]\n[spoiler]Oshi rahasia: Takanashi Hoshino[/spoiler]",
+  oshiIds: ["ba-hoshino", "gi-furina"],
+  tags: ["Blue Archive", "Genshin", "VTuber"],
+  blocks: [
+    { id: "bio", label: "Bio BBCode", enabled: true },
+    { id: "oshi", label: "Oshi Showcase", enabled: true },
+    { id: "tags", label: "Tags Minat", enabled: true },
+    { id: "stats", label: "Statistik Ringkas", enabled: false },
+  ],
+};
+
+export const PROFILE_PRESETS: {
+  id: string;
+  label: string;
+  sigilId: string;
+  config: UserProfileConfig;
+}[] = [
+  {
+    id: "sensei",
+    label: "Sensei Abydos",
+    sigilId: "tsuki",
+    config: DEFAULT_PROFILE_CONFIG,
+  },
+  {
+    id: "holoid",
+    label: "Pawang HoloID",
+    sigilId: "koe",
+    config: {
+      customTitle: "Penonton Live 24/7",
+      layout: "oshi-spotlight",
+      bannerId: "mint-shibuya",
+      bannerImageUrl: "",
+      avatarImageUrl: "",
+      accentColor: "#41DFB3",
+      bioBBCode:
+        "[box]Team [b]Hololive ID[/b] & [color=#41DFB3]VTuber Lore[/color][/box]\nJangan kasih aku karakter mecha tahun 80an ya.",
+      oshiIds: ["vt-kobo", "vt-suisei", "vt-moona"],
+      tags: ["Hololive ID", "Suisei", "Karaoke Stream"],
+      blocks: [
+        { id: "oshi", label: "Oshi Showcase", enabled: true },
+        { id: "bio", label: "Bio BBCode", enabled: true },
+        { id: "tags", label: "Tags Minat", enabled: true },
+        { id: "stats", label: "Statistik Ringkas", enabled: true },
+      ],
+    },
+  },
+  {
+    id: "chaos",
+    label: "Meme Lord",
+    sigilId: "wara",
+    config: {
+      customTitle: "Pengirim Isekai",
+      layout: "compact-card",
+      bannerId: "crimson-duel",
+      bannerImageUrl: "",
+      avatarImageUrl: "",
+      accentColor: "#F28FB0",
+      bioBBCode:
+        "[badge]Meme Hunter[/badge] [b]No Mercy di Meja Poker[/b]\n[spoiler]Siap-siap aku kasih Truck-kun ronde depan.[/spoiler]",
+      oshiIds: ["meme-truck", "meme-bocchi"],
+      tags: ["Meme Anime", "JoJo", "Chaos 8 Pemain"],
+      blocks: [
+        { id: "tags", label: "Tags Minat", enabled: true },
+        { id: "bio", label: "Bio BBCode", enabled: true },
+        { id: "oshi", label: "Oshi Showcase", enabled: true },
+        { id: "stats", label: "Statistik Ringkas", enabled: false },
+      ],
+    },
+  },
+];
+
+const BBCODE_TOOLBAR: { label: string; snippet: string }[] = [
+  { label: "[b]", snippet: "[b]tebal[/b]" },
+  { label: "[i]", snippet: "[i]miring[/i]" },
+  { label: "[color]", snippet: "[color=#F0C457]teks warna[/color]" },
+  { label: "[badge]", snippet: "[badge]Badge[/badge]" },
+  { label: "[quote]", snippet: "\n[quote]Kutipan favorit[/quote]" },
+  { label: "[box]", snippet: "\n[box]Kotak sorotan[/box]" },
+  { label: "[spoiler]", snippet: "\n[spoiler]Rahasia kecil[/spoiler]" },
+];
+
+interface UserProfileCardProps {
+  nickname: string;
+  sigilId: string;
+  discordConnected: boolean;
+  config: UserProfileConfig;
+  onOpenStudio?: () => void;
+  onOpenProfilePage?: () => void;
+  onToggleDiscord?: () => void;
+  id?: string;
+}
+
+/**
+ * Mini Profile Card shown on Beranda (and inside Profile Studio live preview).
+ */
+export function UserProfileCard({
+  nickname,
+  sigilId,
+  discordConnected,
+  config,
+  onOpenStudio,
+  onOpenProfilePage,
+  onToggleDiscord,
+  id,
+}: UserProfileCardProps) {
+  const sigil =
+    HOUSE_SIGILS.find((s) => s.id === sigilId) ?? HOUSE_SIGILS[0];
+  const banner =
+    PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
+  const oshiList: PreviewCharacter[] = config.oshiIds
+    .map((oid) => PREVIEW_CHARACTERS.find((c) => c.id === oid))
+    .filter((c): c is PreviewCharacter => Boolean(c));
+
+  const displayName = nickname.trim() || "Sensei";
+  const isCompact = config.layout === "compact-card";
+  const isSpotlight = config.layout === "oshi-spotlight";
+  const safeBannerUrl = sanitizeBannerUrl(config.bannerImageUrl);
+  const safeAvatarUrl = sanitizeBannerUrl(config.avatarImageUrl);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
+
+  useEffect(() => {
+    setBannerImgFailed(false);
+  }, [safeBannerUrl]);
+
+  useEffect(() => {
+    setAvatarImgFailed(false);
+  }, [safeAvatarUrl]);
+
+  function renderBlock(blockId: ProfileBlockId) {
+    if (blockId === "bio") {
+      return (
+        <div
+          key="bio"
+          className="rounded-2xl bg-[var(--bg-canvas)]/70 p-3.5 ring-1 ring-white/8"
+        >
+          {config.bioBBCode.trim() ? (
+            <SafeBBCodeView text={config.bioBBCode} />
+          ) : (
+            <p className="text-xs italic text-[#C4CADB]">
+              Belum ada bio. Klik Kustomisasi untuk menulis bio BBCode.
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    if (blockId === "oshi") {
+      return (
+        <div key="oshi" className="space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
+            Oshi Showcase ({oshiList.length}/3)
+          </p>
+          {oshiList.length === 0 ? (
+            <p className="rounded-xl bg-[var(--bg-canvas)]/60 px-3 py-2 text-xs text-[#C4CADB]">
+              Belum memilih karakter Oshi.
+            </p>
+          ) : (
+            <div
+              className={`grid gap-2 ${
+                isSpotlight ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3"
+              }`}
+            >
+              {oshiList.map((char) => (
+                <div
+                  key={char.id}
+                  className="flex items-center gap-2 rounded-2xl bg-[var(--bg-canvas)]/80 px-2.5 py-2 ring-1 ring-white/10"
+                >
+                  <span
+                    style={{
+                      color: char.crestTone,
+                      borderColor: char.crestTone,
+                    }}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border bg-[var(--bg-surface)] font-display text-sm font-extrabold"
+                  >
+                    {char.kanjiMark}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#F6F3EC]">
+                      {char.name}
+                    </p>
+                    <p className="truncate text-[10px] text-[#C4CADB]">
+                      {char.origin}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (blockId === "tags") {
+      if (config.tags.length === 0) return null;
+      return (
+        <div key="tags" className="flex flex-wrap gap-1.5">
+          {config.tags.map((tag) => (
+            <span
+              key={tag}
+              style={{
+                borderColor: `${config.accentColor}66`,
+                color: config.accentColor,
+              }}
+              className="rounded-full border bg-[var(--bg-canvas)]/75 px-2.5 py-0.5 text-[11px] font-bold"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
+      );
+    }
+
+    if (blockId === "stats") {
+      return (
+        <div
+          key="stats"
+          className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--bg-canvas)]/70 p-3 text-center ring-1 ring-white/8"
+        >
+          <div>
+            <p
+              style={{ color: config.accentColor }}
+              className="font-display text-base font-extrabold tabular-nums"
+            >
+              0
+            </p>
+            <p className="text-[10px] text-[#C4CADB]">Menang (Preview)</p>
+          </div>
+          <div>
+            <p className="font-display text-base font-extrabold tabular-nums text-[#F6F3EC]">
+              0 pt
+            </p>
+            <p className="text-[10px] text-[#C4CADB]">Skor Neon</p>
+          </div>
+          <div>
+            <p className="font-display text-base font-extrabold text-[#F6F3EC]">
+              {sigil.shortLabel}
+            </p>
+            <p className="text-[10px] text-[#C4CADB]">Fakultas</p>
+          </div>
+        </div>
+      );
+    }
+
+    return null;
+  }
+
+  return (
+    <div
+      id={id}
+      style={{
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 38px rgba(0,0,0,0.34)`,
+      }}
+      className="panel-soft scroll-mt-24 overflow-hidden rounded-3xl"
+    >
+      {/* Dynamic Banner Area (Optional HTTPS Image with Dark Scrim + Preset Fallback) */}
+      <div
+        style={{ background: banner.background }}
+        className={`relative overflow-hidden px-5 ${isCompact ? "py-4" : "pb-5 pt-6"}`}
+      >
+        {safeBannerUrl && !bannerImgFailed ? (
+          <>
+            <img
+              src={safeBannerUrl}
+              alt=""
+              width={640}
+              height={180}
+              referrerPolicy="no-referrer"
+              onError={() => setBannerImgFailed(true)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/90 via-[#0B0F1A]/65 to-[#0B0F1A]/45"
+            />
+          </>
+        ) : null}
+
+        <div className="relative z-10 flex items-center gap-3.5">
+          <span
+            style={{
+              borderColor: config.accentColor,
+              color: config.accentColor,
+            }}
+            className="relative flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 bg-[#0B0F1A]/85 font-display text-2xl font-extrabold shadow-md"
+          >
+            {safeAvatarUrl && !avatarImgFailed ? (
+              <img
+                src={safeAvatarUrl}
+                alt={displayName}
+                width={52}
+                height={52}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarImgFailed(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              sigil.kanji
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate font-display text-xl font-extrabold text-[#FFFFFF]">
+                {displayName}
+              </h2>
+              {config.customTitle.trim() ? (
+                <span
+                  style={{
+                    backgroundColor: config.accentColor,
+                    color: "#0D111C",
+                  }}
+                  className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+                >
+                  {config.customTitle.trim()}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-xs font-medium text-[#E3E7F2]">
+              {discordConnected
+                ? `Discord (@oddy.sensei) · ${sigil.faculty}`
+                : `Tamu · ${sigil.faculty}`}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Modular User-Ordered Content Blocks */}
+      <div className="space-y-3.5 p-5">
+        {config.blocks
+          .filter((block) => block.enabled)
+          .map((block) => renderBlock(block.id))}
+
+        {onOpenStudio || onToggleDiscord || onOpenProfilePage ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5">
+            {onToggleDiscord ? (
+              <button
+                type="button"
+                onClick={onToggleDiscord}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${
+                  discordConnected
+                    ? "bg-[#41DFB3]/16 text-[#41DFB3] ring-1 ring-[#41DFB3]/50"
+                    : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/18 hover:bg-white/16"
+                }`}
+              >
+                <DiscordMarkIcon className="h-3.5 w-3.5" />
+                {discordConnected ? "Discord Aktif" : "Login Discord"}
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex items-center gap-2">
+              {onOpenStudio ? (
+                <button
+                  type="button"
+                  onClick={onOpenStudio}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#F0C457] px-3.5 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                >
+                  <QuillNoteIcon className="h-3.5 w-3.5" />
+                  Kustomisasi
+                </button>
+              ) : null}
+              {onOpenProfilePage ? (
+                <button
+                  type="button"
+                  onClick={onOpenProfilePage}
+                  className="inline-flex min-h-[38px] items-center rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] transition-all hover:bg-[#f7d57b]"
+                >
+                  Lihat Profil
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+interface ProfileStudioModalProps {
+  open: boolean;
+  onClose: () => void;
+  nickname: string;
+  onChangeNickname: (val: string) => void;
+  sigilId: string;
+  onChangeSigil: (val: string) => void;
+  discordConnected: boolean;
+  config: UserProfileConfig;
+  onChangeConfig: (next: UserProfileConfig) => void;
+}
+
+export function ProfileStudioModal({
+  open,
+  onClose,
+  nickname,
+  onChangeNickname,
+  sigilId,
+  onChangeSigil,
+  discordConnected,
+  config,
+  onChangeConfig,
+}: ProfileStudioModalProps) {
+  const [tab, setTab] = useState<"visual" | "blocks" | "bbcode">("visual");
+  const [tagsDraft, setTagsDraft] = useState(config.tags.join(", "));
+
+  useEffect(() => {
+    setTagsDraft(config.tags.join(", "));
+  }, [config.tags]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  function moveBlock(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= config.blocks.length) return;
+    const nextBlocks = [...config.blocks];
+    const [item] = nextBlocks.splice(index, 1);
+    nextBlocks.splice(target, 0, item);
+    onChangeConfig({ ...config, blocks: nextBlocks });
+  }
+
+  function toggleBlock(id: ProfileBlockId) {
+    onChangeConfig({
+      ...config,
+      blocks: config.blocks.map((b) =>
+        b.id === id ? { ...b, enabled: !b.enabled } : b
+      ),
+    });
+  }
+
+  function toggleOshi(charId: string) {
+    const exists = config.oshiIds.includes(charId);
+    if (exists) {
+      onChangeConfig({
+        ...config,
+        oshiIds: config.oshiIds.filter((id) => id !== charId),
+      });
+      return;
+    }
+    if (config.oshiIds.length >= 3) {
+      onChangeConfig({
+        ...config,
+        oshiIds: [...config.oshiIds.slice(1), charId],
+      });
+      return;
+    }
+    onChangeConfig({ ...config, oshiIds: [...config.oshiIds, charId] });
+  }
+
+  function appendBBCode(snippet: string) {
+    const nextText = config.bioBBCode
+      ? `${config.bioBBCode}${snippet.startsWith("\n") ? "" : " "}${snippet}`
+      : snippet.trimStart();
+    onChangeConfig({ ...config, bioBBCode: nextText });
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-studio-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="panel-elevated flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl ring-1 ring-white/15"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+          <div>
+            <h2
+              id="profile-studio-title"
+              className="font-display text-xl font-extrabold text-[#F6F3EC] sm:text-2xl"
+            >
+              Profile Studio <span className="text-[#F0C457]">Custom Card</span>
+            </h2>
+            <p className="text-xs text-[#C4CADB]">
+              Rancang kartu profil unikmu (Visual Builder + BBCode Aman, bebas
+              XSS).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup Profile Studio"
+            className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
+          >
+            <CrossSealIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Preset Strip */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[var(--bg-canvas)]/55 px-5 py-3 sm:px-6">
+          <span className="text-xs font-bold text-[#C4CADB]">
+            Coba Preset Variasi:
+          </span>
+          {PROFILE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                onChangeSigil(preset.sigilId);
+                onChangeConfig({
+                  ...preset.config,
+                  // Preserve admin-granted title and user's custom image links.
+                  customTitle: config.customTitle,
+                  avatarImageUrl: config.avatarImageUrl,
+                  bannerImageUrl: config.bannerImageUrl,
+                });
+              }}
+              className="min-h-[34px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Body: Left Editor + Right Live Preview */}
+        <div className="grid flex-1 gap-6 overflow-y-auto p-5 sm:p-6 lg:grid-cols-12">
+          {/* Left 7 Cols: Editor Tabs */}
+          <div className="space-y-5 lg:col-span-7">
+            <div
+              role="tablist"
+              aria-label="Tab editor profil"
+              className="inline-flex flex-wrap rounded-full bg-[var(--bg-canvas)]/85 p-1 ring-1 ring-white/12"
+            >
+              {[
+                { id: "visual" as const, label: "1. Gaya & Warna" },
+                { id: "blocks" as const, label: "2. Blok & Oshi" },
+                { id: "bbcode" as const, label: "3. Bio BBCode" },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  onClick={() => setTab(item.id)}
+                  className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${
+                    tab === item.id
+                      ? "bg-[#F0C457] text-[#0D111C]"
+                      : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "visual" ? (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="studio-nickname"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Nama Panggilan
+                    </label>
+                    <input
+                      id="studio-nickname"
+                      type="text"
+                      maxLength={20}
+                      value={nickname}
+                      onChange={(e) => onChangeNickname(e.target.value)}
+                      className="mt-1.5 min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                    />
+                  </div>
+                  <div>
+                    <p className="block text-xs font-bold text-[#C4CADB]">
+                      Custom Title / Gelar
+                    </p>
+                    <div className="mt-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded-2xl bg-[var(--bg-canvas)]/55 px-3.5 text-xs ring-1 ring-white/10">
+                      <span className="truncate font-bold text-[#F6F3EC]">
+                        {config.customTitle.trim() || "Belum ada gelar"}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[10px] font-bold text-[#F0C457]">
+                        Khusus Super Admin
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <fieldset>
+                  <legend className="text-xs font-bold text-[#C4CADB]">
+                    Lambang Fakultas
+                  </legend>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {HOUSE_SIGILS.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onChangeSigil(s.id)}
+                        aria-pressed={sigilId === s.id}
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-bold ${
+                          sigilId === s.id
+                            ? "bg-[#F0C457] text-[#0D111C]"
+                            : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12"
+                        }`}
+                      >
+                        <span>{s.kanji}</span>
+                        <span>{s.shortLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend className="text-xs font-bold text-[#C4CADB]">
+                    Gaya Layout Kartu
+                  </legend>
+                  <div className="mt-1.5 grid grid-cols-3 gap-2">
+                    {[
+                      { id: "banner-hero" as const, label: "Banner Hero" },
+                      {
+                        id: "oshi-spotlight" as const,
+                        label: "Oshi Spotlight",
+                      },
+                      { id: "compact-card" as const, label: "Compact" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeConfig({ ...config, layout: opt.id })
+                        }
+                        aria-pressed={config.layout === opt.id}
+                        className={`min-h-[42px] rounded-2xl px-3 text-xs font-bold ${
+                          config.layout === opt.id
+                            ? "bg-[#41DFB3] text-[#0B1512]"
+                            : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="studio-avatar-url"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Link Foto Profil / Avatar (HTTPS, Opsional)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="studio-avatar-url"
+                        type="url"
+                        value={config.avatarImageUrl}
+                        onChange={(e) =>
+                          onChangeConfig({
+                            ...config,
+                            avatarImageUrl: e.target.value,
+                          })
+                        }
+                        placeholder="https://... (avatar jpg, png, webp, gif)"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                      />
+                      {config.avatarImageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeConfig({ ...config, avatarImageUrl: "" })
+                          }
+                          className="min-h-[44px] shrink-0 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F47C87]/20 hover:text-[#F47C87]"
+                        >
+                          Hapus
+                        </button>
+                      ) : null}
+                    </div>
+                    {config.avatarImageUrl.trim() &&
+                    !sanitizeBannerUrl(config.avatarImageUrl) ? (
+                      <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                        Link foto profil harus diawali https:// yang valid.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="studio-banner-url"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Link Gambar Banner (HTTPS, Opsional)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="studio-banner-url"
+                        type="url"
+                        value={config.bannerImageUrl}
+                        onChange={(e) =>
+                          onChangeConfig({
+                            ...config,
+                            bannerImageUrl: e.target.value,
+                          })
+                        }
+                        placeholder="https://... (banner jpg, png, webp, gif)"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                      />
+                      {config.bannerImageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeConfig({ ...config, bannerImageUrl: "" })
+                          }
+                          className="min-h-[44px] shrink-0 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F47C87]/20 hover:text-[#F47C87]"
+                        >
+                          Hapus
+                        </button>
+                      ) : null}
+                    </div>
+                    {config.bannerImageUrl.trim() &&
+                    !sanitizeBannerUrl(config.bannerImageUrl) ? (
+                      <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                        Link banner harus diawali https:// yang valid.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[#C4CADB]">
+                        Foto profil & banner hanya menyimpan link URL (tidak
+                        menyimpan file gambar di database).
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <fieldset>
+                  <legend className="text-xs font-bold text-[#C4CADB]">
+                    Banner Preset (Fallback)
+                  </legend>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {PROFILE_BANNERS.map((banner) => (
+                      <button
+                        key={banner.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeConfig({ ...config, bannerId: banner.id })
+                        }
+                        aria-pressed={config.bannerId === banner.id}
+                        style={{ background: banner.background }}
+                        className={`min-h-[44px] rounded-2xl px-3 text-xs font-extrabold text-white ${
+                          config.bannerId === banner.id
+                            ? "ring-2 ring-[#F0C457]"
+                            : "ring-1 ring-white/15"
+                        }`}
+                      >
+                        {banner.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend className="text-xs font-bold text-[#C4CADB]">
+                    Warna Aksen Profil
+                  </legend>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {PROFILE_ACCENTS.map((acc) => (
+                      <button
+                        key={acc.hex}
+                        type="button"
+                        onClick={() =>
+                          onChangeConfig({ ...config, accentColor: acc.hex })
+                        }
+                        aria-pressed={config.accentColor === acc.hex}
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[var(--bg-canvas)]/85 px-3 text-xs font-bold text-[#F6F3EC] ${
+                          config.accentColor === acc.hex
+                            ? "ring-2 ring-white"
+                            : "ring-1 ring-white/15"
+                        }`}
+                      >
+                        <span
+                          style={{ backgroundColor: acc.hex }}
+                          className="h-3.5 w-3.5 rounded-full"
+                        />
+                        {acc.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            ) : null}
+
+            {tab === "blocks" ? (
+              <div className="space-y-5">
+                <div>
+                  <p className="text-xs font-bold text-[#C4CADB]">
+                    Susun & Aktifkan Blok Profil (Naik / Turun)
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {config.blocks.map((block, idx) => (
+                      <li
+                        key={block.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-canvas)]/80 px-3.5 py-2.5 ring-1 ring-white/10"
+                      >
+                        <label className="flex items-center gap-2.5 text-sm font-bold text-[#F6F3EC]">
+                          <input
+                            type="checkbox"
+                            checked={block.enabled}
+                            onChange={() => toggleBlock(block.id)}
+                            className="h-4 w-4 accent-[#F0C457]"
+                          />
+                          {block.label}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => moveBlock(idx, -1)}
+                            aria-label={`Pindah ${block.label} ke atas`}
+                            className="min-h-[34px] rounded-full bg-white/10 px-2.5 text-xs font-bold text-[#F6F3EC] disabled:opacity-35"
+                          >
+                            Naik
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === config.blocks.length - 1}
+                            onClick={() => moveBlock(idx, 1)}
+                            aria-label={`Pindah ${block.label} ke bawah`}
+                            className="min-h-[34px] rounded-full bg-white/10 px-2.5 text-xs font-bold text-[#F6F3EC] disabled:opacity-35"
+                          >
+                            Turun
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="studio-tags"
+                    className="block text-xs font-bold text-[#C4CADB]"
+                  >
+                    Tags Minat (Pisahkan koma, maks 5)
+                  </label>
+                  <input
+                    id="studio-tags"
+                    type="text"
+                    value={tagsDraft}
+                    onChange={(e) => {
+                      setTagsDraft(e.target.value);
+                      const parsed = e.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                        .slice(0, 5);
+                      onChangeConfig({ ...config, tags: parsed });
+                    }}
+                    placeholder="Blue Archive, HoloID, Meme"
+                    className="mt-1.5 min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-xs font-bold text-[#C4CADB]">
+                    Pilih Karakter Oshi dari Database (Maks 3)
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {PREVIEW_CHARACTERS.slice(0, 12).map((char) => {
+                      const picked = config.oshiIds.includes(char.id);
+                      return (
+                        <button
+                          key={char.id}
+                          type="button"
+                          onClick={() => toggleOshi(char.id)}
+                          aria-pressed={picked}
+                          className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition-colors ${
+                            picked
+                              ? "bg-[#F0C457] text-[#0D111C]"
+                              : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                          }`}
+                        >
+                          {char.kanjiMark} {char.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {tab === "bbcode" ? (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-xs font-bold text-[#C4CADB]">
+                    Sisip Cepat Tag BBCode Aman (Tanpa Raw HTML)
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {BBCODE_TOOLBAR.map((tool) => (
+                      <button
+                        key={tool.label}
+                        type="button"
+                        onClick={() => appendBBCode(tool.snippet)}
+                        className="min-h-[36px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#F0C457] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                      >
+                        {tool.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="studio-bbcode-textarea"
+                    className="block text-xs font-bold text-[#C4CADB]"
+                  >
+                    Teks Bio BBCode
+                  </label>
+                  <textarea
+                    id="studio-bbcode-textarea"
+                    rows={6}
+                    maxLength={400}
+                    value={config.bioBBCode}
+                    onChange={(e) =>
+                      onChangeConfig({ ...config, bioBBCode: e.target.value })
+                    }
+                    placeholder="Tulis bio pakai [b], [i], [color=#F0C457], [badge], [quote], [box], [spoiler]..."
+                    className="mt-1.5 w-full rounded-2xl bg-[var(--bg-canvas)]/90 p-3.5 text-sm leading-relaxed text-[#F6F3EC] ring-1 ring-white/15"
+                  />
+                  <p className="mt-1 text-[11px] text-[#C4CADB]">
+                    Tag HTML seperti &lt;script&gt; otomatis ditampilkan sebagai
+                    teks biasa agar aman dari XSS.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Right 5 Cols: Live Profile Card Preview */}
+          <div className="space-y-3 lg:col-span-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#F0C457]">
+              Live Preview Kartu Profilmu
+            </p>
+            <UserProfileCard
+              nickname={nickname}
+              sigilId={sigilId}
+              discordConnected={discordConnected}
+              config={config}
+            />
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 sm:px-6">
+          <p className="text-xs text-[#C4CADB]">
+            Konfigurasi disimpan sebagai JSON terstruktur (siap masuk kolom{" "}
+            <code>profile_config</code> di Neon.tech).
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+          >
+            Simpan & Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface UserProfileFullPageProps {
+  nickname: string;
+  sigilId: string;
+  discordConnected: boolean;
+  config: UserProfileConfig;
+  onOpenStudio: () => void;
+  onToggleDiscord: () => void;
+  onBackHome: () => void;
+}
+
+/**
+ * Dedicated full User Profile Page (/u/<username> preview):
+ * Full-width HTTPS banner, large HTTPS avatar, shareable URL copy,
+ * spacious BBCode bio, Full-Art TCG Oshi Showcase, tags, and preview match stats.
+ */
+export function UserProfileFullPage({
+  nickname,
+  sigilId,
+  discordConnected,
+  config,
+  onOpenStudio,
+  onToggleDiscord,
+  onBackHome,
+}: UserProfileFullPageProps) {
+  const sigil =
+    HOUSE_SIGILS.find((s) => s.id === sigilId) ?? HOUSE_SIGILS[0];
+  const banner =
+    PROFILE_BANNERS.find((b) => b.id === config.bannerId) ?? PROFILE_BANNERS[0];
+  const oshiList: PreviewCharacter[] = config.oshiIds
+    .map((oid) => PREVIEW_CHARACTERS.find((c) => c.id === oid))
+    .filter((c): c is PreviewCharacter => Boolean(c));
+
+  const displayName = nickname.trim() || "Sensei";
+  const slug = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "sensei";
+  const sharePath = `/u/${slug}`;
+
+  const safeBannerUrl = sanitizeBannerUrl(config.bannerImageUrl);
+  const safeAvatarUrl = sanitizeBannerUrl(config.avatarImageUrl);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    setBannerImgFailed(false);
+  }, [safeBannerUrl]);
+
+  useEffect(() => {
+    setAvatarImgFailed(false);
+  }, [safeAvatarUrl]);
+
+  async function handleCopyProfileLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${sharePath}`);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    }
+  }
+
+  return (
+    <section className="space-y-6">
+      {/* Top Breadcrumb Action */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="min-h-[40px] rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-white/18"
+        >
+          Kembali ke Beranda
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyProfileLink}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#C4CADB] ring-1 ring-white/15 hover:text-[#F6F3EC]"
+          >
+            <CopyDocIcon className="h-3.5 w-3.5 text-[#F0C457]" />
+            {copiedLink ? "Link Tersalin!" : `Salin ${sharePath}`}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenStudio}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+          >
+            <QuillNoteIcon className="h-3.5 w-3.5" />
+            Edit di Profile Studio
+          </button>
+        </div>
+      </div>
+
+      {/* Full-Width Hero Banner + Large Avatar Header */}
+      <div className="panel-soft overflow-hidden rounded-3xl">
+        <div
+          style={{ background: banner.background }}
+          className="relative h-44 w-full overflow-hidden sm:h-56"
+        >
+          {safeBannerUrl && !bannerImgFailed ? (
+            <>
+              <img
+                src={safeBannerUrl}
+                alt=""
+                width={1200}
+                height={260}
+                referrerPolicy="no-referrer"
+                onError={() => setBannerImgFailed(true)}
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/90 via-[#0B0F1A]/35 to-transparent"
+              />
+            </>
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F1A]/75 via-transparent to-transparent"
+            />
+          )}
+        </div>
+
+        <div className="relative px-6 pb-6">
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div
+                style={{
+                  borderColor: config.accentColor,
+                  color: config.accentColor,
+                }}
+                className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl border-4 bg-[#0B0F1A] font-display text-4xl font-extrabold shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
+              >
+                {safeAvatarUrl && !avatarImgFailed ? (
+                  <img
+                    src={safeAvatarUrl}
+                    alt={displayName}
+                    width={96}
+                    height={96}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarImgFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  sigil.kanji
+                )}
+              </div>
+
+              <div className="pb-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="font-display text-3xl font-extrabold text-[#F6F3EC] sm:text-4xl">
+                    {displayName}
+                  </h1>
+                  {config.customTitle.trim() ? (
+                    <span
+                      style={{
+                        backgroundColor: config.accentColor,
+                        color: "#0D111C",
+                      }}
+                      className="rounded-full px-3 py-1 text-xs font-extrabold"
+                    >
+                      {config.customTitle.trim()}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs font-medium text-[#C4CADB] sm:text-sm">
+                  {discordConnected
+                    ? `Terhubung Discord (@oddy.sensei, Preview) · ${sigil.faculty}`
+                    : `Akun Tamu · ${sigil.faculty}`}{" "}
+                  · <span className="text-[#F0C457]">{sharePath}</span>
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggleDiscord}
+              className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+                discordConnected
+                  ? "bg-[#41DFB3] text-[#0B1512]"
+                  : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/20 hover:bg-white/16"
+              }`}
+            >
+              <DiscordMarkIcon className="h-4 w-4" />
+              {discordConnected ? "Discord Aktif" : "Hubungkan Discord"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Profile Content Grid */}
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        {/* Left 8 Cols: Spacious Bio BBCode + Full-Art TCG Oshi Showcase */}
+        <div className="space-y-6 lg:col-span-8">
+          <div className="panel-soft rounded-3xl p-6">
+            <h2 className="font-display text-xl font-extrabold text-[#F6F3EC]">
+              Tentang {displayName}
+            </h2>
+            <div className="mt-3 rounded-2xl bg-[var(--bg-canvas)]/70 p-4 ring-1 ring-white/8">
+              {config.bioBBCode.trim() ? (
+                <SafeBBCodeView text={config.bioBBCode} />
+              ) : (
+                <p className="text-xs italic text-[#C4CADB]">
+                  Bio masih kosong. Klik Edit di Profile Studio untuk menulis
+                  bio BBCode.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="panel-soft rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-[#F6F3EC]">
+                  Pajangan Kartu Oshi ({oshiList.length}/3)
+                </h2>
+                <p className="text-xs text-[#C4CADB]">
+                  Karakter favorit dari database yang dipajang dalam format
+                  Full-Art TCG.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenStudio}
+                className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
+              >
+                Ganti Oshi
+              </button>
+            </div>
+
+            {oshiList.length === 0 ? (
+              <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-6 text-center text-sm text-[#C4CADB]">
+                Belum ada Oshi yang dipajang. Pilih hingga 3 karakter di Profile
+                Studio.
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-start justify-center gap-5 sm:justify-start">
+                {oshiList.map((char) => (
+                  <RevealedIdentityCard
+                    key={char.id}
+                    character={char}
+                    size="sm"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right 4 Cols: Tags, Stats & Match History (Preview) */}
+        <aside className="space-y-6 lg:col-span-4">
+          <div className="panel-soft rounded-3xl p-6">
+            <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+              Minat & Identitas
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {config.tags.length > 0 ? (
+                config.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    style={{
+                      borderColor: `${config.accentColor}66`,
+                      color: config.accentColor,
+                    }}
+                    className="rounded-full border bg-[var(--bg-canvas)]/80 px-3 py-1 text-xs font-bold"
+                  >
+                    #{tag}
+                  </span>
+                ))
+              ) : (
+                <p className="text-xs text-[#C4CADB]">Belum ada tag minat.</p>
+              )}
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl bg-[var(--bg-canvas)]/75 p-3.5 text-center ring-1 ring-white/8">
+                <p
+                  style={{ color: config.accentColor }}
+                  className="font-display text-xl font-extrabold tabular-nums"
+                >
+                  0
+                </p>
+                <p className="text-[11px] text-[#C4CADB]">Total Menang</p>
+              </div>
+              <div className="rounded-2xl bg-[var(--bg-canvas)]/75 p-3.5 text-center ring-1 ring-white/8">
+                <p className="font-display text-xl font-extrabold tabular-nums text-[#F6F3EC]">
+                  0 pt
+                </p>
+                <p className="text-[11px] text-[#C4CADB]">Poin Musim</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-[#C4CADB]">
+              Statistik & riwayat ronde akan terisi otomatis dari Neon.tech
+              begitu login Discord aktif.
+            </p>
+          </div>
+
+          <div className="panel-soft rounded-3xl p-6">
+            <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+              Info Media Profil
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#C4CADB]">
+              Foto profil dan banner halaman ini diambil langsung dari link URL{" "}
+              <code className="text-[#F0C457]">https://</code> yang kamu pasang
+              di Profile Studio sehingga tidak membebani kapasitas database.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
