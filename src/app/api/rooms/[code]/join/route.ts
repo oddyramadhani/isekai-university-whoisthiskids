@@ -49,6 +49,57 @@ export async function POST(
       );
     }
 
+    const activePlayers = (await sql`
+      SELECT id, user_id FROM room_players WHERE room_code = ${code} AND kicked_at IS NULL
+    `) as Array<{ id: string; user_id: string | null }>;
+
+    const user = await getCurrentUser();
+    const existingSeat = user?.id
+      ? activePlayers.find((p) => p.user_id === user.id) ?? null
+      : null;
+
+    // Seamless Discord Reconnection: if this Discord user is already seated in LOBBY/ASSIGNING/PLAYING,
+    // rotate their seat's session token so they reclaim their single seat (prevents 2 seats AND supports device switch!)
+    if (existingSeat) {
+      const freshToken = generateOpaqueToken();
+      const freshHash = hashSessionToken(freshToken);
+      const ipHash = extractClientIpHash(request.headers);
+      const existingSettings = room.settings ?? {};
+      const existingIpMap =
+        existingSettings.playerIpHashes &&
+        typeof existingSettings.playerIpHashes === "object"
+          ? existingSettings.playerIpHashes
+          : {};
+      const nextSettings = ipHash
+        ? {
+            ...existingSettings,
+            playerIpHashes: { ...existingIpMap, [existingSeat.id]: ipHash },
+          }
+        : existingSettings;
+
+      await Promise.all([
+        sql`
+          UPDATE room_players
+          SET session_token_hash = ${freshHash}
+          WHERE id = ${existingSeat.id}
+        `,
+        sql`
+          UPDATE rooms
+          SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+              state_version = state_version + 1,
+              updated_at = NOW()
+          WHERE code = ${code}
+        `,
+      ]);
+
+      return NextResponse.json({
+        code,
+        playerId: existingSeat.id,
+        playerToken: freshToken,
+        reconnected: true,
+      });
+    }
+
     if (room.status !== "LOBBY") {
       return NextResponse.json(
         { error: "Ronde sudah berjalan. Tunggu sampai kembali ke Lobby." },
@@ -56,21 +107,9 @@ export async function POST(
       );
     }
 
-    const activePlayers = (await sql`
-      SELECT id, user_id FROM room_players WHERE room_code = ${code} AND kicked_at IS NULL
-    `) as Array<{ id: string; user_id: string | null }>;
-
     if (activePlayers.length >= 8) {
       return NextResponse.json(
         { error: "Room sudah penuh (maksimal 8 pemain)." },
-        { status: 409 }
-      );
-    }
-
-    const user = await getCurrentUser();
-    if (user?.id && activePlayers.some((p) => p.user_id === user.id)) {
-      return NextResponse.json(
-        { error: "Akun Discord kamu sudah duduk di room ini." },
         { status: 409 }
       );
     }

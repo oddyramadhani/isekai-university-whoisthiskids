@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
 import { hashSessionToken } from "@/lib/room-helpers";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
@@ -143,6 +144,10 @@ export async function GET(
       : null;
 
     if (!me) {
+      const authUser = await getCurrentUser().catch(() => null);
+      const canReconnectDiscord = Boolean(
+        authUser?.id && players.some((p) => p.user_id === authUser.id)
+      );
       return NextResponse.json({
         room: {
           code: room.code,
@@ -150,6 +155,7 @@ export async function GET(
           playerCount: players.length,
         },
         joined: false,
+        canReconnectDiscord,
       });
     }
 
@@ -157,9 +163,11 @@ export async function GET(
     const maxLives = Number(settings.maxLives ?? 3);
 
     // Server-side anti-cheat guard: NEVER reveal caller's own secret card while still active!
+    const hasForfeited = me.lives_remaining < 0;
     const canRevealSelf =
       room.status === "FINISHED" ||
       me.finished_rank !== null ||
+      hasForfeited ||
       (maxLives > 0 && me.lives_remaining <= 0);
 
     const assignmentByTarget = new Map<

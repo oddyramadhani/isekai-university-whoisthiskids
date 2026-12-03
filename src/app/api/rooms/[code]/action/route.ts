@@ -112,6 +112,7 @@ export async function POST(
       const playable = players.filter((p) => {
         if (excludeId && p.id === excludeId) return false;
         if (p.finished_rank !== null) return false;
+        if (p.lives_remaining < 0) return false;
         if (maxLivesVal > 0 && p.lives_remaining <= 0) return false;
         return true;
       });
@@ -383,7 +384,11 @@ export async function POST(
           );
         }
         const maxLives = Number(settings.maxLives ?? 3);
-        if (me.finished_rank !== null || (maxLives > 0 && me.lives_remaining <= 0)) {
+        if (
+          me.finished_rank !== null ||
+          me.lives_remaining < 0 ||
+          (maxLives > 0 && me.lives_remaining <= 0)
+        ) {
           return NextResponse.json(
             { error: "Ronde untukmu sudah selesai." },
             { status: 403 }
@@ -520,9 +525,9 @@ export async function POST(
             { status: 400 }
           );
         }
-        if (maxLives > 0 && me.lives_remaining <= 0) {
+        if (me.lives_remaining < 0 || (maxLives > 0 && me.lives_remaining <= 0)) {
           return NextResponse.json(
-            { error: "Nyawa tebakanmu sudah habis di ronde ini." },
+            { error: "Nyawa tebakanmu sudah habis atau kamu sudah menyerah di ronde ini." },
             { status: 400 }
           );
         }
@@ -681,6 +686,7 @@ export async function POST(
           const remainingPlayable = players.filter((p) => {
             if (p.id === me.id) return false;
             if (p.finished_rank !== null) return false;
+            if (p.lives_remaining < 0) return false;
             if (maxLives > 0 && p.lives_remaining <= 0) return false;
             return true;
           });
@@ -735,6 +741,7 @@ export async function POST(
         const stillPlayable = players.filter((p) => {
           const pLives = p.id === me.id ? nextLives : p.lives_remaining;
           if (p.finished_rank !== null) return false;
+          if (pLives < 0) return false;
           if (maxLives > 0 && pLives <= 0) return false;
           return true;
         });
@@ -846,6 +853,204 @@ export async function POST(
           await bumpVersion();
         }
         return NextResponse.json({ ok: true });
+      }
+
+      case "forfeit": {
+        if (room.status !== "PLAYING") {
+          return NextResponse.json(
+            { error: "Forfeit hanya tersedia saat ronde berlangsung." },
+            { status: 409 }
+          );
+        }
+        const maxLives = Number(settings.maxLives ?? 3);
+        if (
+          me.finished_rank !== null ||
+          me.lives_remaining < 0 ||
+          (maxLives > 0 && me.lives_remaining <= 0)
+        ) {
+          return NextResponse.json(
+            { error: "Ronde untukmu sudah selesai." },
+            { status: 400 }
+          );
+        }
+
+        await sql`
+          UPDATE room_players SET lives_remaining = -1 WHERE id = ${me.id}
+        `;
+
+        const msgId = `msg_${crypto.randomUUID()}`;
+        const secretRows = (await sql`
+          SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+                 c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url
+          FROM room_assignments ra
+          JOIN characters c ON c.id = ra.character_id
+          WHERE ra.room_code = ${code} AND ra.target_player_id = ${me.id}
+          LIMIT 1
+        `) as DbCharacterRow[];
+
+        await sql`
+          INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+          VALUES (${msgId}, ${code}, ${me.id}, 'system', ${`${me.nickname} menyerah dari ronde ini.`})
+        `;
+
+        const stillPlayable = players.filter((p) => {
+          if (p.id === me.id) return false;
+          if (p.finished_rank !== null) return false;
+          if (p.lives_remaining < 0) return false;
+          if (maxLives > 0 && p.lives_remaining <= 0) return false;
+          return true;
+        });
+
+        if (stillPlayable.length === 0) {
+          await sql`
+            UPDATE rooms
+            SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        } else if (room.active_turn_player_id === me.id) {
+          const nextId = getNextPlayableId(me.id, maxLives, me.id);
+          await sql`
+            UPDATE rooms
+            SET active_turn_player_id = ${nextId},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        } else {
+          await bumpVersion();
+        }
+
+        return NextResponse.json({
+          ok: true,
+          forfeited: true,
+          revealedCharacter: secretRows[0] ? mapDbCharacter(secretRows[0]) : null,
+        });
+      }
+
+      case "cancel_game": {
+        if (!isHost) {
+          return NextResponse.json(
+            { error: "Hanya Host yang bisa membatalkan game." },
+            { status: 403 }
+          );
+        }
+        if (room.status !== "ASSIGNING" && room.status !== "PLAYING") {
+          return NextResponse.json(
+            { error: "Game belum dimulai atau sudah selesai." },
+            { status: 409 }
+          );
+        }
+        const maxLives = Number(settings.maxLives ?? 3);
+        const cleanSettings: RoomSettings = { ...settings };
+        delete cleanSettings.playingStartedAt;
+        await Promise.all([
+          sql`DELETE FROM room_assignments WHERE room_code = ${code}`,
+          sql`DELETE FROM room_messages WHERE room_code = ${code}`,
+          sql`
+            UPDATE room_players
+            SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+            WHERE room_code = ${code} AND kicked_at IS NULL
+          `,
+          sql`
+            UPDATE rooms
+            SET status = 'LOBBY',
+                settings = ${JSON.stringify(cleanSettings)}::jsonb,
+                active_turn_player_id = NULL,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `,
+        ]);
+        return NextResponse.json({ ok: true, cancelled: true });
+      }
+
+      case "leave_room": {
+        await sql`
+          UPDATE room_players
+          SET kicked_at = NOW()
+          WHERE id = ${me.id} AND room_code = ${code}
+        `;
+
+        const remaining = players.filter((p) => p.id !== me.id);
+        const nextHostId =
+          isHost && remaining.length > 0
+            ? remaining[0].id
+            : room.host_player_id;
+        const maxLives = Number(settings.maxLives ?? 3);
+
+        if (room.status === "PLAYING") {
+          const msgId = `msg_${crypto.randomUUID()}`;
+          await sql`
+            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+            VALUES (${msgId}, ${code}, ${me.id}, 'system', ${`${me.nickname} keluar dari room.`})
+          `;
+
+          const remainingPlayable = remaining.filter((p) => {
+            if (p.finished_rank !== null) return false;
+            if (p.lives_remaining < 0) return false;
+            if (maxLives > 0 && p.lives_remaining <= 0) return false;
+            return true;
+          });
+
+          if (remaining.length < 2 || remainingPlayable.length === 0) {
+            await sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  host_player_id = ${nextHostId},
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `;
+          } else if (room.active_turn_player_id === me.id) {
+            const nextId = getNextPlayableId(me.id, maxLives, me.id);
+            await sql`
+              UPDATE rooms
+              SET host_player_id = ${nextHostId},
+                  active_turn_player_id = ${nextId},
+                  turn_started_at = NOW(),
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `;
+          } else {
+            await sql`
+              UPDATE rooms
+              SET host_player_id = ${nextHostId},
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `;
+          }
+        } else if (room.status === "ASSIGNING" && remaining.length < 2) {
+          await Promise.all([
+            sql`DELETE FROM room_assignments WHERE room_code = ${code}`,
+            sql`
+              UPDATE room_players
+              SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+              WHERE room_code = ${code} AND kicked_at IS NULL
+            `,
+            sql`
+              UPDATE rooms
+              SET status = 'LOBBY',
+                  host_player_id = ${nextHostId},
+                  active_turn_player_id = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET host_player_id = ${nextHostId},
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+
+        return NextResponse.json({ ok: true, left: true });
       }
 
       case "rematch": {

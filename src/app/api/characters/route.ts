@@ -25,6 +25,11 @@ export async function GET(request: NextRequest) {
     rawLimit && /^\d+$/.test(rawLimit)
       ? Math.min(120, Math.max(1, Number.parseInt(rawLimit, 10)))
       : null;
+  const rawOffset = request.nextUrl.searchParams.get("offset");
+  const offset =
+    rawOffset && /^\d+$/.test(rawOffset)
+      ? Math.max(0, Number.parseInt(rawOffset, 10))
+      : 0;
 
   const sql = getSql();
   let list = PREVIEW_CHARACTERS;
@@ -72,13 +77,15 @@ export async function GET(request: NextRequest) {
 
   const effectiveLimit =
     requestedLimit ?? (isDefaultTop20 ? TOP_DEFAULT_LIMIT : allFlag ? 60 : 48);
-  const characters = filtered.slice(0, effectiveLimit);
+  const characters = filtered.slice(offset, offset + effectiveLimit);
 
   return NextResponse.json(
     {
       mode,
       totalInDatabase: list.length,
       totalMatched: filtered.length,
+      offset,
+      hasMore: offset + characters.length < filtered.length,
       isDefaultTop20,
       uniqueSeries,
       characters,

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BACKGROUND_THEMES,
   CATEGORIES,
@@ -71,6 +72,7 @@ interface RoomMessageDTO {
 
 interface RoomStateDTO {
   joined: boolean;
+  canReconnectDiscord?: boolean;
   myPlayerId?: string;
   isHost?: boolean;
   myTargetPlayerId?: string | null;
@@ -93,11 +95,62 @@ interface RoomStateDTO {
   messages?: RoomMessageDTO[];
 }
 
+export const ACTIVE_ROOM_STORAGE_KEY = "isu_active_room";
+
 export function roomTokenStorageKey(code: string) {
   return `isu_room_token_${code.toUpperCase()}`;
 }
 
+export function saveActiveRoomCode(code: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const clean = code.toUpperCase().trim();
+    if (!clean) return;
+    window.localStorage.setItem(
+      ACTIVE_ROOM_STORAGE_KEY,
+      JSON.stringify({ code: clean, updatedAt: Date.now() })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function readActiveRoomCode(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { code?: string; updatedAt?: number };
+    if (!parsed?.code || typeof parsed.code !== "string") return null;
+    // Expire stale pointer after 6 hours
+    if (
+      typeof parsed.updatedAt === "number" &&
+      Date.now() - parsed.updatedAt > 6 * 60 * 60 * 1000
+    ) {
+      window.localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+      return null;
+    }
+    return parsed.code.toUpperCase().trim();
+  } catch {
+    return null;
+  }
+}
+
+export function clearActiveRoomCode(matchCode?: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (matchCode) {
+      const current = readActiveRoomCode();
+      if (current && current !== matchCode.toUpperCase().trim()) return;
+    }
+    window.localStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export default function LiveRoomClient({ code }: { code: string }) {
+  const router = useRouter();
   const normalizedCode = decodeURIComponent(code).toUpperCase().trim();
   const [themeIndex, setThemeIndex] = useState(0);
   const [playerToken, setPlayerToken] = useState<string>("");
@@ -108,6 +161,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const [roomError, setRoomError] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    null | "forfeit" | "cancel_game" | "leave_room"
+  >(null);
 
   // Join gate state
   const [joinNickname, setJoinNickname] = useState("");
@@ -261,11 +317,21 @@ export default function LiveRoomClient({ code }: { code: string }) {
           stateVersionRef.current = null;
           setRoomError(data.error ?? "Room tidak ditemukan.");
           setState(null);
+          if (res.status === 404) {
+            clearActiveRoomCode(normalizedCode);
+          }
         } else {
           stateVersionRef.current = data.room?.stateVersion ?? null;
           if (!draftHydratedRef.current && data.room?.settings) {
             setDraftSettings(data.room.settings);
             draftHydratedRef.current = true;
+          }
+          if (data.joined) {
+            if (data.room?.status === "FINISHED") {
+              clearActiveRoomCode(normalizedCode);
+            } else {
+              saveActiveRoomCode(normalizedCode);
+            }
           }
           setRoomError("");
           setState(data);
@@ -469,12 +535,83 @@ export default function LiveRoomClient({ code }: { code: string }) {
           roomTokenStorageKey(normalizedCode),
           data.playerToken
         );
+        saveActiveRoomCode(normalizedCode);
         setPlayerToken(data.playerToken);
       }
     } catch {
       setActionError("Koneksi gagal saat masuk room.");
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function handleReconnectDiscord() {
+    setActionError("");
+    setActionBusy(true);
+    try {
+      const res = await fetch(
+        `/api/rooms/${encodeURIComponent(normalizedCode)}/join`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nickname: joinNickname.trim() || "Sensei",
+            sigilId: joinSigil,
+          }),
+        }
+      );
+      const data = (await res.json()) as {
+        playerToken?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.playerToken) {
+        setActionError(data.error ?? "Gagal menyambung kembali ke kursi.");
+      } else {
+        window.localStorage.setItem(
+          roomTokenStorageKey(normalizedCode),
+          data.playerToken
+        );
+        saveActiveRoomCode(normalizedCode);
+        setPlayerToken(data.playerToken);
+      }
+    } catch {
+      setActionError("Koneksi gagal saat menyambung kembali.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleLeaveRoom() {
+    setConfirmAction(null);
+    await runAction({ type: "leave_room" });
+    window.localStorage.removeItem(roomTokenStorageKey(normalizedCode));
+    clearActiveRoomCode(normalizedCode);
+    router.push("/");
+  }
+
+  async function handleCancelGame() {
+    setConfirmAction(null);
+    const res = await runAction({ type: "cancel_game" });
+    if (res) {
+      setGuessFeedback(null);
+      setAwardedPointsBanner(null);
+      setUnrankedReasonBanner(null);
+    }
+  }
+
+  async function handleForfeit() {
+    setConfirmAction(null);
+    const res = (await runAction({ type: "forfeit" })) as {
+      forfeited?: boolean;
+      revealedCharacter?: PreviewCharacter | null;
+    } | null;
+    if (res?.forfeited) {
+      setGuessFeedback({
+        tone: "error",
+        text: res.revealedCharacter
+          ? `Kamu menyerah di ronde ini. Kartu rahasiamu adalah "${res.revealedCharacter.name}".`
+          : "Kamu menyerah di ronde ini. Kartu rahasiamu sekarang terbuka.",
+      });
     }
   }
 
@@ -565,9 +702,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
     !isTurnBased ||
     !state?.room.activeTurnPlayerId ||
     state.room.activeTurnPlayerId === me?.id;
+  const meForfeited = Boolean(me && me.livesRemaining < 0);
   const meStillPlayable =
     Boolean(me) &&
     me!.finishedRank === null &&
+    !meForfeited &&
     (settings.maxLives === 0 || me!.livesRemaining > 0);
   const canChatQuestion = isMyTurn && meStillPlayable;
 
@@ -637,6 +776,38 @@ export default function LiveRoomClient({ code }: { code: string }) {
             >
               <ShuffleThemeIcon className="h-4 w-4" />
             </button>
+            {state?.joined ? (
+              confirmAction === "leave_room" ? (
+                <div className="flex items-center gap-1.5 rounded-full bg-[#B42336]/20 p-1 pl-3 ring-1 ring-[#F47C87]/50">
+                  <span className="text-[11px] font-bold text-[#F47C87]">
+                    Keluar?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={handleLeaveRoom}
+                    className="min-h-[32px] rounded-full bg-[#B42336] px-3 text-[11px] font-extrabold text-[#F6F3EC] hover:bg-[#cf2c42] disabled:opacity-50"
+                  >
+                    Ya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction(null)}
+                    className="min-h-[32px] rounded-full bg-white/10 px-2.5 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                  >
+                    Batal
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction("leave_room")}
+                  className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--bg-surface)]/90 px-3.5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/35 transition-colors hover:bg-[#B42336] hover:text-[#F6F3EC]"
+                >
+                  Keluar Room
+                </button>
+              )
+            ) : null}
           </div>
         </div>
       </header>
@@ -674,6 +845,31 @@ export default function LiveRoomClient({ code }: { code: string }) {
               Status room: <strong>{state.room.status}</strong> ·{" "}
               {state.room.playerCount ?? 0}/8 pemain.
             </p>
+
+            {state.canReconnectDiscord ? (
+              <div className="mt-5 rounded-2xl bg-[#41DFB3]/12 p-4 ring-1 ring-[#41DFB3]/45">
+                <p className="text-xs font-extrabold text-[#41DFB3]">
+                  Kursi Discord-mu Masih Aktif di Room Ini
+                </p>
+                <p className="mt-1 text-xs text-[#D6DCEB]">
+                  Kamu terputus atau membuka dari perangkat lain. Klik tombol di
+                  bawah untuk menyambung kembali ke kursimu.
+                </p>
+                {actionError ? (
+                  <p role="alert" className="mt-2 text-xs font-bold text-[#F47C87]">
+                    {actionError}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={handleReconnectDiscord}
+                  className="mt-3 min-h-[46px] w-full rounded-full bg-[#41DFB3] px-5 text-sm font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2] disabled:opacity-60"
+                >
+                  {actionBusy ? "Menyambung..." : "Sambung Kembali"}
+                </button>
+              </div>
+            ) : null}
 
             <form onSubmit={handleJoinRoom} className="mt-5 space-y-4">
               <div>
@@ -1173,6 +1369,49 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       {players.length} pemain sudah menyegel kartu. Meja poker
                       terbuka otomatis begitu semua selesai.
                     </p>
+                    {state.isHost ? (
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => runAction({ type: "auto_assign_afk" })}
+                          className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-45"
+                        >
+                          Auto-Assign Acak
+                        </button>
+                        {confirmAction === "cancel_game" ? (
+                          <div className="flex items-center gap-1.5 rounded-full bg-[#B42336]/20 p-1 pl-3 ring-1 ring-[#F47C87]/50">
+                            <span className="text-[11px] font-bold text-[#F47C87]">
+                              Batalkan ronde?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={actionBusy}
+                              onClick={handleCancelGame}
+                              className="min-h-[32px] rounded-full bg-[#B42336] px-3 text-[11px] font-extrabold text-[#F6F3EC] hover:bg-[#cf2c42] disabled:opacity-50"
+                            >
+                              Ya
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmAction(null)}
+                              className="min-h-[32px] rounded-full bg-white/10 px-2.5 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                            >
+                              Tidak
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => setConfirmAction("cancel_game")}
+                            className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 transition-colors hover:bg-[#B42336] hover:text-[#F6F3EC] disabled:opacity-45"
+                          >
+                            Batalkan Game
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 ) : (
                   <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
@@ -1191,15 +1430,49 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </p>
                       </div>
                       {state.isHost ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runAction({ type: "auto_assign_afk" })
-                          }
-                          className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
-                        >
-                          Auto-Assign Acak
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() =>
+                              runAction({ type: "auto_assign_afk" })
+                            }
+                            className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-45"
+                          >
+                            Auto-Assign Acak
+                          </button>
+                          {confirmAction === "cancel_game" ? (
+                            <div className="flex items-center gap-1.5 rounded-full bg-[#B42336]/20 p-1 pl-3 ring-1 ring-[#F47C87]/50">
+                              <span className="text-[11px] font-bold text-[#F47C87]">
+                                Batalkan ronde?
+                              </span>
+                              <button
+                                type="button"
+                                disabled={actionBusy}
+                                onClick={handleCancelGame}
+                                className="min-h-[32px] rounded-full bg-[#B42336] px-3 text-[11px] font-extrabold text-[#F6F3EC] hover:bg-[#cf2c42] disabled:opacity-50"
+                              >
+                                Ya
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmAction(null)}
+                                className="min-h-[32px] rounded-full bg-white/10 px-2.5 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                              >
+                                Tidak
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={actionBusy}
+                              onClick={() => setConfirmAction("cancel_game")}
+                              className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 transition-colors hover:bg-[#B42336] hover:text-[#F6F3EC] disabled:opacity-45"
+                            >
+                              Batalkan Game
+                            </button>
+                          )}
+                        </div>
                       ) : null}
                     </div>
 
@@ -1470,6 +1743,74 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         Skip Giliran
                       </button>
                     ) : null}
+
+                    {meStillPlayable ? (
+                      confirmAction === "forfeit" ? (
+                        <div className="flex items-center gap-1.5 rounded-full bg-[#F0C457]/16 p-1 pl-3 ring-1 ring-[#F0C457]/45">
+                          <span className="text-[11px] font-bold text-[#F0C457]">
+                            Yakin menyerah?
+                          </span>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={handleForfeit}
+                            className="min-h-[32px] rounded-full bg-[#F0C457] px-3 text-[11px] font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-50"
+                          >
+                            Ya
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction(null)}
+                            className="min-h-[32px] rounded-full bg-white/10 px-2.5 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => setConfirmAction("forfeit")}
+                          className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-white/14 transition-colors hover:bg-[#F0C457]/18 hover:ring-[#F0C457]/50 disabled:opacity-45"
+                        >
+                          Menyerah
+                        </button>
+                      )
+                    ) : null}
+
+                    {state.isHost ? (
+                      confirmAction === "cancel_game" ? (
+                        <div className="flex items-center gap-1.5 rounded-full bg-[#B42336]/20 p-1 pl-3 ring-1 ring-[#F47C87]/50">
+                          <span className="text-[11px] font-bold text-[#F47C87]">
+                            Batalkan ronde?
+                          </span>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={handleCancelGame}
+                            className="min-h-[32px] rounded-full bg-[#B42336] px-3 text-[11px] font-extrabold text-[#F6F3EC] hover:bg-[#cf2c42] disabled:opacity-50"
+                          >
+                            Ya
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction(null)}
+                            className="min-h-[32px] rounded-full bg-white/10 px-2.5 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                          >
+                            Tidak
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => setConfirmAction("cancel_game")}
+                          className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 transition-colors hover:bg-[#B42336] hover:text-[#F6F3EC] disabled:opacity-45"
+                        >
+                          Batalkan Game
+                        </button>
+                      )
+                    ) : null}
                   </div>
                 </div>
 
@@ -1660,35 +2001,32 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   Tebak Karaktermu
                                 </label>
                                 <span className="tabular-nums text-[#F0C457]">
-                                  {settings.maxLives > 0
-                                    ? `${me.livesRemaining} Nyawa`
-                                    : "Nyawa Bebas"}
+                                  {meForfeited
+                                    ? "Menyerah"
+                                    : settings.maxLives > 0
+                                      ? `${me.livesRemaining} Nyawa`
+                                      : "Nyawa Bebas"}
                                 </span>
                               </div>
                               <div className="mt-2 flex gap-1.5">
                                 <input
                                   id="live-guess-input"
                                   type="text"
-                                  disabled={
-                                    me.finishedRank !== null ||
-                                    (settings.maxLives > 0 &&
-                                      me.livesRemaining <= 0)
-                                  }
+                                  disabled={!meStillPlayable}
                                   value={guessInput}
                                   onChange={(e) =>
                                     setGuessInput(e.target.value)
                                   }
-                                  placeholder="Ketik nama karakter..."
-                                  className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-surface)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/12 focus:outline-none"
+                                  placeholder={
+                                    meForfeited
+                                      ? "Kamu menyerah di ronde ini"
+                                      : "Ketik nama karakter..."
+                                  }
+                                  className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-surface)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/12 focus:outline-none disabled:opacity-45"
                                 />
                                 <button
                                   type="submit"
-                                  disabled={
-                                    actionBusy ||
-                                    me.finishedRank !== null ||
-                                    (settings.maxLives > 0 &&
-                                      me.livesRemaining <= 0)
-                                  }
+                                  disabled={actionBusy || !meStillPlayable}
                                   className="min-h-[42px] shrink-0 rounded-xl bg-[#F0C457] px-4 text-xs font-black text-[#0D111C] disabled:opacity-45"
                                 >
                                   Tebak
@@ -2021,7 +2359,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       >
                         <p className="text-xs font-bold text-[#F0C457]">
                           {p.nickname}
-                          {p.finishedRank ? ` · Juara #${p.finishedRank}` : ""}
+                          {p.finishedRank
+                            ? ` · Juara #${p.finishedRank}`
+                            : p.livesRemaining < 0
+                              ? " · Menyerah"
+                              : ""}
                         </p>
                         <p className="mt-1 font-display text-lg font-extrabold">
                           {p.character?.name ?? "-"}

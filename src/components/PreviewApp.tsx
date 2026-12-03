@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +14,12 @@ import {
   type PreviewCharacter,
 } from "@/data/preview-data";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
-import { roomTokenStorageKey } from "./LiveRoomClient";
+import {
+  clearActiveRoomCode,
+  readActiveRoomCode,
+  roomTokenStorageKey,
+  saveActiveRoomCode,
+} from "./LiveRoomClient";
 import {
   buildRankedLeaderboard,
   getCombinedCatalog,
@@ -256,12 +261,97 @@ export default function PreviewApp({
   >("none");
   const [studioOpen, setStudioOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const [reconnectRoom, setReconnectRoom] = useState<{
+    code: string;
+    status: "LOBBY" | "ASSIGNING" | "PLAYING";
+    playerCount: number;
+  } | null>(null);
+  const [leavingReconnectRoom, setLeavingReconnectRoom] = useState(false);
   const [navAvatarFailed, setNavAvatarFailed] = useState(false);
   const safeNavAvatarUrl = sanitizeBannerUrl(profileConfig.avatarImageUrl);
 
   useEffect(() => {
     setNavAvatarFailed(false);
   }, [safeNavAvatarUrl]);
+
+  // Close account menu on outside click or Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  // Check if player has an active live room they can reconnect to
+  useEffect(() => {
+    if (backendMode !== "live") return;
+    const savedCode = readActiveRoomCode();
+    if (!savedCode) return;
+
+    let cancelled = false;
+    async function verifyActiveRoom(codeToCheck: string) {
+      try {
+        const token = window.localStorage.getItem(roomTokenStorageKey(codeToCheck));
+        const headers: HeadersInit = token ? { "x-player-token": token } : {};
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(codeToCheck)}`,
+          { headers, cache: "no-store" }
+        );
+        if (!res.ok) {
+          clearActiveRoomCode(codeToCheck);
+          return;
+        }
+        const data = (await res.json()) as {
+          joined?: boolean;
+          canReconnectDiscord?: boolean;
+          room?: {
+            code: string;
+            status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
+            playerCount?: number;
+          };
+          players?: unknown[];
+        };
+        if (cancelled) return;
+        const status = data.room?.status;
+        if (
+          (data.joined || data.canReconnectDiscord) &&
+          status &&
+          status !== "FINISHED"
+        ) {
+          setReconnectRoom({
+            code: data.room?.code ?? codeToCheck,
+            status,
+            playerCount: data.players?.length ?? data.room?.playerCount ?? 0,
+          });
+        } else {
+          clearActiveRoomCode(codeToCheck);
+        }
+      } catch {
+        // ignore network hiccup
+      }
+    }
+
+    void verifyActiveRoom(savedCode);
+    return () => {
+      cancelled = true;
+    };
+  }, [backendMode, liveUser?.id]);
 
   const [joinCode, setJoinCode] = useState("");
   const [entryError, setEntryError] = useState("");
@@ -679,6 +769,7 @@ export default function PreviewApp({
           roomTokenStorageKey(data.code),
           data.playerToken
         );
+        saveActiveRoomCode(data.code);
         router.push(`/room/${data.code}`);
       } catch {
         setEntryError("Koneksi server gagal saat membuat room.");
@@ -711,6 +802,7 @@ export default function PreviewApp({
           roomTokenStorageKey(cleanCode)
         );
         if (existingToken) {
+          saveActiveRoomCode(cleanCode);
           router.push(`/room/${cleanCode}`);
           return;
         }
@@ -740,6 +832,7 @@ export default function PreviewApp({
           roomTokenStorageKey(joinedCode),
           data.playerToken
         );
+        saveActiveRoomCode(joinedCode);
         router.push(`/room/${joinedCode}`);
       } catch {
         setEntryError("Koneksi server gagal saat masuk room.");
@@ -750,6 +843,32 @@ export default function PreviewApp({
     }
 
     setStage("lobby");
+  }
+
+  async function handleLeaveReconnectRoom() {
+    if (!reconnectRoom || leavingReconnectRoom) return;
+    setLeavingReconnectRoom(true);
+    const codeToLeave = reconnectRoom.code;
+    try {
+      const token = window.localStorage.getItem(roomTokenStorageKey(codeToLeave));
+      if (token) {
+        await fetch(`/api/rooms/${encodeURIComponent(codeToLeave)}/action`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-player-token": token,
+          },
+          body: JSON.stringify({ type: "leave_room" }),
+        });
+      }
+    } catch {
+      // Ignore network errors when cleaning up local pointer
+    } finally {
+      window.localStorage.removeItem(roomTokenStorageKey(codeToLeave));
+      clearActiveRoomCode(codeToLeave);
+      setReconnectRoom(null);
+      setLeavingReconnectRoom(false);
+    }
   }
 
   async function handleCopyCode() {
@@ -1124,43 +1243,125 @@ export default function PreviewApp({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setStage("profile")}
-              aria-current={stage === "profile" ? "page" : undefined}
-              aria-label={`Buka halaman profil ${activePlayerName}`}
-              title={`Profil ${activePlayerName}`}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-bold transition-all ${
-                stage === "profile"
-                  ? "bg-[#F0C457]/18 text-[#F0C457] ring-2 ring-[#F0C457]"
-                  : "bg-[var(--bg-surface)]/95 text-[#F6F3EC] ring-1 ring-white/18 hover:ring-[#F0C457]/75"
-              }`}
-            >
-              <span
-                style={{
-                  borderColor: profileConfig.accentColor,
-                  color: profileConfig.accentColor,
-                }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#0B0F1A] font-display text-sm font-extrabold"
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`Menu akun ${activePlayerName}`}
+                title={`Akun ${activePlayerName}`}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-bold transition-all ${
+                  accountMenuOpen || stage === "profile"
+                    ? "bg-[#F0C457]/18 text-[#F0C457] ring-2 ring-[#F0C457]"
+                    : "bg-[var(--bg-surface)]/95 text-[#F6F3EC] ring-1 ring-white/18 hover:ring-[#F0C457]/75"
+                }`}
               >
-                {safeNavAvatarUrl && !navAvatarFailed ? (
-                  <img
-                    src={safeNavAvatarUrl}
-                    alt=""
-                    width={32}
-                    height={32}
-                    referrerPolicy="no-referrer"
-                    onError={() => setNavAvatarFailed(true)}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  activeSigil.kanji
-                )}
-              </span>
-              <span className="hidden max-w-[96px] truncate sm:inline">
-                {activePlayerName}
-              </span>
-            </button>
+                <span
+                  style={{
+                    borderColor: profileConfig.accentColor,
+                    color: profileConfig.accentColor,
+                  }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#0B0F1A] font-display text-sm font-extrabold"
+                >
+                  {safeNavAvatarUrl && !navAvatarFailed ? (
+                    <img
+                      src={safeNavAvatarUrl}
+                      alt=""
+                      width={32}
+                      height={32}
+                      referrerPolicy="no-referrer"
+                      onError={() => setNavAvatarFailed(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    activeSigil.kanji
+                  )}
+                </span>
+                <span className="hidden max-w-[96px] truncate sm:inline">
+                  {activePlayerName}
+                </span>
+              </button>
+
+              {accountMenuOpen ? (
+                <div
+                  role="menu"
+                  aria-label="Menu akun"
+                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl bg-[#12192A] p-1.5 shadow-2xl ring-1 ring-white/16"
+                >
+                  <div className="border-b border-white/10 px-3 py-2">
+                    <p className="truncate font-display text-sm font-extrabold text-[#F6F3EC]">
+                      {activePlayerName}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#C4CADB]">
+                      {discordConnected ? "Terhubung dengan Discord" : "Mode Tamu"}
+                    </p>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setStage("profile");
+                      }}
+                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                    >
+                      Lihat Profil
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setStudioOpen(true);
+                      }}
+                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                    >
+                      Edit Profil
+                    </button>
+                    <Link
+                      href="/characters"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                    >
+                      Daftar Karakter
+                    </Link>
+                    {backendMode === "preview" ||
+                    liveUser?.role === "SUPER_ADMIN" ? (
+                      <Link
+                        href="/admin"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F0C457] transition-colors hover:bg-white/10"
+                      >
+                        Admin Panel
+                      </Link>
+                    ) : null}
+                  </div>
+
+                  <div className="border-t border-white/10 pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void handleToggleDiscordPreview();
+                      }}
+                      className={`flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-extrabold transition-colors ${
+                        discordConnected
+                          ? "text-[#F47C87] hover:bg-[#F47C87]/14"
+                          : "text-[#9EB3FF] hover:bg-[#5865F2]/20"
+                      }`}
+                    >
+                      {discordConnected ? "Keluar Akun" : "Login Discord"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -1182,6 +1383,47 @@ export default function PreviewApp({
             >
               Tutup
             </button>
+          </div>
+        ) : null}
+
+        {/* Live Active Room Reconnect Banner */}
+        {backendMode === "live" && reconnectRoom ? (
+          <div
+            role="status"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#16273B]/95 px-4 py-3 ring-1 ring-[#41DFB3]/45 shadow-lg"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#41DFB3]">
+                Room Aktif Terdeteksi · {reconnectRoom.code}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#D6DCEB]">
+                Status:{" "}
+                {reconnectRoom.status === "PLAYING"
+                  ? "Sedang Bermain"
+                  : reconnectRoom.status === "ASSIGNING"
+                    ? "Pilih Kartu"
+                    : "Menunggu di Lobby"}
+                {reconnectRoom.playerCount > 0
+                  ? ` · ${reconnectRoom.playerCount} pemain`
+                  : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={leavingReconnectRoom}
+                onClick={handleLeaveReconnectRoom}
+                className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-[#F47C87]/25 hover:text-[#F47C87] disabled:opacity-60"
+              >
+                {leavingReconnectRoom ? "Keluar..." : "Keluar Room"}
+              </button>
+              <Link
+                href={`/room/${reconnectRoom.code}`}
+                className="inline-flex min-h-[38px] items-center rounded-full bg-[#41DFB3] px-4 text-xs font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2]"
+              >
+                Masuk Kembali
+              </Link>
+            </div>
           </div>
         ) : null}
 
@@ -1284,14 +1526,17 @@ export default function PreviewApp({
                 </form>
 
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-semibold text-[#C4CADB]">
-                  <span>
+                  <Link
+                    href="/characters"
+                    className="inline-flex items-center gap-1 text-[#F0C457] underline-offset-4 hover:underline"
+                  >
                     <strong className="tabular-nums text-[#F6F3EC]">
                       {initialTotalCharacters > 0
                         ? `${initialTotalCharacters.toLocaleString("id-ID")}+`
                         : `${fullCatalog.length}+`}
                     </strong>{" "}
-                    Karakter
-                  </span>
+                    Daftar Karakter
+                  </Link>
                   <span>2–8 Pemain</span>
                   <span>Anime · Game · VTuber</span>
                   <button
@@ -3040,6 +3285,13 @@ export default function PreviewApp({
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span>Tema {currentTheme.name}</span>
+            <span className="text-white/25">|</span>
+            <Link
+              href="/characters"
+              className="font-bold text-[#C4CADB] hover:text-[#F0C457]"
+            >
+              Daftar Karakter
+            </Link>
             <span className="text-white/25">|</span>
             <Link
               href={`/u/${currentUserSlug}`}
