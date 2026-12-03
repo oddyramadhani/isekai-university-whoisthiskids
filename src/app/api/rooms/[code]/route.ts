@@ -265,14 +265,20 @@ export async function GET(
         }
       }
     } else if (nowMs - prevMySeen >= HEARTBEAT_WRITE_INTERVAL_MS) {
-      // Lightweight presence update (never bumps state_version so other clients stay fast)
-      const nextSettings: RoomSettings = {
-        ...settings,
-        playerLastSeen: lastSeenMap,
-      };
+      // Atomic jsonb_set presence update: never overwrites playingStartedAt or playerIpHashes
       await sql`
         UPDATE rooms
-        SET settings = ${JSON.stringify(nextSettings)}::jsonb
+        SET settings = jsonb_set(
+          jsonb_set(
+            COALESCE(settings, '{}'::jsonb),
+            '{playerLastSeen}',
+            COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+            true
+          ),
+          ARRAY['playerLastSeen', ${me.id}],
+          to_jsonb(${nowMs}::bigint),
+          true
+        )
         WHERE code = ${code}
       `;
     }

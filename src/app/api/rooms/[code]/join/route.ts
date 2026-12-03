@@ -144,26 +144,32 @@ export async function POST(
       )
     `;
 
-    const existingSettings = room.settings ?? {};
-    const existingIpMap =
-      existingSettings.playerIpHashes &&
-      typeof existingSettings.playerIpHashes === "object"
-        ? existingSettings.playerIpHashes
-        : {};
-    const nextSettings = ipHash
-      ? {
-          ...existingSettings,
-          playerIpHashes: { ...existingIpMap, [playerId]: ipHash },
-        }
-      : existingSettings;
-
-    await sql`
-      UPDATE rooms
-      SET settings = ${JSON.stringify(nextSettings)}::jsonb,
-          state_version = state_version + 1,
-          updated_at = NOW()
-      WHERE code = ${code}
-    `;
+    if (ipHash) {
+      await sql`
+        UPDATE rooms
+        SET settings = jsonb_set(
+              jsonb_set(
+                COALESCE(settings, '{}'::jsonb),
+                '{playerIpHashes}',
+                COALESCE(settings->'playerIpHashes', '{}'::jsonb),
+                true
+              ),
+              ARRAY['playerIpHashes', ${playerId}],
+              to_jsonb(${ipHash}::text),
+              true
+            ),
+            state_version = state_version + 1,
+            updated_at = NOW()
+        WHERE code = ${code}
+      `;
+    } else {
+      await sql`
+        UPDATE rooms
+        SET state_version = state_version + 1,
+            updated_at = NOW()
+        WHERE code = ${code}
+      `;
+    }
 
     return NextResponse.json({
       code,

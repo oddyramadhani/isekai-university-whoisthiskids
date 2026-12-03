@@ -509,21 +509,19 @@ export default function PreviewApp({
       );
     }
 
-    // If SSR already hydrated live data, skip duplicate client fetch
-    if (initialBackendMode === "live" && initialLiveCatalog.length > 0) {
-      return;
-    }
-
-    // Hydrate live Neon.tech session, leaderboard, and catalog when backend is configured
+    // Always refresh live user & leaderboard in background on Home mount so returning from /room shows fresh scores immediately
     let cancelled = false;
     async function loadLiveBackend() {
       try {
+        const shouldFetchCatalog = !(
+          initialBackendMode === "live" && initialLiveCatalog.length > 0
+        );
         const [meRes, charRes] = await Promise.all([
           fetch("/api/me", { cache: "no-store" }),
-          fetch("/api/characters?limit=30"),
+          shouldFetchCatalog ? fetch("/api/characters?limit=30") : Promise.resolve(null),
         ]);
 
-        if (!cancelled && charRes.ok) {
+        if (!cancelled && charRes && charRes.ok) {
           const charData = (await charRes.json()) as {
             characters?: PreviewCharacter[];
           };

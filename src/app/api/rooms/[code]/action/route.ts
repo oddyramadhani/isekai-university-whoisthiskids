@@ -750,6 +750,12 @@ export async function POST(
           }
 
           const msgId = `msg_${crypto.randomUUID()}`;
+          const scoreTag =
+            reward.points > 0
+              ? ` · +${reward.points} pt`
+              : reward.reason
+                ? ` · ${reward.reason}`
+                : "";
           await sql`
             INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
             VALUES (
@@ -757,7 +763,7 @@ export async function POST(
               ${code},
               ${me.id},
               'system',
-              ${`${me.nickname} berhasil membuka segel identitasnya (Juara #${nextRank})!`}
+              ${`${me.nickname} berhasil membuka segel identitasnya (Juara #${nextRank}${scoreTag})!`}
             )
           `;
 
