@@ -31,7 +31,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     org: "Hololive",
     suborgRegex: /indonesia/i,
     minSubs: 0,
-    maxPages: 2,
+    maxPages: 3,
     description: "Seluruh generasi Hololive ID (Gen 1–3) langsung dari Holodex.",
   },
   {
@@ -40,7 +40,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "MAHA5",
     org: "MAHA5",
     minSubs: 0,
-    maxPages: 1,
+    maxPages: 2,
     description: "Agensi VTuber lokal Indonesia (Andi Adinata, Alia Adelia, dll.).",
   },
   {
@@ -49,7 +49,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "AKA Virtual",
     org: "AKA Virtual",
     minSubs: 0,
-    maxPages: 1,
+    maxPages: 2,
     description: "Talent AKA Virtual Indonesia & internasional di Holodex.",
   },
   {
@@ -58,7 +58,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "Re:Memories",
     org: "Re:Memories",
     minSubs: 0,
-    maxPages: 1,
+    maxPages: 2,
     description: "Agensi VTuber lokal Re:Memories (Elaine, Evelyn, Lily, dll.).",
   },
   {
@@ -67,7 +67,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "Hololive All",
     org: "Hololive",
     minSubs: 50_000,
-    maxPages: 2,
+    maxPages: 3,
     description: "Hololive JP, EN, ID, DEV_IS, dan HOLOSTARS terpopuler.",
   },
   {
@@ -76,7 +76,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "NIJISANJI",
     org: "Nijisanji",
     minSubs: 50_000,
-    maxPages: 3,
+    maxPages: 4,
     description: "NIJISANJI JP, EN, dan eks-NIJISANJI ID terpopuler.",
   },
   {
@@ -112,7 +112,7 @@ export const VTUBER_SOURCES: VtuberSourceMeta[] = [
     label: "Independents Top",
     org: "Independents",
     minSubs: 150_000,
-    maxPages: 2,
+    maxPages: 3,
     description: "VTuber indie populer di atas 150 ribu subscriber (global & ID).",
   },
 ];
@@ -205,22 +205,41 @@ export async function fetchHolodexVtuberCharacters(
   }
 
   const rawChannels: HolodexChannel[] = [];
-  const PAGE_SIZE = 100;
+  const PAGE_SIZE = 50;
+  let useSortParam = true;
 
   for (let page = 0; page < meta.maxPages; page++) {
-    const params = new URLSearchParams({
-      type: "vtuber",
-      org: meta.org,
-      sort: "subcount",
-      order: "desc",
-      limit: String(PAGE_SIZE),
-      offset: String(page * PAGE_SIZE),
-    });
+    const buildParams = (withSort: boolean) => {
+      const p = new URLSearchParams({
+        type: "vtuber",
+        org: meta.org,
+        limit: String(PAGE_SIZE),
+        offset: String(page * PAGE_SIZE),
+      });
+      if (withSort) {
+        p.set("sort", "subscriber_count");
+        p.set("order", "desc");
+      }
+      return p;
+    };
 
-    const res = await fetch(`${HOLODEX_ENDPOINT}?${params.toString()}`, {
-      headers,
-      cache: "no-store",
-    });
+    let res = await fetch(
+      `${HOLODEX_ENDPOINT}?${buildParams(useSortParam).toString()}`,
+      { headers, cache: "no-store" }
+    );
+
+    // Fallback if sort column is rejected by Holodex API
+    if (
+      useSortParam &&
+      (res.status === 400 || res.status === 500) &&
+      page === 0
+    ) {
+      useSortParam = false;
+      res = await fetch(`${HOLODEX_ENDPOINT}?${buildParams(false).toString()}`, {
+        headers,
+        cache: "no-store",
+      });
+    }
 
     if (res.status === 401 || res.status === 403) {
       throw new Error(
@@ -229,8 +248,10 @@ export async function fetchHolodexVtuberCharacters(
     }
     if (!res.ok) {
       if (page === 0) {
+        const detail = await res.text().catch(() => "");
+        const snippet = detail.replace(/\s+/g, " ").trim().slice(0, 120);
         throw new Error(
-          `Holodex API merespon status ${res.status}. Pastikan API key valid dan coba lagi.`
+          `Holodex API merespon status ${res.status}${snippet ? `: ${snippet}` : "."}`
         );
       }
       break;
@@ -241,6 +262,12 @@ export async function fetchHolodexVtuberCharacters(
     rawChannels.push(...batch);
     if (batch.length < PAGE_SIZE) break;
   }
+
+  rawChannels.sort(
+    (a, b) =>
+      (Number(b.subscriber_count ?? 0) || 0) -
+      (Number(a.subscriber_count ?? 0) || 0)
+  );
 
   const mapped: Array<PreviewCharacter & { externalId: string; role?: string }> =
     [];
