@@ -3,9 +3,16 @@ import type { PreviewCharacter } from "@/data/preview-data";
 export type GameSourceId =
   | "genshin"
   | "hsr"
+  | "zzz"
+  | "hi3"
+  | "uma-musume"
+  | "azur-lane"
+  | "arknights"
+  | "endfield"
   | "blue-archive"
   | "fgo"
-  | "arknights";
+  | "wuwa"
+  | "pjsk";
 
 export interface GameCandidate extends PreviewCharacter {
   externalId: string;
@@ -15,38 +22,98 @@ export interface GameCandidate extends PreviewCharacter {
 export const GAME_SOURCES: Array<{
   id: GameSourceId;
   label: string;
+  group: "HoYoverse" | "Arknights" | "Anime-Adapted & Gacha";
   provider: string;
   description: string;
+  variantLabel?: string;
 }> = [
   {
     id: "genshin",
     label: "Genshin Impact",
+    group: "HoYoverse",
     provider: "Project Amber / Yatta",
-    description: "100+ karakter playable lengkap dengan Gacha Splash Art, Elemen & Region.",
+    description: "120+ karakter playable lengkap dengan Gacha Splash Art, Elemen & Region.",
   },
   {
     id: "hsr",
     label: "Honkai: Star Rail",
+    group: "HoYoverse",
     provider: "StarRailRes",
-    description: "65+ karakter playable lengkap dengan Portrait penuh, Path & Elemen.",
+    description: "85+ karakter playable lengkap dengan Portrait penuh, Path & Elemen.",
   },
   {
-    id: "blue-archive",
-    label: "Blue Archive",
-    provider: "SchaleDB",
-    description: "200+ murid lengkap dengan Portrait resmi, Akademi, Senjata & Bio.",
+    id: "zzz",
+    label: "Zenless Zone Zero",
+    group: "HoYoverse",
+    provider: "Hakushin Data + Enka",
+    description: "60+ Agent New Eridu lengkap dengan Portrait resmi, Elemen & Bio.",
   },
   {
-    id: "fgo",
-    label: "Fate/Grand Order",
-    provider: "Atlas Academy API",
-    description: "400+ Servant lengkap dengan Saint Graph penuh & Class.",
+    id: "hi3",
+    label: "Honkai Impact 3rd",
+    group: "HoYoverse",
+    provider: "Honkai Multi-Archive",
+    description: "Valkyrie & Flame-Chasers ikonik (Kiana, Mei, Bronya, Elysia, Fu Hua, dll).",
   },
   {
     id: "arknights",
     label: "Arknights",
+    group: "Arknights",
     provider: "ArknightsGameData + Aceship",
-    description: "300+ Operator lengkap dengan Portrait resmi, Class & Lore.",
+    description: "300+ Operator Rhodes Island lengkap dengan Portrait resmi & Class.",
+    variantLabel: "Sertakan operator bintang 1 sampai 4",
+  },
+  {
+    id: "endfield",
+    label: "Arknights: Endfield",
+    group: "Arknights",
+    provider: "Endfield Wiki.gg API",
+    description: "Operator Talos-II (Perlica, Chen Qianyu, Ember, Avywenna, dll) + Portrait.",
+  },
+  {
+    id: "uma-musume",
+    label: "Uma Musume: Pretty Derby",
+    group: "Anime-Adapted & Gacha",
+    provider: "Umapyoi API",
+    description: "170+ karakter Uma Musume lengkap (jauh lebih lengkap dari adaptasi anime).",
+  },
+  {
+    id: "azur-lane",
+    label: "Azur Lane",
+    group: "Anime-Adapted & Gacha",
+    provider: "AzurAPI",
+    description: "600+ Shipgirl lengkap dengan Full-Art resmi, Faksi & Kelas kapal.",
+    variantLabel: "Sertakan rarity Elite, Rare, dan Normal (600+ shipgirl)",
+  },
+  {
+    id: "blue-archive",
+    label: "Blue Archive",
+    group: "Anime-Adapted & Gacha",
+    provider: "SchaleDB",
+    description: "200+ murid Kivotos lengkap dengan Portrait resmi, Akademi & Bio.",
+    variantLabel: "Sertakan variasi kostum alt / swimsuit",
+  },
+  {
+    id: "fgo",
+    label: "Fate/Grand Order",
+    group: "Anime-Adapted & Gacha",
+    provider: "Atlas Academy API",
+    description: "400+ Servant lengkap dengan Saint Graph penuh & Class.",
+    variantLabel: "Sertakan variasi kostum alt / swimsuit",
+  },
+  {
+    id: "wuwa",
+    label: "Wuthering Waves",
+    group: "Anime-Adapted & Gacha",
+    provider: "Encore.moe API",
+    description: "60+ Resonator lengkap dengan Portrait resmi, Elemen & Rarity.",
+  },
+  {
+    id: "pjsk",
+    label: "Project SEKAI",
+    group: "Anime-Adapted & Gacha",
+    provider: "Sekai Master DB",
+    description: "26 karakter Virtual Singer & seluruh 5 unit Colorful Stage + Portrait.",
   },
 ];
 
@@ -454,6 +521,569 @@ async function fetchArknights(
   return { label: "Arknights (ArknightsGameData)", characters: list };
 }
 
+const ZZZ_ELEMENTS: Record<number, { label: string; tone: string }> = {
+  200: { label: "Physical", tone: "#D6DCEB" },
+  201: { label: "Fire", tone: "#F26D7D" },
+  202: { label: "Ice", tone: "#68B5F0" },
+  203: { label: "Electric", tone: "#B39DF2" },
+  205: { label: "Ether", tone: "#41DFB3" },
+};
+
+const ZZZ_SPECIALTIES: Record<number, string> = {
+  1: "Attack",
+  2: "Stun",
+  3: "Anomaly",
+  4: "Support",
+  5: "Defense",
+  6: "Rupture",
+};
+
+async function fetchZenlessZoneZero(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const res = await fetch(
+    "https://raw.githubusercontent.com/Genshin-Optimizer/zzz-hakushin-data/master/character.json",
+    { headers: { "User-Agent": "IsekaiUniversity/1.0" } }
+  );
+  if (!res.ok) throw new Error(`ZZZ Data HTTP ${res.status}`);
+  const json = (await res.json()) as Record<
+    string,
+    {
+      code?: string;
+      EN?: string;
+      JA?: string;
+      rank?: number;
+      type?: number;
+      element?: number;
+      icon?: string;
+      desc?: string;
+    }
+  >;
+
+  const seen = new Set<string>();
+  const list: GameCandidate[] = [];
+
+  for (const [id, item] of Object.entries(json)) {
+    const rawName = (item.EN || item.code || "").trim();
+    if (!rawName || !item.icon) continue;
+    if (seen.has(rawName.toLowerCase())) continue;
+    seen.add(rawName.toLowerCase());
+
+    const el = ZZZ_ELEMENTS[Number(item.element)] ?? {
+      label: "New Eridu",
+      tone: "#F0C457",
+    };
+    const spec = ZZZ_SPECIALTIES[Number(item.type)] ?? "Agent";
+    const isSRank = Number(item.rank) >= 4;
+    const cleanBio = (item.desc ?? "").replace(/\s+/g, " ").trim();
+    const factSheet = cleanBio
+      ? cleanBio.slice(0, 230) + (cleanBio.length > 230 ? "..." : "")
+      : `${rawName} adalah Agent ${isSRank ? "S-Rank" : "A-Rank"} elemen ${el.label} (${spec}) dari Zenless Zone Zero.`;
+
+    list.push({
+      id: `zzz-${id}`,
+      externalId: id,
+      name: rawName,
+      aliases: buildNameAliases(rawName, [item.code ?? "", item.JA ?? ""]),
+      origin: "Zenless Zone Zero",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: rawName.charAt(0).toUpperCase(),
+      traits: [el.label, spec, isSRank ? "S-Rank" : "A-Rank"],
+      factSheet,
+      crestTone: el.tone,
+      previewRating: isSRank ? 92 : 86,
+      imageUrl: `https://enka.network/ui/zzz/${item.icon}.png`,
+      role: isSRank ? "S-RANK" : "A-RANK",
+    });
+  }
+
+  list.sort(
+    (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
+  );
+  return { label: "Zenless Zone Zero (Hakushin + Enka)", characters: list };
+}
+
+async function fetchHonkaiImpact3rd(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const query = `
+    query ($search: String) {
+      Page(page: 1, perPage: 12) {
+        media(search: $search, sort: [POPULARITY_DESC]) {
+          id
+          title { romaji english }
+          characters(perPage: 25, sort: [FAVOURITES_DESC]) {
+            nodes {
+              id
+              name { full native alternative }
+              image { large }
+              description(asHtml: false)
+              favourites
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const searchTerms = ["Honkai Impact", "Houkai 3rd"];
+  const seenIds = new Set<number>();
+  const seenNames = new Set<string>();
+  const list: GameCandidate[] = [];
+
+  for (const term of searchTerms) {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables: { search: term } }),
+    });
+    if (!res.ok) continue;
+    const json = (await res.json()) as {
+      data?: {
+        Page?: {
+          media?: Array<{
+            characters?: {
+              nodes?: Array<{
+                id: number;
+                name?: { full?: string; native?: string; alternative?: string[] };
+                image?: { large?: string };
+                description?: string;
+                favourites?: number;
+              }>;
+            };
+          }>;
+        };
+      };
+    };
+
+    for (const m of json.data?.Page?.media ?? []) {
+      for (const node of m.characters?.nodes ?? []) {
+        if (!node.id || seenIds.has(node.id)) continue;
+        const name = node.name?.full?.trim();
+        const img = node.image?.large;
+        if (!name || !img || img.includes("default.jpg")) continue;
+        if (seenNames.has(name.toLowerCase())) continue;
+        seenIds.add(node.id);
+        seenNames.add(name.toLowerCase());
+
+        const fav = Number(node.favourites) || 0;
+        const desc = (node.description ?? "")
+          .replace(/~!([\s\S]*?)!~/g, "")
+          .replace(/__|\*\*|__|[_*`~#]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        const factSheet = desc
+          ? desc.slice(0, 230) + (desc.length > 230 ? "..." : "")
+          : `${name} adalah Valkyrie / karakter utama dari Honkai Impact 3rd.`;
+
+        list.push({
+          id: `hi3-${node.id}`,
+          externalId: String(node.id),
+          name,
+          aliases: buildNameAliases(name, [
+            node.name?.native ?? "",
+            ...(node.name?.alternative ?? []),
+          ]),
+          origin: "Honkai Impact 3rd",
+          mediaType: "Game",
+          category: "game-anime",
+          categoryLabel: "Game Anime Style",
+          kanjiMark: name.charAt(0).toUpperCase(),
+          traits: ["Valkyrie", "HoYoverse", "HI3"],
+          factSheet,
+          crestTone: "#B39DF2",
+          previewRating: fav >= 500 ? 93 : fav >= 100 ? 88 : 83,
+          imageUrl: img,
+          role: fav >= 200 ? "MAIN" : "VALKYRIE",
+        });
+      }
+    }
+  }
+
+  list.sort(
+    (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
+  );
+  return { label: "Honkai Impact 3rd (Multi-Archive)", characters: list };
+}
+
+async function fetchUmaMusume(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const res = await fetch("https://umapyoi.net/api/v1/character/list", {
+    headers: { "User-Agent": "IsekaiUniversity/1.0" },
+  });
+  if (!res.ok) throw new Error(`Umapyoi API HTTP ${res.status}`);
+  const rows = (await res.json()) as Array<{
+    id: number;
+    game_id?: number;
+    name_en?: string;
+    name_jp?: string;
+    category_label_en?: string;
+    color_main?: string;
+    height?: number;
+    birth_month?: number;
+    birth_day?: number;
+    thumb_img?: string;
+  }>;
+
+  const seen = new Set<string>();
+  const list: GameCandidate[] = [];
+
+  for (const u of rows) {
+    const cleanName = (u.name_en || "").trim();
+    if (!cleanName || !u.thumb_img) continue;
+    if (seen.has(cleanName.toLowerCase())) continue;
+    seen.add(cleanName.toLowerCase());
+
+    const catLabel = (u.category_label_en || "Umamusume").trim();
+    const isMainUma = /uma/i.test(catLabel);
+    const tone =
+      u.color_main && /^#[0-9a-fA-F]{6}$/.test(u.color_main)
+        ? u.color_main
+        : "#F28FB0";
+    const bday =
+      u.birth_month && u.birth_day ? `${u.birth_day}/${u.birth_month}` : null;
+
+    list.push({
+      id: `uma-${u.game_id ?? u.id}`,
+      externalId: String(u.game_id ?? u.id),
+      name: cleanName,
+      aliases: buildNameAliases(cleanName, [u.name_jp ?? ""]),
+      origin: "Uma Musume: Pretty Derby",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: cleanName.charAt(0).toUpperCase(),
+      traits: [
+        catLabel,
+        "Tracen Academy",
+        bday ? `Lahir ${bday}` : "Pretty Derby",
+      ],
+      factSheet: `${cleanName}${u.name_jp ? ` (${u.name_jp})` : ""} adalah karakter ${catLabel} dari game & anime Uma Musume: Pretty Derby${u.height ? ` dengan tinggi ${u.height} cm` : ""}.`,
+      crestTone: tone,
+      previewRating: isMainUma ? 90 : 84,
+      imageUrl: u.thumb_img,
+      role: isMainUma ? "UMAMUSUME" : catLabel.toUpperCase(),
+    });
+  }
+
+  list.sort(
+    (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
+  );
+  return { label: "Uma Musume: Pretty Derby (Umapyoi)", characters: list };
+}
+
+async function fetchAzurLane(
+  includeAllRarity: boolean
+): Promise<{ label: string; characters: GameCandidate[] }> {
+  const res = await fetch(
+    "https://raw.githubusercontent.com/AzurAPI/azurapi-js-setup/master/ships.json",
+    { headers: { "User-Agent": "IsekaiUniversity/1.0" } }
+  );
+  if (!res.ok) throw new Error(`AzurAPI HTTP ${res.status}`);
+  const ships = (await res.json()) as Array<{
+    id?: string;
+    names?: { en?: string; jp?: string; code?: string };
+    nationality?: string;
+    hullType?: string;
+    rarity?: string;
+    thumbnail?: string;
+    skins?: Array<{ image?: string }>;
+  }>;
+
+  const highRarity = new Set([
+    "Ultra Rare",
+    "Decisive",
+    "Super Rare",
+    "Priority",
+  ]);
+  const seen = new Set<string>();
+  const list: GameCandidate[] = [];
+
+  for (const s of ships) {
+    const cleanName = (s.names?.en || s.names?.code || "").trim();
+    const imgUrl = s.skins?.[0]?.image || s.thumbnail;
+    if (!s.id || !cleanName || !imgUrl) continue;
+    const rarity = (s.rarity || "Super Rare").trim();
+    if (!includeAllRarity && !highRarity.has(rarity)) continue;
+    if (seen.has(cleanName.toLowerCase())) continue;
+    seen.add(cleanName.toLowerCase());
+
+    const faction = s.nationality || "Azur Lane";
+    const hull = s.hullType || "Shipgirl";
+    const isTop = rarity === "Ultra Rare" || rarity === "Decisive";
+
+    list.push({
+      id: `al-${s.id.replace(/[^a-zA-Z0-9_-]/g, "")}`,
+      externalId: s.id,
+      name: cleanName,
+      aliases: buildNameAliases(cleanName, [s.names?.jp ?? ""]),
+      origin: "Azur Lane",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: cleanName.charAt(0).toUpperCase(),
+      traits: [faction, hull, rarity],
+      factSheet: `${cleanName} adalah Shipgirl kelas ${hull} (${rarity}) dari faksi ${faction} di Azur Lane.`,
+      crestTone: isTop ? "#F0C457" : "#68B5F0",
+      previewRating: isTop ? 93 : rarity === "Super Rare" || rarity === "Priority" ? 89 : 82,
+      imageUrl: imgUrl,
+      role: rarity.toUpperCase(),
+    });
+  }
+
+  list.sort(
+    (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
+  );
+  return { label: "Azur Lane (AzurAPI)", characters: list };
+}
+
+async function fetchArknightsEndfield(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const base = "https://endfield.wiki.gg/api.php";
+  const catRes = await fetch(
+    `${base}?action=query&generator=categorymembers&gcmtitle=Category:Operators&gcmlimit=100&gcmnamespace=0&prop=extracts&exintro=1&explaintext=1&exsentences=2&format=json`,
+    { headers: { "User-Agent": "IsekaiUniversity/1.0" } }
+  );
+  if (!catRes.ok) throw new Error(`Endfield Wiki HTTP ${catRes.status}`);
+  const catJson = (await catRes.json()) as {
+    query?: {
+      pages?: Record<
+        string,
+        { pageid?: number; title?: string; extract?: string }
+      >;
+    };
+  };
+
+  const pages = Object.values(catJson.query?.pages ?? []).filter(
+    (p) => p.title && !/^Operators?$/i.test(p.title)
+  );
+
+  // Batch-resolve official full-art portraits (File:<Name>.png with File:<Name>_icon.png fallback)
+  const imageMap = new Map<string, string>();
+  const batchSize = 20;
+  for (let i = 0; i < pages.length; i += batchSize) {
+    const slice = pages.slice(i, i + batchSize);
+    const titles = slice
+      .flatMap((p) => [`File:${p.title}.png`, `File:${p.title} icon.png`])
+      .join("|");
+    const imgRes = await fetch(
+      `${base}?action=query&titles=${encodeURIComponent(titles)}&prop=imageinfo&iiprop=url&format=json`,
+      { headers: { "User-Agent": "IsekaiUniversity/1.0" } }
+    );
+    if (!imgRes.ok) continue;
+    const imgJson = (await imgRes.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          { title?: string; imageinfo?: Array<{ url?: string }> }
+        >;
+      };
+    };
+    for (const ip of Object.values(imgJson.query?.pages ?? {})) {
+      const url = ip.imageinfo?.[0]?.url;
+      if (!ip.title || !url) continue;
+      const cleanTitle = ip.title
+        .replace(/^File:/i, "")
+        .replace(/\.png$/i, "");
+      const isIcon = / icon$/i.test(cleanTitle);
+      const baseName = cleanTitle.replace(/ icon$/i, "").toLowerCase();
+      if (!isIcon || !imageMap.has(baseName)) {
+        imageMap.set(baseName, url);
+      }
+    }
+  }
+
+  const list: GameCandidate[] = [];
+  for (const p of pages) {
+    const name = p.title?.trim();
+    if (!name) continue;
+    const imgUrl = imageMap.get(name.toLowerCase());
+    if (!imgUrl) continue;
+
+    const extract = (p.extract ?? "").replace(/\s+/g, " ").trim();
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    list.push({
+      id: `ef-${slug}`,
+      externalId: String(p.pageid ?? slug),
+      name,
+      aliases: buildNameAliases(name),
+      origin: "Arknights: Endfield",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: name.charAt(0).toUpperCase(),
+      traits: ["Operator", "Endfield Industries", "Talos-II"],
+      factSheet: extract
+        ? extract.slice(0, 230) + (extract.length > 230 ? "..." : "")
+        : `${name} adalah Operator Endfield Industries di planet Talos-II dari Arknights: Endfield.`,
+      crestTone: "#F0C457",
+      previewRating: 91,
+      imageUrl: imgUrl,
+      role: "OPERATOR",
+    });
+  }
+
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return { label: "Arknights: Endfield (Wiki.gg)", characters: list };
+}
+
+const WUWA_TONES: Record<string, string> = {
+  Aero: "#41DFB3",
+  Fusion: "#F26D7D",
+  Glacio: "#68B5F0",
+  Electro: "#B39DF2",
+  Havoc: "#F28FB0",
+  Spectro: "#F0C457",
+};
+
+async function fetchWutheringWaves(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const res = await fetch("https://api.encore.moe/en/character", {
+    headers: { "User-Agent": "IsekaiUniversity/1.0" },
+  });
+  if (!res.ok) throw new Error(`Encore.moe HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    roleList?: Array<{
+      Id: number;
+      Name?: string;
+      QualityId?: number;
+      Element?: { Name?: string };
+      RoleHeadIcon?: string;
+    }>;
+  };
+
+  const seen = new Set<string>();
+  const list: GameCandidate[] = [];
+
+  for (const r of json.roleList ?? []) {
+    const cleanName = (r.Name || "").trim();
+    if (!cleanName || !r.RoleHeadIcon) continue;
+    if (seen.has(cleanName.toLowerCase())) continue;
+    seen.add(cleanName.toLowerCase());
+
+    const el = r.Element?.Name || "Solaris-3";
+    const isFiveStar = Number(r.QualityId) >= 5;
+
+    list.push({
+      id: `ww-${r.Id}`,
+      externalId: String(r.Id),
+      name: cleanName,
+      aliases: buildNameAliases(cleanName),
+      origin: "Wuthering Waves",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: cleanName.charAt(0).toUpperCase(),
+      traits: [el, isFiveStar ? "5★ Resonator" : "4★ Resonator", "WuWa"],
+      factSheet: `${cleanName} adalah Resonator ${isFiveStar ? "5★" : "4★"} atribut ${el} dari Wuthering Waves.`,
+      crestTone: WUWA_TONES[el] ?? "#68B5F0",
+      previewRating: isFiveStar ? 92 : 86,
+      imageUrl: r.RoleHeadIcon,
+      role: isFiveStar ? "5-STAR" : "4-STAR",
+    });
+  }
+
+  list.sort(
+    (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
+  );
+  return { label: "Wuthering Waves (Encore.moe)", characters: list };
+}
+
+const PJSK_UNITS: Record<string, { label: string; tone: string }> = {
+  piapro: { label: "VIRTUAL SINGER", tone: "#41DFB3" },
+  light_sound: { label: "Leo/need", tone: "#68B5F0" },
+  idol: { label: "MORE MORE JUMP!", tone: "#41DFB3" },
+  street: { label: "Vivid BAD SQUAD", tone: "#F26D7D" },
+  theme_park: { label: "Wonderlands×Showtime", tone: "#F0C457" },
+  school_refusal: { label: "Nightcord at 25:00", tone: "#B39DF2" },
+};
+
+async function fetchProjectSekai(): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const [charRes, cardRes] = await Promise.all([
+    fetch(
+      "https://sekai-world.github.io/sekai-master-db-en-diff/gameCharacters.json"
+    ),
+    fetch("https://sekai-world.github.io/sekai-master-db-en-diff/cards.json"),
+  ]);
+  if (!charRes.ok || !cardRes.ok) {
+    throw new Error(`Sekai DB HTTP ${charRes.status}/${cardRes.status}`);
+  }
+  const chars = (await charRes.json()) as Array<{
+    id: number;
+    firstName?: string;
+    givenName?: string;
+    unit?: string;
+  }>;
+  const cards = (await cardRes.json()) as Array<{
+    characterId: number;
+    assetbundleName?: string;
+    cardRarityType?: string;
+  }>;
+
+  // Pick a crisp 4★ (or first available) card portrait per character
+  const cardByChar = new Map<number, string>();
+  for (const card of cards) {
+    if (!card.characterId || !card.assetbundleName) continue;
+    const isFour = card.cardRarityType === "rarity_4";
+    if (!cardByChar.has(card.characterId) || isFour) {
+      if (!cardByChar.has(card.characterId)) {
+        cardByChar.set(card.characterId, card.assetbundleName);
+      }
+    }
+  }
+
+  const list: GameCandidate[] = [];
+  for (const ch of chars) {
+    const fullName = [ch.firstName, ch.givenName].filter(Boolean).join(" ").trim();
+    const asset = cardByChar.get(ch.id);
+    if (!fullName || !asset) continue;
+    const unitInfo = PJSK_UNITS[ch.unit ?? ""] ?? {
+      label: "Colorful Stage",
+      tone: "#41DFB3",
+    };
+
+    list.push({
+      id: `pjsk-${ch.id}`,
+      externalId: String(ch.id),
+      name: fullName,
+      aliases: buildNameAliases(fullName, [ch.givenName ?? ""]),
+      origin: "Project SEKAI",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: fullName.charAt(0).toUpperCase(),
+      traits: [unitInfo.label, "Rhythm Game", "SEKAI"],
+      factSheet: `${fullName} adalah anggota unit ${unitInfo.label} dari Project SEKAI: Colorful Stage!`,
+      crestTone: unitInfo.tone,
+      previewRating: ch.unit === "piapro" ? 93 : 89,
+      imageUrl: `https://storage.sekai.best/sekai-jp-assets/thumbnail/chara/${asset}_normal.webp`,
+      role: unitInfo.label.toUpperCase(),
+    });
+  }
+
+  return { label: "Project SEKAI (Sekai Master DB)", characters: list };
+}
+
 export async function fetchDedicatedGameCharacters(
   gameId: GameSourceId,
   includeExtraVariants = false
@@ -463,11 +1093,25 @@ export async function fetchDedicatedGameCharacters(
       return fetchGenshinImpact();
     case "hsr":
       return fetchHonkaiStarRail();
+    case "zzz":
+      return fetchZenlessZoneZero();
+    case "hi3":
+      return fetchHonkaiImpact3rd();
+    case "uma-musume":
+      return fetchUmaMusume();
+    case "azur-lane":
+      return fetchAzurLane(includeExtraVariants);
     case "blue-archive":
       return fetchBlueArchive(includeExtraVariants);
     case "fgo":
       return fetchFateGrandOrder(includeExtraVariants);
     case "arknights":
       return fetchArknights(includeExtraVariants);
+    case "endfield":
+      return fetchArknightsEndfield();
+    case "wuwa":
+      return fetchWutheringWaves();
+    case "pjsk":
+      return fetchProjectSekai();
   }
 }

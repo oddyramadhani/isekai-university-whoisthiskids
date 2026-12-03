@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSql, invalidateCharacterCache } from "@/lib/db";
 import {
   fetchDedicatedGameCharacters,
+  GAME_SOURCES,
   type GameSourceId,
 } from "@/lib/game-adapters";
 import type { CategoryId, MediaType, PreviewCharacter } from "@/data/preview-data";
@@ -62,8 +63,11 @@ const GAME_PATTERNS = [
   /honkai/i,
   /star rail/i,
   /arknights/i,
+  /endfield/i,
   /wuthering waves/i,
   /zenless zone zero/i,
+  /project sekai/i,
+  /girls'? frontline/i,
   /fate\//i,
   /persona/i,
   /uma\s*musume/i,
@@ -523,13 +527,7 @@ export async function POST(request: NextRequest) {
     let nextPage: number | null = null;
 
     if (mode === "game") {
-      const validGames = new Set<GameSourceId>([
-        "genshin",
-        "hsr",
-        "blue-archive",
-        "fgo",
-        "arknights",
-      ]);
+      const validGames = new Set<GameSourceId>(GAME_SOURCES.map((g) => g.id));
       const gameId = body.gameId;
       if (!gameId || !validGames.has(gameId)) {
         return NextResponse.json(

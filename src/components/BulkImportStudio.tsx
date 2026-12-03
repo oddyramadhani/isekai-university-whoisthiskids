@@ -388,56 +388,75 @@ export default function BulkImportStudio({
 
           <form onSubmit={handlePreviewFetch} className="mt-5 space-y-3.5">
             {sourceMode === "game" ? (
-              <div className="space-y-3.5">
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-                  {GAME_SOURCES.map((game) => {
-                    const active = selectedGame === game.id;
-                    return (
-                      <button
-                        key={game.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setSelectedGame(game.id)}
-                        className={`rounded-2xl p-3.5 text-left transition-all ${
-                          active
-                            ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                            : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
-                        }`}
-                      >
-                        <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
-                          {game.label}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
-                          {game.provider}
-                        </p>
-                        <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
-                          {game.description}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="space-y-4">
+                {(
+                  [
+                    "HoYoverse",
+                    "Arknights",
+                    "Anime-Adapted & Gacha",
+                  ] as const
+                ).map((groupName) => {
+                  const groupGames = GAME_SOURCES.filter(
+                    (g) => g.group === groupName
+                  );
+                  return (
+                    <div key={groupName} className="space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                        {groupName}
+                      </p>
+                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                        {groupGames.map((game) => {
+                          const active = selectedGame === game.id;
+                          return (
+                            <button
+                              key={game.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setSelectedGame(game.id)}
+                              className={`rounded-2xl p-3.5 text-left transition-all ${
+                                active
+                                  ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
+                                  : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
+                              }`}
+                            >
+                              <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                                {game.label}
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
+                                {game.provider}
+                              </p>
+                              <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
+                                {game.description}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  {selectedGame === "blue-archive" ||
-                  selectedGame === "fgo" ||
-                  selectedGame === "arknights" ? (
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
-                      <input
-                        type="checkbox"
-                        checked={includeVariants}
-                        onChange={(e) => setIncludeVariants(e.target.checked)}
-                        className="h-4 w-4 accent-[#F0C457]"
-                      />
-                      {selectedGame === "arknights"
-                        ? "Sertakan operator bintang 1 sampai 4"
-                        : "Sertakan variasi kostum alt / swimsuit"}
-                    </label>
-                  ) : (
-                    <span className="text-xs text-[#C4CADB]">
-                      Menarik seluruh karakter playable beserta portrait resminya.
-                    </span>
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  {(() => {
+                    const activeGame = GAME_SOURCES.find(
+                      (g) => g.id === selectedGame
+                    );
+                    return activeGame?.variantLabel ? (
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                        <input
+                          type="checkbox"
+                          checked={includeVariants}
+                          onChange={(e) => setIncludeVariants(e.target.checked)}
+                          className="h-4 w-4 accent-[#F0C457]"
+                        />
+                        {activeGame.variantLabel}
+                      </label>
+                    ) : (
+                      <span className="text-xs text-[#C4CADB]">
+                        Menarik seluruh karakter playable beserta portrait resminya.
+                      </span>
+                    );
+                  })()}
 
                   <button
                     type="submit"
