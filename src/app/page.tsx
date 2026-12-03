@@ -4,6 +4,7 @@ import PreviewApp, {
 } from "@/components/PreviewApp";
 import { getCurrentUser } from "@/lib/auth";
 import { getCachedDbCharacters, getSql } from "@/lib/db";
+import { extractRecentMatches } from "@/lib/room-helpers";
 import type { PreviewCharacter } from "@/data/preview-data";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,9 @@ export default async function HomePage() {
           wins: user.wins,
           points: user.points,
           oshiCharacters,
+          recentMatches: extractRecentMatches(
+            user.profileConfig as Record<string, unknown> | undefined
+          ),
         }
       : null;
 

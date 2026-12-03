@@ -32,6 +32,17 @@ interface LiveProfilePayload {
   wins: number;
   points: number;
   oshiCharacters: PreviewCharacter[];
+  recentMatches?: Array<{
+    id: string;
+    roomCode: string;
+    characterName: string;
+    characterOrigin: string;
+    characterImageUrl?: string;
+    rank: number | null;
+    points: number;
+    outcome: "won" | "forfeit" | "eliminated";
+    playedAt: string;
+  }>;
 }
 
 function hydrateProfileConfig(
@@ -236,6 +247,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             canEdit={liveIsOwner}
             catalog={liveCatalog}
             oshiCharactersOverride={liveProfile.oshiCharacters}
+            recentMatches={liveProfile.recentMatches}
             config={draftConfig}
             onOpenStudio={liveIsOwner ? () => setStudioOpen(true) : undefined}
             onToggleDiscord={liveIsOwner ? handleLiveLogout : undefined}

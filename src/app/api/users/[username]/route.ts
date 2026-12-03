@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
+import { extractRecentMatches } from "@/lib/room-helpers";
 
 export async function GET(
   _request: NextRequest,
@@ -74,6 +75,7 @@ export async function GET(
         wins: Number(row.wins) || 0,
         points: Number(row.points) || 0,
         oshiCharacters,
+        recentMatches: extractRecentMatches(row.profile_config),
       },
     });
   } catch {

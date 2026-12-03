@@ -3,6 +3,9 @@ import test from "node:test";
 import {
   buildCircularAssignments,
   evaluateRankedReward,
+  extractRecentMatches,
+  normalizeAllowedCategories,
+  prependRecentMatch,
   sanitizeProfileConfigPayload,
   type RankedRewardInput,
 } from "./room-helpers.ts";
@@ -117,4 +120,51 @@ test("evaluateRankedReward blocks GB loopholes: guest opponent, same IP, fast fi
     ).points,
     0
   );
+});
+
+test("normalizeAllowedCategories deduplicates valid packs and collapses full selection to unrestricted", () => {
+  assert.deepEqual(
+    normalizeAllowedCategories(["anime-japan", "anime-japan", "invalid"]),
+    ["anime-japan"]
+  );
+  assert.deepEqual(
+    normalizeAllowedCategories(["anime-japan", "game-anime", "vtuber"]),
+    []
+  );
+});
+
+test("extractRecentMatches and prependRecentMatch keep max 10 safe HTTPS entries", () => {
+  const initial = extractRecentMatches({
+    _recentMatches: [
+      {
+        id: "m1",
+        roomCode: "ISU-1234",
+        characterName: "Frieren",
+        characterOrigin: "Frieren",
+        characterImageUrl: "javascript:alert(1)",
+        rank: 1,
+        points: 100,
+        outcome: "won",
+        playedAt: "2026-12-03T10:00:00.000Z",
+      },
+    ],
+  });
+  assert.equal(initial.length, 1);
+  assert.equal(initial[0].characterImageUrl, undefined);
+
+  let list = initial;
+  for (let i = 2; i <= 12; i++) {
+    list = prependRecentMatch(list, {
+      id: `m${i}`,
+      roomCode: "ISU-9999",
+      characterName: `Char ${i}`,
+      characterOrigin: "Series",
+      rank: 1,
+      points: 100,
+      outcome: "won",
+      playedAt: "2026-12-03T10:05:00.000Z",
+    });
+  }
+  assert.equal(list.length, 10);
+  assert.equal(list[0].id, "m12");
 });

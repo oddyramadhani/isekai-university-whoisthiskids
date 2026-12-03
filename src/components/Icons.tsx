@@ -361,3 +361,34 @@ export function HelpGuideIcon({ className = "w-4 h-4" }: IconProps) {
     </svg>
   );
 }
+
+export function SoundToggleIcon({
+  className = "w-4 h-4",
+  muted = false,
+}: IconProps & { muted?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M11 5L6.5 9H3.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L11 19V5z" />
+      {muted ? (
+        <>
+          <path d="M16 9.5l5 5" />
+          <path d="M21 9.5l-5 5" />
+        </>
+      ) : (
+        <>
+          <path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4" />
+          <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+        </>
+      )}
+    </svg>
+  );
+}

@@ -302,3 +302,89 @@ export function sanitizeProfileConfigPayload(
     ...(blocks && blocks.length > 0 ? { blocks } : {}),
   };
 }
+
+export const VALID_TURN_TIMERS = [0, 120, 150] as const;
+export const DEFAULT_TURN_TIMER = 120;
+export const VALID_ROOM_CATEGORIES = [
+  "anime-japan",
+  "game-anime",
+  "vtuber",
+] as const;
+export type RoomCategoryPackId = (typeof VALID_ROOM_CATEGORIES)[number];
+
+export function normalizeAllowedCategories(
+  raw: unknown
+): RoomCategoryPackId[] {
+  if (!Array.isArray(raw)) return [];
+  const validSet = new Set<string>(VALID_ROOM_CATEGORIES);
+  const unique = Array.from(
+    new Set(
+      raw.filter((v): v is RoomCategoryPackId => typeof v === "string" && validSet.has(v))
+    )
+  );
+  // All 3 selected is equivalent to unrestricted ("Semua")
+  return unique.length >= VALID_ROOM_CATEGORIES.length ? [] : unique;
+}
+
+export interface RecentMatchEntry {
+  id: string;
+  roomCode: string;
+  characterName: string;
+  characterOrigin: string;
+  characterImageUrl?: string;
+  rank: number | null;
+  points: number;
+  outcome: "won" | "forfeit" | "eliminated";
+  playedAt: string;
+}
+
+export function extractRecentMatches(
+  profileConfig: Record<string, unknown> | null | undefined
+): RecentMatchEntry[] {
+  const raw = profileConfig?._recentMatches;
+  if (!Array.isArray(raw)) return [];
+  const out: RecentMatchEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const characterName =
+      typeof obj.characterName === "string" ? obj.characterName.slice(0, 80) : "";
+    if (!characterName) continue;
+    const outcome =
+      obj.outcome === "won" ||
+      obj.outcome === "forfeit" ||
+      obj.outcome === "eliminated"
+        ? obj.outcome
+        : "won";
+    out.push({
+      id: typeof obj.id === "string" ? obj.id : `m_${out.length}`,
+      roomCode:
+        typeof obj.roomCode === "string" ? obj.roomCode.slice(0, 16) : "",
+      characterName,
+      characterOrigin:
+        typeof obj.characterOrigin === "string"
+          ? obj.characterOrigin.slice(0, 80)
+          : "",
+      characterImageUrl:
+        typeof obj.characterImageUrl === "string"
+          ? sanitizeHttpsUrl(obj.characterImageUrl) ?? undefined
+          : undefined,
+      rank: typeof obj.rank === "number" ? obj.rank : null,
+      points: typeof obj.points === "number" ? obj.points : 0,
+      outcome,
+      playedAt:
+        typeof obj.playedAt === "string"
+          ? obj.playedAt
+          : new Date(0).toISOString(),
+    });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+export function prependRecentMatch(
+  existing: RecentMatchEntry[],
+  entry: RecentMatchEntry
+): RecentMatchEntry[] {
+  return [entry, ...existing.filter((m) => m.id !== entry.id)].slice(0, 10);
+}

@@ -119,6 +119,17 @@ export interface LiveUserDTO {
   wins: number;
   points: number;
   oshiCharacters?: PreviewCharacter[];
+  recentMatches?: Array<{
+    id: string;
+    roomCode: string;
+    characterName: string;
+    characterOrigin: string;
+    characterImageUrl?: string;
+    rank: number | null;
+    points: number;
+    outcome: "won" | "forfeit" | "eliminated";
+    playedAt: string;
+  }>;
 }
 
 export interface LiveLeaderboardRow {
@@ -1845,6 +1856,7 @@ export default function PreviewApp({
             points={userPoints}
             catalog={fullCatalog}
             oshiCharactersOverride={liveUser?.oshiCharacters}
+            recentMatches={liveUser?.recentMatches}
             config={effectiveProfileConfig}
             onOpenStudio={() => setStudioOpen(true)}
             onToggleDiscord={handleToggleDiscordPreview}

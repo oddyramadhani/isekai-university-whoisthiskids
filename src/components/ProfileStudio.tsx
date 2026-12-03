@@ -1202,6 +1202,17 @@ interface UserProfileFullPageProps {
   canEdit?: boolean;
   catalog?: PreviewCharacter[];
   oshiCharactersOverride?: PreviewCharacter[];
+  recentMatches?: Array<{
+    id: string;
+    roomCode: string;
+    characterName: string;
+    characterOrigin: string;
+    characterImageUrl?: string;
+    rank: number | null;
+    points: number;
+    outcome: "won" | "forfeit" | "eliminated";
+    playedAt: string;
+  }>;
   config: UserProfileConfig;
   onOpenStudio?: () => void;
   onToggleDiscord?: () => void;
@@ -1224,6 +1235,7 @@ export function UserProfileFullPage({
   canEdit = true,
   catalog,
   oshiCharactersOverride,
+  recentMatches = [],
   config,
   onOpenStudio,
   onToggleDiscord,
@@ -1494,6 +1506,90 @@ export function UserProfileFullPage({
                 </p>
                 <p className="text-xs text-[#C4CADB]">Poin</p>
               </div>
+            </div>
+
+            <div className="border-t border-white/8 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                  Riwayat Match Terakhir
+                </h2>
+                {recentMatches.length > 0 ? (
+                  <span className="text-[11px] font-bold tabular-nums text-[#9CA8C2]">
+                    {recentMatches.length} ronde
+                  </span>
+                ) : null}
+              </div>
+
+              {recentMatches.length === 0 ? (
+                <p className="mt-2.5 rounded-2xl bg-[var(--bg-canvas)]/70 px-3.5 py-4 text-center text-xs text-[#9CA8C2]">
+                  Belum ada riwayat ronde yang tercatat.
+                </p>
+              ) : (
+                <ul className="mt-2.5 space-y-2">
+                  {recentMatches.slice(0, 8).map((m) => {
+                    const safeThumb = m.characterImageUrl
+                      ? sanitizeBannerUrl(m.characterImageUrl)
+                      : "";
+                    const statusLabel =
+                      m.outcome === "won"
+                        ? m.rank
+                          ? `Juara #${m.rank}`
+                          : "Menang"
+                        : m.outcome === "forfeit"
+                          ? "Menyerah"
+                          : "Nyawa Habis";
+                    const statusClass =
+                      m.outcome === "won"
+                        ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                        : m.outcome === "forfeit"
+                          ? "bg-[#F0C457]/16 text-[#F0C457]"
+                          : "bg-[#F47C87]/16 text-[#F47C87]";
+
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex items-center gap-2.5 rounded-xl bg-[var(--bg-canvas)]/80 px-2.5 py-2 ring-1 ring-white/8"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#151D2F] font-display text-xs font-extrabold text-[#F0C457] ring-1 ring-white/10">
+                          {safeThumb ? (
+                            <img
+                              src={safeThumb}
+                              alt=""
+                              width={36}
+                              height={36}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            m.characterName.charAt(0).toUpperCase()
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-extrabold text-[#F6F3EC]">
+                            {m.characterName}
+                          </p>
+                          <p className="truncate text-[10.5px] text-[#9CA8C2]">
+                            {m.characterOrigin || m.roomCode}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-0.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${statusClass}`}
+                          >
+                            {statusLabel}
+                          </span>
+                          {m.points > 0 ? (
+                            <span className="text-[10px] font-bold tabular-nums text-[#F0C457]">
+                              +{m.points} pt
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           </aside>
         </div>

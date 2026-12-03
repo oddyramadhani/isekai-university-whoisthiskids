@@ -19,6 +19,16 @@ export async function GET(request: NextRequest) {
   const search = request.nextUrl.searchParams.get("search")?.trim().toLowerCase() ?? "";
   const series = request.nextUrl.searchParams.get("series")?.trim().toLowerCase() ?? "";
   const category = request.nextUrl.searchParams.get("category")?.trim() ?? "all";
+  const rawCategories = request.nextUrl.searchParams.get("categories")?.trim() ?? "";
+  const allowedCategoriesSet = rawCategories
+    ? new Set(
+        rawCategories
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    : null;
+  const randomFlag = request.nextUrl.searchParams.get("random") === "1";
   const allFlag = request.nextUrl.searchParams.get("all") === "1";
   const rawLimit = request.nextUrl.searchParams.get("limit");
   const requestedLimit =
@@ -61,10 +71,21 @@ export async function GET(request: NextRequest) {
     .slice(0, 24)
     .map(([name]) => name);
 
-  const isDefaultTop20 = !allFlag && !search && !series && category === "all";
+  const isDefaultTop20 =
+    !allFlag &&
+    !randomFlag &&
+    !search &&
+    !series &&
+    category === "all" &&
+    !allowedCategoriesSet;
 
   const filtered = list.filter((item) => {
-    if (category !== "all" && item.category !== category) return false;
+    const normalizedCat =
+      item.category === "meme-anime" ? "anime-japan" : item.category;
+    if (allowedCategoriesSet && !allowedCategoriesSet.has(normalizedCat)) {
+      return false;
+    }
+    if (category !== "all" && normalizedCat !== category) return false;
     if (series && !item.origin.toLowerCase().includes(series)) return false;
     if (!search) return true;
     return (
@@ -76,8 +97,18 @@ export async function GET(request: NextRequest) {
   });
 
   const effectiveLimit =
-    requestedLimit ?? (isDefaultTop20 ? TOP_DEFAULT_LIMIT : allFlag ? 60 : 48);
-  const characters = filtered.slice(offset, offset + effectiveLimit);
+    requestedLimit ?? (randomFlag ? 1 : isDefaultTop20 ? TOP_DEFAULT_LIMIT : allFlag ? 60 : 48);
+
+  let characters = filtered.slice(offset, offset + effectiveLimit);
+  if (randomFlag && filtered.length > 0) {
+    const pool = [...filtered];
+    const count = Math.min(effectiveLimit, pool.length);
+    for (let i = 0; i < count; i++) {
+      const j = i + Math.floor(Math.random() * (pool.length - i));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    characters = pool.slice(0, count);
+  }
 
   return NextResponse.json(
     {
@@ -85,14 +116,16 @@ export async function GET(request: NextRequest) {
       totalInDatabase: list.length,
       totalMatched: filtered.length,
       offset,
-      hasMore: offset + characters.length < filtered.length,
+      hasMore: !randomFlag && offset + characters.length < filtered.length,
       isDefaultTop20,
       uniqueSeries,
       characters,
     },
     {
       headers: {
-        "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": randomFlag
+          ? "no-store"
+          : "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
       },
     }
   );

@@ -7,7 +7,10 @@ import {
   mapDbCharacter,
   type DbCharacterRow,
 } from "@/lib/db";
-import { sanitizeProfileConfigPayload } from "@/lib/room-helpers";
+import {
+  extractRecentMatches,
+  sanitizeProfileConfigPayload,
+} from "@/lib/room-helpers";
 
 const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
 
@@ -72,7 +75,15 @@ export async function GET() {
     return NextResponse.json({
       mode: "live",
       env,
-      user: user ? { ...user, oshiCharacters } : null,
+      user: user
+        ? {
+            ...user,
+            oshiCharacters,
+            recentMatches: extractRecentMatches(
+              user.profileConfig as Record<string, unknown> | undefined
+            ),
+          }
+        : null,
       leaderboard: leaderboardRows.map((row, idx) => ({
         rank: idx + 1,
         slug: row.username_slug,
@@ -144,10 +155,16 @@ export async function PATCH(request: NextRequest) {
       typeof existingProfileMap?._lastRankedAwardAt === "number"
         ? existingProfileMap._lastRankedAwardAt
         : undefined;
+    const existingRecentMatches = Array.isArray(existingProfileMap?._recentMatches)
+      ? existingProfileMap._recentMatches
+      : undefined;
     const nextConfig = body.profileConfig
       ? {
           ...sanitizeProfileConfigPayload(body.profileConfig),
           ...(existingLastAward ? { _lastRankedAwardAt: existingLastAward } : {}),
+          ...(existingRecentMatches
+            ? { _recentMatches: existingRecentMatches }
+            : {}),
         }
       : user.profileConfig;
 
@@ -180,7 +197,15 @@ export async function PATCH(request: NextRequest) {
         .filter((c): c is PreviewCharacter => Boolean(c));
     }
     return NextResponse.json({
-      user: updated ? { ...updated, oshiCharacters } : null,
+      user: updated
+        ? {
+            ...updated,
+            oshiCharacters,
+            recentMatches: extractRecentMatches(
+              updated.profileConfig as Record<string, unknown> | undefined
+            ),
+          }
+        : null,
     });
   } catch {
     return NextResponse.json(

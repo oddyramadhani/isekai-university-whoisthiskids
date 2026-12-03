@@ -4,9 +4,16 @@ import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
 import { checkPreviewFuzzyGuess } from "@/data/preview-data";
 import {
   buildCircularAssignments,
+  DEFAULT_TURN_TIMER,
   evaluateRankedReward,
+  extractRecentMatches,
   hashSessionToken,
+  normalizeAllowedCategories,
+  prependRecentMatch,
   ROOM_RANKED_WINDOW_MS,
+  VALID_TURN_TIMERS,
+  type RecentMatchEntry,
+  type RoomCategoryPackId,
 } from "@/lib/room-helpers";
 
 interface RoomSettings {
@@ -14,9 +21,11 @@ interface RoomSettings {
   maxLives?: number;
   turnTimer?: number;
   partyFinish?: "first-winner" | "full-ranking";
+  allowedCategories?: RoomCategoryPackId[];
   assignmentMap?: Record<string, string>;
   playingStartedAt?: string | null;
   playerIpHashes?: Record<string, string>;
+  playerLastSeen?: Record<string, number>;
   rankedAwardTimes?: number[];
 }
 
@@ -130,6 +139,36 @@ export async function POST(
       `;
     };
 
+    const recordUserMatchHistory = async (
+      userId: string | null,
+      entry: Omit<RecentMatchEntry, "id" | "playedAt">
+    ) => {
+      if (!userId) return;
+      try {
+        const rows = (await sql`
+          SELECT profile_config FROM users WHERE id = ${userId} LIMIT 1
+        `) as Array<{ profile_config: Record<string, unknown> | null }>;
+        const existing = extractRecentMatches(rows[0]?.profile_config);
+        const nextList = prependRecentMatch(existing, {
+          ...entry,
+          id: `m_${crypto.randomUUID().slice(0, 12)}`,
+          playedAt: new Date().toISOString(),
+        });
+        const patch = JSON.stringify({ _recentMatches: nextList });
+        await sql`
+          UPDATE users
+          SET profile_config = COALESCE(profile_config, '{}'::jsonb) || ${patch}::jsonb,
+              updated_at = NOW()
+          WHERE id = ${userId}
+        `;
+      } catch {
+        // Non-fatal: never block match completion if history write hiccups
+      }
+    };
+
+    const isValidTurnTimer = (val: unknown): val is number =>
+      (VALID_TURN_TIMERS as readonly number[]).includes(Number(val));
+
     switch (body.type) {
       case "update_settings": {
         if (!isHost || room.status !== "LOBBY") {
@@ -143,11 +182,14 @@ export async function POST(
         const maxLives = [0, 1, 3, 5].includes(Number(body.maxLives))
           ? Number(body.maxLives)
           : 3;
-        const turnTimer = [0, 30, 45].includes(Number(body.turnTimer))
+        const turnTimer = isValidTurnTimer(body.turnTimer)
           ? Number(body.turnTimer)
-          : 45;
+          : DEFAULT_TURN_TIMER;
         const partyFinish =
           body.partyFinish === "first-winner" ? "first-winner" : "full-ranking";
+        const allowedCategories = normalizeAllowedCategories(
+          body.allowedCategories
+        );
 
         const nextSettings: RoomSettings = {
           ...settings,
@@ -155,6 +197,7 @@ export async function POST(
           maxLives,
           turnTimer,
           partyFinish,
+          allowedCategories,
         };
 
         await Promise.all([
@@ -219,15 +262,18 @@ export async function POST(
             ? Number(incoming.maxLives)
             : Number(settings.maxLives ?? 3);
         const turnTimer =
-          incoming && [0, 30, 45].includes(Number(incoming.turnTimer))
+          incoming && isValidTurnTimer(incoming.turnTimer)
             ? Number(incoming.turnTimer)
-            : Number(settings.turnTimer ?? 45);
+            : Number(settings.turnTimer ?? DEFAULT_TURN_TIMER);
         const partyFinish =
           incoming?.partyFinish === "first-winner"
             ? "first-winner"
             : incoming?.partyFinish === "full-ranking"
               ? "full-ranking"
               : settings.partyFinish ?? "full-ranking";
+        const allowedCategories = incoming && "allowedCategories" in incoming
+          ? normalizeAllowedCategories(incoming.allowedCategories)
+          : normalizeAllowedCategories(settings.allowedCategories);
 
         const nextSettings: RoomSettings = {
           ...settings,
@@ -235,6 +281,7 @@ export async function POST(
           maxLives,
           turnTimer,
           partyFinish,
+          allowedCategories,
           assignmentMap,
         };
 
@@ -277,12 +324,28 @@ export async function POST(
         }
 
         const validChar = (await sql`
-          SELECT id FROM characters WHERE id = ${characterId} LIMIT 1
-        `) as Array<{ id: string }>;
+          SELECT id, category FROM characters WHERE id = ${characterId} LIMIT 1
+        `) as Array<{ id: string; category: string }>;
         if (validChar.length === 0) {
           return NextResponse.json(
             { error: "Karakter tidak ditemukan di database." },
             { status: 404 }
+          );
+        }
+        const allowedPacks = normalizeAllowedCategories(
+          settings.allowedCategories
+        );
+        const charCat =
+          validChar[0].category === "meme-anime"
+            ? "anime-japan"
+            : validChar[0].category;
+        if (
+          allowedPacks.length > 0 &&
+          !allowedPacks.includes(charCat as RoomCategoryPackId)
+        ) {
+          return NextResponse.json(
+            { error: "Karakter ini di luar paket kategori yang dipilih Host." },
+            { status: 400 }
           );
         }
 
@@ -332,9 +395,24 @@ export async function POST(
           );
         }
         const unassigned = players.filter((p) => !p.has_assigned);
-        const charRows = (await sql`
-          SELECT id FROM characters ORDER BY RANDOM() LIMIT 20
-        `) as Array<{ id: string }>;
+        const allowedPacks = normalizeAllowedCategories(
+          settings.allowedCategories
+        );
+        const dbCategories = allowedPacks.includes("anime-japan")
+          ? [...allowedPacks, "meme-anime"]
+          : allowedPacks;
+        const charRows = (
+          dbCategories.length > 0
+            ? await sql`
+                SELECT id FROM characters
+                WHERE category = ANY(${dbCategories})
+                ORDER BY RANDOM()
+                LIMIT 20
+              `
+            : await sql`
+                SELECT id FROM characters ORDER BY RANDOM() LIMIT 20
+              `
+        ) as Array<{ id: string }>;
 
         if (charRows.length === 0) {
           return NextResponse.json(
@@ -716,6 +794,16 @@ export async function POST(
             `;
           }
 
+          await recordUserMatchHistory(me.user_id, {
+            roomCode: code,
+            characterName: secretChar.name,
+            characterOrigin: secretChar.origin,
+            characterImageUrl: secretChar.imageUrl,
+            rank: nextRank,
+            points: reward.points,
+            outcome: "won",
+          });
+
           return NextResponse.json({
             matched: true,
             finishedRank: nextRank,
@@ -731,6 +819,18 @@ export async function POST(
         await sql`
           UPDATE room_players SET lives_remaining = ${nextLives} WHERE id = ${me.id}
         `;
+
+        if (maxLives > 0 && nextLives === 0) {
+          await recordUserMatchHistory(me.user_id, {
+            roomCode: code,
+            characterName: secretChar.name,
+            characterOrigin: secretChar.origin,
+            characterImageUrl: secretChar.imageUrl,
+            rank: null,
+            points: 0,
+            outcome: "eliminated",
+          });
+        }
 
         const msgId = `msg_${crypto.randomUUID()}`;
         await sql`
@@ -921,10 +1021,26 @@ export async function POST(
           await bumpVersion();
         }
 
+        const forfeitedChar = secretRows[0]
+          ? mapDbCharacter(secretRows[0])
+          : null;
+
+        if (forfeitedChar) {
+          await recordUserMatchHistory(me.user_id, {
+            roomCode: code,
+            characterName: forfeitedChar.name,
+            characterOrigin: forfeitedChar.origin,
+            characterImageUrl: forfeitedChar.imageUrl,
+            rank: null,
+            points: 0,
+            outcome: "forfeit",
+          });
+        }
+
         return NextResponse.json({
           ok: true,
           forfeited: true,
-          revealedCharacter: secretRows[0] ? mapDbCharacter(secretRows[0]) : null,
+          revealedCharacter: forfeitedChar,
         });
       }
 

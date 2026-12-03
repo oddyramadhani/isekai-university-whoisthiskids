@@ -56,9 +56,11 @@ export async function POST(request: NextRequest) {
     const defaultSettings = {
       rhythm: "turn-based",
       maxLives: 3,
-      turnTimer: 45,
+      turnTimer: 120,
       partyFinish: "full-ranking",
+      allowedCategories: [] as string[],
       playerIpHashes: ipHash ? { [playerId]: ipHash } : {},
+      playerLastSeen: { [playerId]: Date.now() },
       rankedAwardTimes: [],
     };
 

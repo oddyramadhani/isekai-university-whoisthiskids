@@ -1,16 +1,27 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
-import { hashSessionToken } from "@/lib/room-helpers";
+import {
+  DEFAULT_TURN_TIMER,
+  hashSessionToken,
+  normalizeAllowedCategories,
+  type RoomCategoryPackId,
+} from "@/lib/room-helpers";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
+
+const ONLINE_WINDOW_MS = 25_000;
+const HEARTBEAT_WRITE_INTERVAL_MS = 12_000;
 
 interface RoomSettings {
   rhythm?: "turn-based" | "free-flow";
   maxLives?: number;
   turnTimer?: number;
   partyFinish?: "first-winner" | "full-ranking";
+  allowedCategories?: RoomCategoryPackId[];
   assignmentMap?: Record<string, string>;
+  playerLastSeen?: Record<string, number>;
 }
 
 interface DbPlayerRow {
@@ -75,15 +86,33 @@ export async function GET(
       );
     }
 
+    const nowMs = Date.now();
+    const rawSettings = room.settings ?? {};
+    const turnTimerSec = Number(rawSettings.turnTimer ?? DEFAULT_TURN_TIMER);
+    const rhythmMode = rawSettings.rhythm ?? "turn-based";
+    const turnStartedMs = room.turn_started_at
+      ? Date.parse(room.turn_started_at)
+      : NaN;
+    const isTurnExpired =
+      room.status === "PLAYING" &&
+      rhythmMode === "turn-based" &&
+      turnTimerSec > 0 &&
+      Number.isFinite(turnStartedMs) &&
+      nowMs - turnStartedMs >= turnTimerSec * 1000;
+    const isHeartbeatPoll = request.nextUrl.searchParams.get("hb") === "1";
+
     // Fast path: if client already holds this exact stateVersion, skip all heavy joins & queries
     if (
       playerToken &&
       clientVersion !== null &&
-      room.state_version === clientVersion
+      room.state_version === clientVersion &&
+      !isTurnExpired &&
+      !isHeartbeatPoll
     ) {
       return NextResponse.json({
         unchanged: true,
         stateVersion: room.state_version,
+        serverNow: new Date(nowMs).toISOString(),
       });
     }
 
@@ -161,6 +190,92 @@ export async function GET(
 
     const settings = room.settings ?? {};
     const maxLives = Number(settings.maxLives ?? 3);
+    const lastSeenMap: Record<string, number> =
+      settings.playerLastSeen && typeof settings.playerLastSeen === "object"
+        ? { ...settings.playerLastSeen }
+        : {};
+
+    const prevMySeen = Number(lastSeenMap[me.id] ?? 0);
+    lastSeenMap[me.id] = nowMs;
+
+    let activeTurnPlayerId = room.active_turn_player_id;
+    let turnStartedAt = room.turn_started_at;
+    let stateVersion = room.state_version;
+    let timeoutSystemMsg: {
+      id: string;
+      sender_player_id: string;
+      kind: "system";
+      body: string;
+      votes: Record<string, string>;
+      created_at: string;
+    } | null = null;
+
+    // Server-authoritative turn timer auto-advance (e.g., 120s / 150s)
+    if (isTurnExpired && activeTurnPlayerId) {
+      const playable = players.filter((p) => {
+        if (p.finished_rank !== null) return false;
+        if (p.lives_remaining < 0) return false;
+        if (maxLives > 0 && p.lives_remaining <= 0) return false;
+        return true;
+      });
+      if (playable.length > 0) {
+        const currIdx = playable.findIndex((p) => p.id === activeTurnPlayerId);
+        const nextPlayer =
+          currIdx === -1
+            ? playable[0]
+            : playable[(currIdx + 1) % playable.length];
+        const timedOutName =
+          players.find((p) => p.id === activeTurnPlayerId)?.nickname ??
+          "Pemain aktif";
+        const newTurnStartedIso = new Date(nowMs).toISOString();
+        const nextSettings: RoomSettings = {
+          ...settings,
+          playerLastSeen: lastSeenMap,
+        };
+        const updatedRows = (await sql`
+          UPDATE rooms
+          SET active_turn_player_id = ${nextPlayer.id},
+              turn_started_at = NOW(),
+              settings = ${JSON.stringify(nextSettings)}::jsonb,
+              state_version = state_version + 1,
+              updated_at = NOW()
+          WHERE code = ${code}
+            AND state_version = ${room.state_version}
+          RETURNING state_version
+        `) as Array<{ state_version: number }>;
+
+        if (updatedRows.length > 0) {
+          activeTurnPlayerId = nextPlayer.id;
+          turnStartedAt = newTurnStartedIso;
+          stateVersion = updatedRows[0].state_version;
+          const msgId = `msg_${crypto.randomUUID()}`;
+          const msgBody = `Waktu giliran ${timedOutName} habis. Giliran lanjut ke ${nextPlayer.nickname}.`;
+          await sql`
+            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+            VALUES (${msgId}, ${code}, ${activeTurnPlayerId}, 'system', ${msgBody})
+          `;
+          timeoutSystemMsg = {
+            id: msgId,
+            sender_player_id: activeTurnPlayerId,
+            kind: "system",
+            body: msgBody,
+            votes: {},
+            created_at: newTurnStartedIso,
+          };
+        }
+      }
+    } else if (nowMs - prevMySeen >= HEARTBEAT_WRITE_INTERVAL_MS) {
+      // Lightweight presence update (never bumps state_version so other clients stay fast)
+      const nextSettings: RoomSettings = {
+        ...settings,
+        playerLastSeen: lastSeenMap,
+      };
+      await sql`
+        UPDATE rooms
+        SET settings = ${JSON.stringify(nextSettings)}::jsonb
+        WHERE code = ${code}
+      `;
+    }
 
     // Server-side anti-cheat guard: NEVER reveal caller's own secret card while still active!
     const hasForfeited = me.lives_remaining < 0;
@@ -201,6 +316,9 @@ export async function GET(
         /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor)
           ? cfg.accentColor
           : "#41DFB3";
+      const lastSeenMs = Number(lastSeenMap[p.id] ?? 0);
+      const isOnline =
+        isMe || (lastSeenMs > 0 && nowMs - lastSeenMs <= ONLINE_WINDOW_MS);
 
       return {
         id: p.id,
@@ -216,6 +334,7 @@ export async function GET(
         accentColor: rawAccent,
         isHost: p.id === room.host_player_id,
         isMe,
+        isOnline,
         livesRemaining: p.lives_remaining,
         isReady: p.is_ready,
         hasAssigned: p.has_assigned,
@@ -230,8 +349,13 @@ export async function GET(
         ? settings.assignmentMap[me.id] ?? null
         : null;
 
+    const allMessages = timeoutSystemMsg
+      ? [...messages, timeoutSystemMsg]
+      : messages;
+
     return NextResponse.json({
       joined: true,
+      serverNow: new Date(nowMs).toISOString(),
       myPlayerId: me.id,
       isHost: me.id === room.host_player_id,
       myTargetPlayerId,
@@ -239,18 +363,21 @@ export async function GET(
         code: room.code,
         status: room.status,
         hostPlayerId: room.host_player_id,
-        stateVersion: room.state_version,
-        activeTurnPlayerId: room.active_turn_player_id,
-        turnStartedAt: room.turn_started_at,
+        stateVersion,
+        activeTurnPlayerId,
+        turnStartedAt,
         settings: {
           rhythm: settings.rhythm ?? "turn-based",
           maxLives,
-          turnTimer: Number(settings.turnTimer ?? 45),
+          turnTimer: Number(settings.turnTimer ?? DEFAULT_TURN_TIMER),
           partyFinish: settings.partyFinish ?? "full-ranking",
+          allowedCategories: normalizeAllowedCategories(
+            settings.allowedCategories
+          ),
         },
       },
       players: sanitizedPlayers,
-      messages: messages.map((m) => ({
+      messages: allMessages.map((m) => ({
         id: m.id,
         senderPlayerId: m.sender_player_id,
         senderName:
