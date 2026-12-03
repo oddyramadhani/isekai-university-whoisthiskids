@@ -2,7 +2,11 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql } from "@/lib/db";
-import { generateOpaqueToken, hashSessionToken } from "@/lib/room-helpers";
+import {
+  extractClientIpHash,
+  generateOpaqueToken,
+  hashSessionToken,
+} from "@/lib/room-helpers";
 
 const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
 
@@ -30,7 +34,11 @@ export async function POST(
     `) as Array<{
       code: string;
       status: string;
-      settings: { maxLives?: number } | null;
+      settings: {
+        maxLives?: number;
+        playerIpHashes?: Record<string, string>;
+        [key: string]: unknown;
+      } | null;
     }>;
 
     const room = rooms[0];
@@ -49,8 +57,8 @@ export async function POST(
     }
 
     const activePlayers = (await sql`
-      SELECT id FROM room_players WHERE room_code = ${code} AND kicked_at IS NULL
-    `) as Array<{ id: string }>;
+      SELECT id, user_id FROM room_players WHERE room_code = ${code} AND kicked_at IS NULL
+    `) as Array<{ id: string; user_id: string | null }>;
 
     if (activePlayers.length >= 8) {
       return NextResponse.json(
@@ -60,6 +68,13 @@ export async function POST(
     }
 
     const user = await getCurrentUser();
+    if (user?.id && activePlayers.some((p) => p.user_id === user.id)) {
+      return NextResponse.json(
+        { error: "Akun Discord kamu sudah duduk di room ini." },
+        { status: 409 }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as {
       nickname?: string;
       sigilId?: string;
@@ -79,6 +94,7 @@ export async function POST(
     const playerToken = generateOpaqueToken();
     const tokenHash = hashSessionToken(playerToken);
     const lives = Number(room.settings?.maxLives ?? 3);
+    const ipHash = extractClientIpHash(request.headers);
 
     await sql`
       INSERT INTO room_players (
@@ -89,8 +105,25 @@ export async function POST(
       )
     `;
 
+    const existingSettings = room.settings ?? {};
+    const existingIpMap =
+      existingSettings.playerIpHashes &&
+      typeof existingSettings.playerIpHashes === "object"
+        ? existingSettings.playerIpHashes
+        : {};
+    const nextSettings = ipHash
+      ? {
+          ...existingSettings,
+          playerIpHashes: { ...existingIpMap, [playerId]: ipHash },
+        }
+      : existingSettings;
+
     await sql`
-      UPDATE rooms SET state_version = state_version + 1, updated_at = NOW() WHERE code = ${code}
+      UPDATE rooms
+      SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+          state_version = state_version + 1,
+          updated_at = NOW()
+      WHERE code = ${code}
     `;
 
     return NextResponse.json({

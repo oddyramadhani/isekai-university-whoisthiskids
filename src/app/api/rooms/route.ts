@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import {
+  extractClientIpHash,
   generateOpaqueToken,
   generateRoomCode,
   hashSessionToken,
@@ -50,12 +51,15 @@ export async function POST(request: NextRequest) {
     const playerId = `plr_${crypto.randomUUID()}`;
     const playerToken = generateOpaqueToken();
     const tokenHash = hashSessionToken(playerToken);
+    const ipHash = extractClientIpHash(request.headers);
 
     const defaultSettings = {
       rhythm: "turn-based",
       maxLives: 3,
       turnTimer: 45,
       partyFinish: "full-ranking",
+      playerIpHashes: ipHash ? { [playerId]: ipHash } : {},
+      rankedAwardTimes: [],
     };
 
     await sql`
@@ -80,7 +84,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[POST /api/rooms]", err);
     return NextResponse.json(
-      { error: "Gagal membuat room baru di Neon.tech." },
+      { error: "Gagal membuat room baru di server." },
       { status: 500 }
     );
   }

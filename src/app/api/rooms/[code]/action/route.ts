@@ -4,7 +4,9 @@ import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
 import { checkPreviewFuzzyGuess } from "@/data/preview-data";
 import {
   buildCircularAssignments,
+  evaluateRankedReward,
   hashSessionToken,
+  ROOM_RANKED_WINDOW_MS,
 } from "@/lib/room-helpers";
 
 interface RoomSettings {
@@ -13,6 +15,9 @@ interface RoomSettings {
   turnTimer?: number;
   partyFinish?: "first-winner" | "full-ranking";
   assignmentMap?: Record<string, string>;
+  playingStartedAt?: string | null;
+  playerIpHashes?: Record<string, string>;
+  rankedAwardTimes?: number[];
 }
 
 interface DbPlayerRow {
@@ -298,9 +303,14 @@ export async function POST(
         `) as Array<{ pending: number }>;
 
         if ((pendingRows[0]?.pending ?? 1) === 0) {
+          const nextSettings: RoomSettings = {
+            ...settings,
+            playingStartedAt: new Date().toISOString(),
+          };
           await sql`
             UPDATE rooms
             SET status = 'PLAYING',
+                settings = ${JSON.stringify(nextSettings)}::jsonb,
                 active_turn_player_id = ${players[0].id},
                 turn_started_at = NOW(),
                 state_version = state_version + 1,
@@ -348,9 +358,14 @@ export async function POST(
           `;
         }
 
+        const nextSettings: RoomSettings = {
+          ...settings,
+          playingStartedAt: new Date().toISOString(),
+        };
         await sql`
           UPDATE rooms
           SET status = 'PLAYING',
+              settings = ${JSON.stringify(nextSettings)}::jsonb,
               active_turn_player_id = ${players[0].id},
               turn_started_at = NOW(),
               state_version = state_version + 1,
@@ -522,13 +537,14 @@ export async function POST(
         }
 
         const secretRows = (await sql`
-          SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+          SELECT ra.assigner_player_id,
+                 c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
                  c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url
           FROM room_assignments ra
           JOIN characters c ON c.id = ra.character_id
           WHERE ra.room_code = ${code} AND ra.target_player_id = ${me.id}
           LIMIT 1
-        `) as DbCharacterRow[];
+        `) as Array<DbCharacterRow & { assigner_player_id: string }>;
 
         const secretRow = secretRows[0];
         if (!secretRow) {
@@ -551,15 +567,103 @@ export async function POST(
             UPDATE room_players SET finished_rank = ${nextRank} WHERE id = ${me.id}
           `;
 
-          // Discord-verified Leaderboard anti-farming: only award +100 pt if logged in Discord & >= 2 players
-          let awardedPoints = 0;
-          if (me.user_id && players.length >= 2) {
-            awardedPoints = 100;
+          // Server-authoritative Anti-GB Leaderboard reward evaluation
+          const nowMs = Date.now();
+          const [votedCountRows, lastAwardRows] = await Promise.all([
+            sql`
+              SELECT COUNT(*)::int AS cnt
+              FROM room_messages
+              WHERE room_code = ${code}
+                AND sender_player_id = ${me.id}
+                AND kind = 'question'
+                AND votes <> '{}'::jsonb
+            `,
+            me.user_id
+              ? sql`
+                  SELECT (profile_config->>'_lastRankedAwardAt')::bigint AS last_award
+                  FROM users
+                  WHERE id = ${me.user_id}
+                  LIMIT 1
+                `
+              : Promise.resolve([]),
+          ]);
+
+          const winnerVotedQuestionsCount = Number(
+            (votedCountRows as Array<{ cnt: number }>)[0]?.cnt ?? 0
+          );
+          const rawLastAward = (
+            lastAwardRows as Array<{ last_award: string | number | null }>
+          )[0]?.last_award;
+          const lastUserAwardAtMs =
+            rawLastAward !== null && rawLastAward !== undefined
+              ? Number(rawLastAward)
+              : null;
+
+          const verifiedOpponents = players.filter(
+            (p) => p.id !== me.id && Boolean(p.user_id) && p.user_id !== me.user_id
+          );
+          const assignerPlayer =
+            players.find((p) => p.id === secretRow.assigner_player_id) ?? null;
+          const ipMap =
+            settings.playerIpHashes && typeof settings.playerIpHashes === "object"
+              ? settings.playerIpHashes
+              : {};
+          const playingStartedAtMs = settings.playingStartedAt
+            ? Date.parse(settings.playingStartedAt)
+            : null;
+          const recentRoomAwardTimestamps = Array.isArray(
+            settings.rankedAwardTimes
+          )
+            ? settings.rankedAwardTimes
+                .map((n) => Number(n))
+                .filter((n) => Number.isFinite(n))
+            : [];
+
+          const reward = evaluateRankedReward({
+            winnerUserId: me.user_id,
+            winnerRank: nextRank,
+            totalPlayers: players.length,
+            verifiedOpponentUserIds: verifiedOpponents.map((p) => p.user_id!),
+            assignerUserId: assignerPlayer?.user_id ?? null,
+            winnerIpHash: ipMap[me.id] ?? null,
+            verifiedOpponentIpHashes: verifiedOpponents.map(
+              (p) => ipMap[p.id] ?? null
+            ),
+            playingStartedAtMs:
+              playingStartedAtMs && Number.isFinite(playingStartedAtMs)
+                ? playingStartedAtMs
+                : null,
+            nowMs,
+            winnerVotedQuestionsCount,
+            recentRoomAwardTimestamps,
+            lastUserAwardAtMs:
+              lastUserAwardAtMs && Number.isFinite(lastUserAwardAtMs)
+                ? lastUserAwardAtMs
+                : null,
+          });
+
+          let updatedSettings: RoomSettings = settings;
+          if (reward.points > 0 && me.user_id) {
+            const winDelta = reward.addWin ? 1 : 0;
+            const awardPatch = JSON.stringify({ _lastRankedAwardAt: nowMs });
             await sql`
               UPDATE users
-              SET wins = wins + 1, points = points + 100, updated_at = NOW()
+              SET wins = wins + ${winDelta},
+                  points = points + ${reward.points},
+                  profile_config = COALESCE(profile_config, '{}'::jsonb) || ${awardPatch}::jsonb,
+                  updated_at = NOW()
               WHERE id = ${me.user_id}
             `;
+            const prunedTimes = [
+              ...recentRoomAwardTimestamps.filter(
+                (ts) => nowMs - ts < ROOM_RANKED_WINDOW_MS
+              ),
+              nowMs,
+            ];
+            updatedSettings = {
+              ...settings,
+              rankedAwardTimes: prunedTimes,
+            };
           }
 
           const msgId = `msg_${crypto.randomUUID()}`;
@@ -588,13 +692,17 @@ export async function POST(
           if (shouldFinish) {
             await sql`
               UPDATE rooms
-              SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(updatedSettings)}::jsonb,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
               WHERE code = ${code}
             `;
           } else {
             await sql`
               UPDATE rooms
               SET active_turn_player_id = ${remainingPlayable[0].id},
+                  settings = ${JSON.stringify(updatedSettings)}::jsonb,
                   turn_started_at = NOW(),
                   state_version = state_version + 1,
                   updated_at = NOW()
@@ -605,7 +713,8 @@ export async function POST(
           return NextResponse.json({
             matched: true,
             finishedRank: nextRank,
-            awardedPoints,
+            awardedPoints: reward.points,
+            unrankedReason: reward.reason,
             revealedCharacter: secretChar,
           });
         }

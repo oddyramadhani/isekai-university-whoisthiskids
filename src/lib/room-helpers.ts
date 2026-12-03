@@ -30,6 +30,158 @@ export function hashSessionToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * Extracts client IP from proxy/Vercel headers and returns a privacy-safe HMAC hash.
+ * Never persists raw IP addresses.
+ */
+export function extractClientIpHash(headers: Headers): string | null {
+  const xff = headers.get("x-forwarded-for");
+  const raw =
+    (xff ? xff.split(",")[0] : null) ??
+    headers.get("x-real-ip") ??
+    headers.get("cf-connecting-ip") ??
+    "";
+  const normalized = raw.trim().replace(/^::ffff:/i, "");
+  if (!normalized || normalized.length > 64) return null;
+  const salt = process.env.AUTH_SECRET?.trim() || "isu-anti-gb-ip-salt";
+  return crypto
+    .createHmac("sha256", salt)
+    .update(normalized)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+export const MIN_RANKED_DURATION_SEC = 45;
+export const MIN_RANKED_VOTED_QUESTIONS = 2;
+export const MAX_ROOM_RANKED_ROUNDS = 2;
+export const ROOM_RANKED_WINDOW_MS = 30 * 60 * 1000;
+export const USER_AWARD_COOLDOWN_MS = 5 * 60 * 1000;
+
+export interface RankedRewardInput {
+  winnerUserId: string | null;
+  winnerRank: number;
+  totalPlayers: number;
+  verifiedOpponentUserIds: string[];
+  assignerUserId: string | null;
+  winnerIpHash: string | null;
+  verifiedOpponentIpHashes: Array<string | null>;
+  playingStartedAtMs: number | null;
+  nowMs: number;
+  winnerVotedQuestionsCount: number;
+  recentRoomAwardTimestamps: number[];
+  lastUserAwardAtMs: number | null;
+}
+
+export interface RankedRewardDecision {
+  points: number;
+  addWin: boolean;
+  reason: string | null;
+}
+
+/**
+ * Server-authoritative Anti-GB (anti-win-trading) evaluator for Leaderboard rewards.
+ */
+export function evaluateRankedReward(
+  input: RankedRewardInput
+): RankedRewardDecision {
+  if (!input.winnerUserId) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: "Login Discord agar kemenangan berikutnya tercatat ke Leaderboard.",
+    };
+  }
+
+  const isTopWinner = input.winnerRank === 1;
+  const isRunnerUpBonus = input.winnerRank === 2 && input.totalPlayers >= 4;
+  if (!isTopWinner && !isRunnerUpBonus) {
+    return {
+      points: 0,
+      addWin: false,
+      reason:
+        "Hanya Juara #1 (atau Juara #2 di room 4+ pemain) yang mendapat poin musim.",
+    };
+  }
+
+  if (input.verifiedOpponentUserIds.length === 0) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: "Ronde Unranked: belum ada lawan yang login Discord.",
+    };
+  }
+
+  if (!input.assignerUserId || input.assignerUserId === input.winnerUserId) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: "Ronde Unranked: kartumu dipilih oleh akun tamu (belum login Discord).",
+    };
+  }
+
+  const opponentHashes = input.verifiedOpponentIpHashes.filter(
+    (h): h is string => Boolean(h)
+  );
+  if (
+    input.winnerIpHash &&
+    opponentHashes.length > 0 &&
+    opponentHashes.every((h) => h === input.winnerIpHash)
+  ) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: "Ronde Unranked: terdeteksi jaringan/IP yang sama dengan lawan.",
+    };
+  }
+
+  if (
+    !input.playingStartedAtMs ||
+    input.nowMs - input.playingStartedAtMs < MIN_RANKED_DURATION_SEC * 1000
+  ) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: `Ronde Unranked: durasi permainan terlalu singkat (minimal ${MIN_RANKED_DURATION_SEC} detik).`,
+    };
+  }
+
+  if (input.winnerVotedQuestionsCount < MIN_RANKED_VOTED_QUESTIONS) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: `Ronde Unranked: butuh minimal ${MIN_RANKED_VOTED_QUESTIONS} pertanyaan yang dijawab lawan sebelum menebak.`,
+    };
+  }
+
+  const recentAwardsInRoom = input.recentRoomAwardTimestamps.filter(
+    (ts) => input.nowMs - ts < ROOM_RANKED_WINDOW_MS
+  );
+  if (recentAwardsInRoom.length >= MAX_ROOM_RANKED_ROUNDS) {
+    return {
+      points: 0,
+      addWin: false,
+      reason:
+        "Ronde Unranked: batas skor di room ini tercapai (maks 2 ronde per 30 menit).",
+    };
+  }
+
+  if (
+    input.lastUserAwardAtMs &&
+    input.nowMs - input.lastUserAwardAtMs < USER_AWARD_COOLDOWN_MS
+  ) {
+    return {
+      points: 0,
+      addWin: false,
+      reason: "Ronde Unranked: tunggu jeda 5 menit sebelum ronde berpoin berikutnya.",
+    };
+  }
+
+  if (isTopWinner) {
+    return { points: 100, addWin: true, reason: null };
+  }
+  return { points: 35, addWin: false, reason: null };
+}
+
 export function slugifyUsername(name: string): string {
   return (
     name

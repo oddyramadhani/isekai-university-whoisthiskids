@@ -1176,8 +1176,7 @@ export function ProfileStudioModal({
         {/* Modal Footer */}
         <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 sm:px-6">
           <p className="text-xs text-[#C4CADB]">
-            Konfigurasi disimpan sebagai JSON terstruktur (siap masuk kolom{" "}
-            <code>profile_config</code> di Neon.tech).
+            Perubahan tampilan dan Oshi langsung tersimpan ke profilmu.
           </p>
           <button
             type="button"

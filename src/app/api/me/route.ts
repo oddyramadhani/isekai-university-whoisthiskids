@@ -90,7 +90,7 @@ export async function GET() {
         error:
           err instanceof Error
             ? err.message
-            : "Gagal membaca data dari Neon.tech.",
+            : "Gagal membaca data dari server.",
       },
       { status: 500 }
     );
@@ -131,8 +131,18 @@ export async function PATCH(request: NextRequest) {
         ? body.sigilId
         : user.sigilId;
 
+    const existingProfileMap = user.profileConfig as
+      | Record<string, unknown>
+      | undefined;
+    const existingLastAward =
+      typeof existingProfileMap?._lastRankedAwardAt === "number"
+        ? existingProfileMap._lastRankedAwardAt
+        : undefined;
     const nextConfig = body.profileConfig
-      ? sanitizeProfileConfigPayload(body.profileConfig)
+      ? {
+          ...sanitizeProfileConfigPayload(body.profileConfig),
+          ...(existingLastAward ? { _lastRankedAwardAt: existingLastAward } : {}),
+        }
       : user.profileConfig;
 
     await sql`

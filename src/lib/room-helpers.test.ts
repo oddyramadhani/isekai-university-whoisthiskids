@@ -2,8 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildCircularAssignments,
+  evaluateRankedReward,
   sanitizeProfileConfigPayload,
+  type RankedRewardInput,
 } from "./room-helpers.ts";
+
+function validRankedInput(
+  overrides: Partial<RankedRewardInput> = {}
+): RankedRewardInput {
+  const now = 1_700_000_000_000;
+  return {
+    winnerUserId: "usr_a",
+    winnerRank: 1,
+    totalPlayers: 2,
+    verifiedOpponentUserIds: ["usr_b"],
+    assignerUserId: "usr_b",
+    winnerIpHash: "ip_hash_a",
+    verifiedOpponentIpHashes: ["ip_hash_b"],
+    playingStartedAtMs: now - 90_000,
+    nowMs: now,
+    winnerVotedQuestionsCount: 2,
+    recentRoomAwardTimestamps: [],
+    lastUserAwardAtMs: null,
+    ...overrides,
+  };
+}
 
 test("buildCircularAssignments assigns every player a distinct target (no self-assign)", () => {
   const players = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
@@ -32,4 +55,66 @@ test("sanitizeProfileConfigPayload strips customTitle and unsafe URLs", () => {
   assert.equal(safe.bannerImageUrl, "");
   assert.equal(safe.avatarImageUrl, "https://cdn.example.com/pfp.png");
   assert.equal((safe.oshiIds as string[]).length, 3);
+});
+
+test("evaluateRankedReward awards +100 pt and win for valid ranked #1 victory", () => {
+  const res = evaluateRankedReward(validRankedInput());
+  assert.equal(res.points, 100);
+  assert.equal(res.addWin, true);
+  assert.equal(res.reason, null);
+});
+
+test("evaluateRankedReward blocks GB loopholes: guest opponent, same IP, fast finish, low Q&A, rank cap, rematch cap, cooldown", () => {
+  const now = 1_700_000_000_000;
+
+  assert.equal(
+    evaluateRankedReward(validRankedInput({ verifiedOpponentUserIds: [] })).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(validRankedInput({ assignerUserId: null })).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(
+      validRankedInput({
+        winnerIpHash: "same_ip",
+        verifiedOpponentIpHashes: ["same_ip"],
+      })
+    ).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(
+      validRankedInput({ playingStartedAtMs: now - 15_000, nowMs: now })
+    ).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(validRankedInput({ winnerVotedQuestionsCount: 1 })).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(validRankedInput({ winnerRank: 2, totalPlayers: 2 })).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(validRankedInput({ winnerRank: 2, totalPlayers: 4 })).points,
+    35
+  );
+  assert.equal(
+    evaluateRankedReward(
+      validRankedInput({
+        recentRoomAwardTimestamps: [now - 60_000, now - 120_000],
+        nowMs: now,
+      })
+    ).points,
+    0
+  );
+  assert.equal(
+    evaluateRankedReward(
+      validRankedInput({ lastUserAwardAtMs: now - 60_000, nowMs: now })
+    ).points,
+    0
+  );
 });

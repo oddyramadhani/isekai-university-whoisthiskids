@@ -169,7 +169,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
         }),
       });
       if (res.ok) {
-        setSaveNotice("Perubahan profil tersimpan ke Neon.tech.");
+        setSaveNotice("Perubahan profil tersimpan.");
         await fetchLiveProfile();
       }
     } catch {

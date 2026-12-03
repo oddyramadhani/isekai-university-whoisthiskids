@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       mode = "live";
     } catch {
       return NextResponse.json(
-        { error: "Gagal membaca katalog karakter dari Neon.tech." },
+        { error: "Gagal membaca katalog karakter dari database." },
         { status: 500 }
       );
     }
@@ -252,7 +252,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ character: mapDbCharacter(rows[0]) });
   } catch {
     return NextResponse.json(
-      { error: "Gagal menyimpan karakter ke Neon.tech." },
+      { error: "Gagal menyimpan karakter ke database." },
       { status: 500 }
     );
   }

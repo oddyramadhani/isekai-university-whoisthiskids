@@ -80,7 +80,7 @@ export default function BulkImportStudio({
   async function handlePreviewFetch(event: React.FormEvent) {
     event.preventDefault();
     if (!isLiveMode) {
-      setErrorMsg("Bulk Import hanya aktif saat terhubung ke Neon.tech.");
+      setErrorMsg("Bulk Import hanya aktif saat terhubung ke database.");
       return;
     }
     if (sourceMode === "franchise" && franchiseQuery.trim().length < 2) {
@@ -225,7 +225,7 @@ export default function BulkImportStudio({
         };
 
         if (!res.ok) {
-          setErrorMsg(data.error ?? "Gagal menyimpan sebagian karakter ke Neon.tech.");
+          setErrorMsg(data.error ?? "Gagal menyimpan sebagian karakter ke database.");
           break;
         }
 
@@ -269,7 +269,7 @@ export default function BulkImportStudio({
             : prev
         );
         setResultNotice(
-          `Berhasil menambahkan +${totalInserted} karakter baru ke Neon.tech${
+          `Berhasil menambahkan +${totalInserted} karakter baru ke database${
             totalSkipped > 0 ? ` · ${totalSkipped} dilewati karena sudah ada` : ""
           }. Total database sekarang: ${latestDbTotal} karakter.`
         );
@@ -335,7 +335,7 @@ export default function BulkImportStudio({
               <p className="mt-1 text-xs text-[#C4CADB] sm:text-sm">
                 Tarik langsung dari API khusus game (Genshin, HSR, Blue Archive,
                 FGO, Arknights) atau AniList ke layar preview dulu, cek otomatis
-                duplikat, lalu pilih mana yang mau dimasukkan ke Neon.tech.
+                duplikat, lalu pilih mana yang mau dimasukkan ke database.
               </p>
             </div>
 
@@ -623,7 +623,7 @@ export default function BulkImportStudio({
                   className="min-h-[42px] rounded-full bg-[#41DFB3] px-5 text-xs font-extrabold text-[#0B1512] hover:bg-[#5ce8c0] disabled:opacity-45"
                 >
                   {committing
-                    ? commitProgress || "Menyimpan ke Neon..."
+                    ? commitProgress || "Menyimpan ke database..."
                     : `Simpan ${selectedIds.size} Terpilih ke Database`}
                 </button>
               </div>
@@ -716,7 +716,7 @@ export default function BulkImportStudio({
               Ketik nama anime atau game di atas lalu klik{" "}
               <strong className="text-[#F0C457]">Tarik Preview Series</strong>.
               Semua karakter utama & pendukung akan muncul di sini dulu —
-              karakter yang sudah ada di Neon otomatis ditandai dan dikunci agar
+              karakter yang sudah ada di database otomatis ditandai dan dikunci agar
               nol duplikat.
             </p>
           </section>

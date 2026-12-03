@@ -144,6 +144,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const [awardedPointsBanner, setAwardedPointsBanner] = useState<number | null>(
     null
   );
+  const [unrankedReasonBanner, setUnrankedReasonBanner] = useState<
+    string | null
+  >(null);
 
   // Local Lobby draft settings (0ms clicks; sent once on Start)
   const draftStorageKey = `isu_room_draft_${normalizedCode}`;
@@ -512,6 +515,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
       matched?: boolean;
       livesRemaining?: number;
       awardedPoints?: number;
+      unrankedReason?: string | null;
       revealedCharacter?: PreviewCharacter;
     } | null;
 
@@ -520,9 +524,16 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
     if (res.matched) {
       setAwardedPointsBanner(res.awardedPoints ?? 0);
+      setUnrankedReasonBanner(res.unrankedReason ?? null);
       setGuessFeedback({
         tone: "success",
-        text: `Tepat! Karaktermu adalah "${res.revealedCharacter?.name}".`,
+        text: `Tepat! Karaktermu adalah "${res.revealedCharacter?.name}".${
+          res.awardedPoints
+            ? ` (+${res.awardedPoints} pt)`
+            : res.unrankedReason
+              ? ` (${res.unrankedReason})`
+              : ""
+        }`,
       });
     } else {
       setGuessFeedback({
@@ -637,7 +648,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
               Menyambung ke Room {normalizedCode}...
             </p>
             <p className="mt-2 text-xs text-[#C4CADB]">
-              Sinkronisasi status meja dengan Neon.tech.
+              Sinkronisasi status meja dengan server...
             </p>
           </div>
         ) : roomError ? (
@@ -1943,10 +1954,17 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     <span className="text-[#41DFB3]">Semua Segel Dibuka</span>
                   </h1>
                   {awardedPointsBanner !== null ? (
-                    <p className="mt-2 text-xs font-bold text-[#F0C457]">
+                    <p
+                      className={`mt-2 text-xs font-bold ${
+                        awardedPointsBanner > 0
+                          ? "text-[#41DFB3]"
+                          : "text-[#F0C457]"
+                      }`}
+                    >
                       {awardedPointsBanner > 0
-                        ? `+${awardedPointsBanner} pt telah disimpan ke Leaderboard Neon.tech!`
-                        : "Login Discord agar kemenangan berikutnya tercatat ke Leaderboard."}
+                        ? `+${awardedPointsBanner} pt telah disimpan ke Leaderboard Musim Ini!`
+                        : unrankedReasonBanner ??
+                          "Login Discord agar kemenangan berikutnya tercatat ke Leaderboard."}
                     </p>
                   ) : null}
                 </div>

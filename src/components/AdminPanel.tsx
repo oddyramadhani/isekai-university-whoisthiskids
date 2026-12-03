@@ -257,7 +257,7 @@ export default function AdminPanel({
         });
         const data = (await res.json()) as { error?: string };
         if (!res.ok) {
-          setTitleNotice(data.error ?? "Gagal memperbarui gelar di Neon.tech.");
+          setTitleNotice(data.error ?? "Gagal memperbarui gelar di database.");
           return;
         }
         setLiveUsers((prev) =>
@@ -267,7 +267,7 @@ export default function AdminPanel({
         );
         setTitleNotice(
           cleaned
-            ? `Gelar "${cleaned}" tersimpan di Neon.tech untuk /u/${selectedSlug}.`
+            ? `Gelar "${cleaned}" tersimpan untuk /u/${selectedSlug}.`
             : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
         );
       } finally {
@@ -350,13 +350,13 @@ export default function AdminPanel({
         const data = (await res.json()) as { error?: string };
         if (!res.ok) {
           setCatalogNotice(
-            data.error ?? "Gagal menyimpan karakter ke database Neon.tech."
+            data.error ?? "Gagal menyimpan karakter ke database."
           );
           return;
         }
         setLiveCatalog((prev) => [char, ...prev]);
         setCatalogNotice(
-          `"${char.name}" (${char.origin}) tersimpan permanen di database Neon.tech.`
+          `"${char.name}" (${char.origin}) tersimpan permanen di database.`
         );
       } finally {
         setLiveBusy(false);
@@ -383,7 +383,7 @@ export default function AdminPanel({
         });
         if (res.ok) {
           setLiveCatalog((prev) => prev.filter((c) => c.id !== id));
-          setCatalogNotice("Karakter dihapus dari database Neon.tech.");
+          setCatalogNotice("Karakter dihapus dari database.");
         }
       } finally {
         setLiveBusy(false);
@@ -566,10 +566,10 @@ export default function AdminPanel({
                   : "bg-[#F0C457]/16 text-[#F0C457]"
               }`}
             >
-              Neon.tech:{" "}
+              Database:{" "}
               {envStatus.hasDatabaseUrl
                 ? "Terhubung"
-                : "Mode Preview Lokal (Isi DATABASE_URL di .env.local)"}
+                : "Mode Preview Lokal"}
             </span>
             <span
               className={`rounded-full px-2.5 py-1 font-bold ${
@@ -631,7 +631,7 @@ export default function AdminPanel({
             ) : (
               <div className="mt-3 space-y-4 text-sm text-[#C4CADB]">
                 <p>
-                  Database Neon.tech aktif. Silakan login menggunakan akun
+                  Database aktif. Silakan login menggunakan akun
                   Discord yang terdaftar di <code>SUPER_ADMIN_DISCORD_IDS</code>{" "}
                   untuk membuka konsol ini.
                 </p>
@@ -660,7 +660,7 @@ export default function AdminPanel({
 
               {managedUsers.length === 0 ? (
                 <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
-                  Belum ada pemain yang login via Discord di database Neon.tech.
+                  Belum ada pemain yang login via Discord di database.
                 </p>
               ) : (
                 <ul className="mt-4 space-y-2">
@@ -806,7 +806,7 @@ export default function AdminPanel({
                   <p className="mt-1 text-xs text-[#C4CADB]">
                     Tarik seluruh karakter utama & pendukung dari 1 series atau
                     Top 50 AniList ke layar preview dulu, cek otomatis status
-                    duplikat, lalu pilih mana yang mau dimasukkan ke Neon.tech.
+                    duplikat, lalu pilih mana yang mau dimasukkan ke database.
                   </p>
                 </div>
                 <Link
@@ -1066,21 +1066,21 @@ export default function AdminPanel({
                 </h2>
                 <p className="mt-1 text-xs text-[#C4CADB]">
                   {isLiveMode
-                    ? "Cari karakter yang sudah masuk Neon.tech untuk dicek atau dihapus."
+                    ? "Cari karakter yang sudah masuk database untuk dicek atau dihapus."
                     : `Katalog preview berisi ${PREVIEW_CHARACTERS.length} karakter contoh.`}
                 </p>
 
                 {isLiveMode ? (
                   <div className="mt-3">
                     <label htmlFor="admin-db-search" className="sr-only">
-                      Cari karakter di database Neon
+                      Cari karakter di database
                     </label>
                     <input
                       id="admin-db-search"
                       type="search"
                       value={catalogSearch}
                       onChange={(e) => setCatalogSearch(e.target.value)}
-                      placeholder="Cari karakter di Neon.tech..."
+                      placeholder="Cari karakter di database..."
                       className="min-h-[42px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-xs text-[#F6F3EC] ring-1 ring-white/15"
                     />
                   </div>
