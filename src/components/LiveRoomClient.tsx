@@ -1502,7 +1502,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           )}
                         </div>
 
-                        {/* Center Felt: Live Question + Quick Votes */}
+                        {/* Center Felt: Live Question + All 4 Vote Tallies */}
                         <div className="mx-auto w-full max-w-lg rounded-2xl bg-[#0B0F1A]/85 px-4 py-3.5 text-center ring-1 ring-[#F0C457]/40">
                           <div className="flex items-center justify-between text-[11px] font-bold">
                             <span className="text-[#F0C457]">
@@ -1510,9 +1510,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </span>
                             {latestQuestion ? (
                               <span className="tabular-nums text-[#C4CADB]">
-                                Ya {countVotes(latestQuestion.votes, "Ya")} ·
-                                Tidak{" "}
-                                {countVotes(latestQuestion.votes, "Tidak")}
+                                {Object.keys(latestQuestion.votes).length}/
+                                {Math.max(1, players.length - 1)} dijawab
                               </span>
                             ) : null}
                           </div>
@@ -1564,9 +1563,51 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   })}
                                 </div>
                               ) : (
-                                <p className="mt-2 text-xs text-[#C4CADB]">
-                                  Menunggu respon pemain lain di meja...
-                                </p>
+                                <div className="mt-2.5 space-y-2">
+                                  <div className="flex flex-wrap justify-center gap-1.5 text-[11px] font-extrabold tabular-nums">
+                                    {(
+                                      [
+                                        {
+                                          key: "Ya" as const,
+                                          cls: "bg-[#41DFB3]/16 text-[#41DFB3] ring-[#41DFB3]/35",
+                                        },
+                                        {
+                                          key: "Mendekati" as const,
+                                          cls: "bg-[#F0C457]/16 text-[#F0C457] ring-[#F0C457]/35",
+                                        },
+                                        {
+                                          key: "Tidak" as const,
+                                          cls: "bg-[#F47C87]/16 text-[#F47C87] ring-[#F47C87]/35",
+                                        },
+                                        {
+                                          key: "Tidak Tahu" as const,
+                                          cls: "bg-white/10 text-[#C4CADB] ring-white/20",
+                                        },
+                                      ]
+                                    ).map((opt) => {
+                                      const count = countVotes(
+                                        latestQuestion.votes,
+                                        opt.key
+                                      );
+                                      return (
+                                        <span
+                                          key={opt.key}
+                                          className={`rounded-full px-2.5 py-1 ring-1 ${opt.cls} ${
+                                            count === 0 ? "opacity-55" : ""
+                                          }`}
+                                        >
+                                          {opt.key} · {count}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                  {Object.keys(latestQuestion.votes).length ===
+                                  0 ? (
+                                    <p className="text-[11px] text-[#9CA8C2]">
+                                      Menunggu respon pemain lain di meja...
+                                    </p>
+                                  ) : null}
+                                </div>
                               )}
                             </>
                           ) : (
@@ -1716,17 +1757,61 @@ export default function LiveRoomClient({ code }: { code: string }) {
                               Belum ada percakapan di meja ini.
                             </li>
                           ) : (
-                            messages.map((m) => (
-                              <li
-                                key={m.id}
-                                className="rounded-xl bg-[var(--bg-canvas)]/80 p-2.5 ring-1 ring-white/6"
-                              >
-                                <p className="font-bold text-[#F0C457]">
-                                  {m.senderName}
-                                </p>
-                                <p className="mt-0.5 text-[#F6F3EC]">{m.body}</p>
-                              </li>
-                            ))
+                            messages.map((m) => {
+                              const voteEntries =
+                                m.kind === "question"
+                                  ? (
+                                      [
+                                        {
+                                          key: "Ya" as const,
+                                          cls: "bg-[#41DFB3]/16 text-[#41DFB3]",
+                                        },
+                                        {
+                                          key: "Mendekati" as const,
+                                          cls: "bg-[#F0C457]/16 text-[#F0C457]",
+                                        },
+                                        {
+                                          key: "Tidak" as const,
+                                          cls: "bg-[#F47C87]/16 text-[#F47C87]",
+                                        },
+                                        {
+                                          key: "Tidak Tahu" as const,
+                                          cls: "bg-white/10 text-[#C4CADB]",
+                                        },
+                                      ] as const
+                                    )
+                                      .map((opt) => ({
+                                        ...opt,
+                                        count: countVotes(m.votes, opt.key),
+                                      }))
+                                      .filter((opt) => opt.count > 0)
+                                  : [];
+                              return (
+                                <li
+                                  key={m.id}
+                                  className="rounded-xl bg-[var(--bg-canvas)]/80 p-2.5 ring-1 ring-white/6"
+                                >
+                                  <p className="font-bold text-[#F0C457]">
+                                    {m.senderName}
+                                  </p>
+                                  <p className="mt-0.5 text-[#F6F3EC]">
+                                    {m.body}
+                                  </p>
+                                  {voteEntries.length > 0 ? (
+                                    <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-extrabold tabular-nums">
+                                      {voteEntries.map((v) => (
+                                        <span
+                                          key={v.key}
+                                          className={`rounded-full px-2 py-0.5 ${v.cls}`}
+                                        >
+                                          {v.key} · {v.count}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </li>
+                              );
+                            })
                           )}
                         </ul>
 
