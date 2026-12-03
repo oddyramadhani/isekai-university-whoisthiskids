@@ -17,6 +17,7 @@ import {
   CopyDocIcon,
   CrossSealIcon,
   FilterSlidersIcon,
+  HelpGuideIcon,
   PlusInviteIcon,
   QuillNoteIcon,
   SealedCardIcon,
@@ -24,6 +25,7 @@ import {
   ShuffleThemeIcon,
   ToriiCrestIcon,
 } from "./Icons";
+import { HowToPlayModal } from "./HowToPlayModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
 import {
   CharacterBannerTile,
@@ -135,6 +137,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const [notes, setNotes] = useState("");
   const [mobileTab, setMobileTab] = useState<MobilePlayTab>("table");
   const [desktopRailTab, setDesktopRailTab] = useState<"qa" | "notes">("qa");
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [factSheetTarget, setFactSheetTarget] =
     useState<PreviewCharacter | null>(null);
   const [isCardFlipped, setIsCardFlipped] = useState(true);
@@ -485,7 +488,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
   async function handleAskQuestion(event: React.FormEvent) {
     event.preventDefault();
-    if (!questionInput.trim()) return;
+    if (!questionInput.trim() || !canChatQuestion) return;
     const res = await runAction({
       type: "ask_question",
       text: questionInput.trim(),
@@ -544,6 +547,18 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const assignTargetPlayer = players.find(
     (p) => p.id === state?.myTargetPlayerId
   );
+  const isTurnBased = settings.rhythm === "turn-based";
+  const activeTurnPlayer =
+    players.find((p) => p.id === state?.room.activeTurnPlayerId) ?? null;
+  const isMyTurn =
+    !isTurnBased ||
+    !state?.room.activeTurnPlayerId ||
+    state.room.activeTurnPlayerId === me?.id;
+  const meStillPlayable =
+    Boolean(me) &&
+    me!.finishedRank === null &&
+    (settings.maxLives === 0 || me!.livesRemaining > 0);
+  const canChatQuestion = isMyTurn && meStillPlayable;
 
   function countVotes(votes: Record<string, QuickAnswer>, choice: QuickAnswer) {
     return Object.values(votes).filter((v) => v === choice).length;
@@ -576,6 +591,15 @@ export default function LiveRoomClient({ code }: { code: string }) {
           </Link>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTutorialOpen(true)}
+              title="Panduan cara main"
+              aria-label="Buka panduan cara main"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)]/90 text-[#41DFB3] ring-1 ring-white/14 transition-colors hover:bg-[#41DFB3] hover:text-[#091512]"
+            >
+              <HelpGuideIcon className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={handleCopyInvite}
@@ -1415,15 +1439,27 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     </p>
                   </div>
 
-                  {state.isHost ? (
-                    <button
-                      type="button"
-                      onClick={() => runAction({ type: "skip_turn" })}
-                      className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
-                    >
-                      Skip Giliran
-                    </button>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isTurnBased && isMyTurn && meStillPlayable ? (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => runAction({ type: "skip_turn" })}
+                        className="min-h-[40px] rounded-full bg-[#41DFB3]/16 px-4 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/45 transition-colors hover:bg-[#41DFB3] hover:text-[#091512] disabled:opacity-45"
+                      >
+                        Akhiri Giliran
+                      </button>
+                    ) : state.isHost ? (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => runAction({ type: "skip_turn" })}
+                        className="min-h-[40px] rounded-full bg-white/8 px-4 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-45"
+                      >
+                        Skip Giliran
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 {/* Unified 8/4 Split Arena: Poker Table + Docked Guess Left | Deduction Rail Right */}
@@ -1694,29 +1730,54 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           )}
                         </ul>
 
-                        <form
-                          onSubmit={handleAskQuestion}
-                          className="mt-3 flex gap-1.5 border-t border-white/8 pt-3"
-                        >
-                          <label htmlFor="live-ask-input" className="sr-only">
-                            Ajukan pertanyaan
-                          </label>
-                          <input
-                            id="live-ask-input"
-                            type="text"
-                            value={questionInput}
-                            onChange={(e) => setQuestionInput(e.target.value)}
-                            placeholder="Tulis pertanyaan..."
-                            className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-canvas)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/10 focus:outline-none"
-                          />
-                          <button
-                            type="submit"
-                            disabled={actionBusy}
-                            className="min-h-[42px] shrink-0 rounded-xl bg-white/12 px-4 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                        <div className="mt-3 border-t border-white/8 pt-3">
+                          {isTurnBased ? (
+                            <p
+                              className={`mb-2 text-[11px] font-bold ${
+                                canChatQuestion
+                                  ? "text-[#41DFB3]"
+                                  : "text-[#9CA8C2]"
+                              }`}
+                            >
+                              {!meStillPlayable
+                                ? "Ronde untukmu sudah selesai."
+                                : canChatQuestion
+                                  ? "Giliranmu bertanya sekarang."
+                                  : `Chat terkunci · Menunggu giliran ${activeTurnPlayer?.nickname ?? "pemain aktif"}.`}
+                            </p>
+                          ) : null}
+
+                          <form
+                            onSubmit={handleAskQuestion}
+                            className="flex gap-1.5"
                           >
-                            Kirim
-                          </button>
-                        </form>
+                            <label htmlFor="live-ask-input" className="sr-only">
+                              Ajukan pertanyaan
+                            </label>
+                            <input
+                              id="live-ask-input"
+                              type="text"
+                              disabled={!canChatQuestion}
+                              value={questionInput}
+                              onChange={(e) => setQuestionInput(e.target.value)}
+                              placeholder={
+                                !meStillPlayable
+                                  ? "Ronde kamu sudah selesai"
+                                  : !canChatQuestion
+                                    ? `Menunggu giliran ${activeTurnPlayer?.nickname ?? "..."}`
+                                    : "Tulis pertanyaan..."
+                              }
+                              className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-canvas)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/10 focus:outline-none disabled:opacity-45"
+                            />
+                            <button
+                              type="submit"
+                              disabled={actionBusy || !canChatQuestion}
+                              className="min-h-[42px] shrink-0 rounded-xl bg-white/12 px-4 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-40"
+                            >
+                              Kirim
+                            </button>
+                          </form>
+                        </div>
                       </div>
 
                       {/* Notes Pane */}
@@ -1941,6 +2002,18 @@ export default function LiveRoomClient({ code }: { code: string }) {
           </div>
         </div>
       ) : null}
+
+      <HowToPlayModal
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        initialStep={
+          state?.room.status === "ASSIGNING"
+            ? 2
+            : state?.room.status === "PLAYING"
+              ? 3
+              : 1
+        }
+      />
     </div>
   );
 }

@@ -97,6 +97,24 @@ export async function POST(
 
     const isHost = me.id === room.host_player_id;
     const settings: RoomSettings = room.settings ?? {};
+    const rhythmMode = settings.rhythm ?? "turn-based";
+
+    const getNextPlayableId = (
+      currentId: string | null,
+      maxLivesVal: number,
+      excludeId?: string
+    ): string | null => {
+      const playable = players.filter((p) => {
+        if (excludeId && p.id === excludeId) return false;
+        if (p.finished_rank !== null) return false;
+        if (maxLivesVal > 0 && p.lives_remaining <= 0) return false;
+        return true;
+      });
+      if (playable.length === 0) return null;
+      const idx = playable.findIndex((p) => p.id === currentId);
+      if (idx === -1) return playable[0].id;
+      return playable[(idx + 1) % playable.length].id;
+    };
 
     const bumpVersion = async () => {
       await sql`
@@ -349,6 +367,28 @@ export async function POST(
             { status: 409 }
           );
         }
+        const maxLives = Number(settings.maxLives ?? 3);
+        if (me.finished_rank !== null || (maxLives > 0 && me.lives_remaining <= 0)) {
+          return NextResponse.json(
+            { error: "Ronde untukmu sudah selesai." },
+            { status: 403 }
+          );
+        }
+        if (
+          rhythmMode === "turn-based" &&
+          room.active_turn_player_id &&
+          room.active_turn_player_id !== me.id
+        ) {
+          const activeName =
+            players.find((p) => p.id === room.active_turn_player_id)?.nickname ??
+            "pemain aktif";
+          return NextResponse.json(
+            {
+              error: `Belum giliranmu untuk chat. Tunggu giliran ${activeName}.`,
+            },
+            { status: 403 }
+          );
+        }
         const text =
           typeof body.text === "string" ? body.text.trim().slice(0, 200) : "";
         if (!text) {
@@ -366,7 +406,11 @@ export async function POST(
           `,
           sql`
             UPDATE rooms
-            SET active_turn_player_id = ${me.id},
+            SET active_turn_player_id = ${
+              rhythmMode === "turn-based"
+                ? room.active_turn_player_id ?? me.id
+                : me.id
+            },
                 turn_started_at = NOW(),
                 state_version = state_version + 1,
                 updated_at = NOW()
@@ -415,13 +459,34 @@ export async function POST(
         }
 
         const nextVotes = { ...(msg.votes ?? {}), [me.id]: vote };
+        const otherPlayersCount = Math.max(1, players.length - 1);
+        const allOthersVoted =
+          Object.keys(nextVotes).length >= otherPlayersCount;
+        const maxLives = Number(settings.maxLives ?? 3);
+        const shouldAdvanceTurn =
+          rhythmMode === "turn-based" &&
+          msg.sender_player_id === room.active_turn_player_id &&
+          allOthersVoted;
+        const nextTurnId = shouldAdvanceTurn
+          ? getNextPlayableId(room.active_turn_player_id, maxLives)
+          : null;
+
         await Promise.all([
           sql`
             UPDATE room_messages
             SET votes = ${JSON.stringify(nextVotes)}::jsonb
             WHERE id = ${msg.id}
           `,
-          bumpVersion(),
+          nextTurnId
+            ? sql`
+                UPDATE rooms
+                SET active_turn_player_id = ${nextTurnId},
+                    turn_started_at = NOW(),
+                    state_version = state_version + 1,
+                    updated_at = NOW()
+                WHERE code = ${code}
+              `
+            : bumpVersion(),
         ]);
         return NextResponse.json({ ok: true });
       }
@@ -571,6 +636,23 @@ export async function POST(
             SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
             WHERE code = ${code}
           `;
+        } else if (
+          rhythmMode === "turn-based" &&
+          room.active_turn_player_id === me.id
+        ) {
+          const currIdx = stillPlayable.findIndex((p) => p.id === me.id);
+          const nextTurnPlayer =
+            currIdx === -1
+              ? stillPlayable[0]
+              : stillPlayable[(currIdx + 1) % stillPlayable.length];
+          await sql`
+            UPDATE rooms
+            SET active_turn_player_id = ${nextTurnPlayer.id},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
         } else {
           await bumpVersion();
         }
@@ -582,27 +664,25 @@ export async function POST(
       }
 
       case "skip_turn": {
-        if (!isHost || room.status !== "PLAYING") {
+        const isActiveTurnPlayer = room.active_turn_player_id === me.id;
+        if ((!isHost && !isActiveTurnPlayer) || room.status !== "PLAYING") {
           return NextResponse.json(
-            { error: "Hanya Host yang bisa melewati giliran." },
+            { error: "Hanya Host atau pemain yang sedang bergilir yang bisa mengakhiri giliran." },
             { status: 403 }
           );
         }
         const maxLives = Number(settings.maxLives ?? 3);
-        const playable = players.filter(
-          (p) => p.finished_rank === null && (maxLives === 0 || p.lives_remaining > 0)
+        const nextPlayerId = getNextPlayableId(
+          room.active_turn_player_id,
+          maxLives
         );
-        if (playable.length === 0) {
+        if (!nextPlayerId) {
           return NextResponse.json({ ok: true });
         }
-        const currIdx = playable.findIndex(
-          (p) => p.id === room.active_turn_player_id
-        );
-        const nextPlayer = playable[(currIdx + 1) % playable.length];
 
         await sql`
           UPDATE rooms
-          SET active_turn_player_id = ${nextPlayer.id},
+          SET active_turn_player_id = ${nextPlayerId},
               turn_started_at = NOW(),
               state_version = state_version + 1,
               updated_at = NOW()
@@ -637,6 +717,20 @@ export async function POST(
           await sql`
             UPDATE rooms
             SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        } else if (
+          room.status === "PLAYING" &&
+          room.active_turn_player_id === targetId
+        ) {
+          const maxLives = Number(settings.maxLives ?? 3);
+          const nextId = getNextPlayableId(targetId, maxLives, targetId);
+          await sql`
+            UPDATE rooms
+            SET active_turn_player_id = ${nextId},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
             WHERE code = ${code}
           `;
         } else {
