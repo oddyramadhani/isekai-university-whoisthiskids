@@ -40,6 +40,7 @@ import {
 import { HowToPlayModal } from "./HowToPlayModal";
 import {
   DEFAULT_PROFILE_CONFIG,
+  PROFILE_BANNERS,
   ProfileStudioModal,
   UserProfileCard,
   UserProfileFullPage,
@@ -124,6 +125,8 @@ export interface LiveLeaderboardRow {
   wins: number;
   points: number;
   avatarImageUrl?: string;
+  bannerImageUrl?: string;
+  bannerId?: string;
 }
 
 interface PreviewAppProps {
@@ -1371,6 +1374,8 @@ export default function PreviewApp({
                             name: row.nickname,
                             kanji: rowSigil.kanji,
                             avatarUrl: sanitizeBannerUrl(row.avatarImageUrl ?? ""),
+                            bannerUrl: sanitizeBannerUrl(row.bannerImageUrl ?? ""),
+                            bannerId: row.bannerId ?? "",
                             wins: row.wins,
                             points: row.points,
                             isMe: liveUser?.usernameSlug === row.slug,
@@ -1388,6 +1393,12 @@ export default function PreviewApp({
                               row.isCurrentUser && safeNavAvatarUrl
                                 ? safeNavAvatarUrl
                                 : "",
+                            bannerUrl: row.isCurrentUser
+                              ? sanitizeBannerUrl(profileConfig.bannerImageUrl)
+                              : "",
+                            bannerId: row.isCurrentUser
+                              ? profileConfig.bannerId
+                              : "",
                             wins: row.wins,
                             points: row.points,
                             isMe: row.isCurrentUser,
@@ -1434,41 +1445,72 @@ export default function PreviewApp({
                           >
                             {podiumSlots.map((slot) => {
                               const isFirst = slot.rank === 1;
+                              const presetBanner =
+                                PROFILE_BANNERS.find(
+                                  (b) => b.id === slot.bannerId
+                                ) ??
+                                PROFILE_BANNERS[
+                                  (slot.rank - 1) % PROFILE_BANNERS.length
+                                ];
                               return (
                                 <Link
                                   key={slot.key}
                                   href={`/u/${slot.slug}`}
-                                  className={`group flex flex-col items-center rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${
+                                  style={{
+                                    background: presetBanner.background,
+                                  }}
+                                  className={`group relative flex flex-col items-center overflow-hidden rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${
                                     isFirst
-                                      ? "bg-gradient-to-b from-[#F0C457]/18 to-[var(--bg-canvas)]/90 py-5 ring-1 ring-[#F0C457]/60 shadow-lg"
-                                      : "bg-[var(--bg-canvas)]/85 py-4 ring-1 ring-white/8 hover:ring-white/25"
+                                      ? "py-5 ring-1 ring-[#F0C457]/75 shadow-[0_14px_30px_rgba(240,196,87,0.16)]"
+                                      : "py-4 ring-1 ring-white/14 hover:ring-white/35"
                                   }`}
                                 >
+                                  {/* Player's Profile Banner Background */}
+                                  {slot.bannerUrl ? (
+                                    <img
+                                      src={slot.bannerUrl}
+                                      alt=""
+                                      width={320}
+                                      height={200}
+                                      referrerPolicy="no-referrer"
+                                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-300 group-hover:scale-105"
+                                    />
+                                  ) : null}
+                                  {/* Smooth Dark Readability Scrim */}
                                   <span
-                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums ${
+                                    aria-hidden="true"
+                                    className={`pointer-events-none absolute inset-0 ${
+                                      isFirst
+                                        ? "bg-gradient-to-t from-[#090D18]/92 via-[#090D18]/62 to-[#1C160A]/45"
+                                        : "bg-gradient-to-t from-[#090D18]/94 via-[#090D18]/68 to-[#090D18]/45"
+                                    }`}
+                                  />
+
+                                  <span
+                                    className={`relative z-10 rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums shadow-sm ${
                                       isFirst
                                         ? "bg-[#F0C457] text-[#0D111C]"
                                         : slot.rank === 2
-                                          ? "bg-white/10 text-[#CBD5E1]"
-                                          : "bg-white/10 text-[#D4A373]"
+                                          ? "bg-black/55 text-[#E2E8F0] ring-1 ring-white/15 backdrop-blur-sm"
+                                          : "bg-black/55 text-[#E8B88A] ring-1 ring-white/15 backdrop-blur-sm"
                                     }`}
                                   >
                                     #{slot.rank}
                                   </span>
 
                                   <span
-                                    className={`mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[var(--bg-card)] font-display font-extrabold ${
+                                    className={`relative z-10 mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[#0B0F1A]/90 font-display font-extrabold shadow-lg ${
                                       isFirst
-                                        ? "h-11 w-11 text-base text-[#F0C457] ring-2 ring-[#F0C457]/50"
-                                        : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/10"
+                                        ? "h-12 w-12 text-base text-[#F0C457] ring-2 ring-[#F0C457]/75"
+                                        : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/25"
                                     }`}
                                   >
                                     {slot.avatarUrl ? (
                                       <img
                                         src={slot.avatarUrl}
                                         alt=""
-                                        width={44}
-                                        height={44}
+                                        width={48}
+                                        height={48}
                                         referrerPolicy="no-referrer"
                                         className="h-full w-full object-cover"
                                       />
@@ -1478,17 +1520,17 @@ export default function PreviewApp({
                                   </span>
 
                                   <p
-                                    className={`mt-2 w-full truncate font-display font-extrabold text-[#F6F3EC] group-hover:text-[#F0C457] ${
+                                    className={`relative z-10 mt-2 w-full truncate font-display font-extrabold text-[#FFFFFF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] group-hover:text-[#F0C457] ${
                                       isFirst ? "text-base" : "text-sm"
                                     }`}
                                   >
                                     {slot.name}
                                   </p>
-                                  <p className="mt-0.5 text-[11px] tabular-nums text-[#C4CADB]">
+                                  <p className="relative z-10 mt-0.5 text-[11px] font-semibold tabular-nums text-[#E2E8F0]/90">
                                     {slot.wins} menang
                                   </p>
                                   <p
-                                    className={`mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] ${
+                                    className={`relative z-10 mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${
                                       isFirst ? "text-base" : "text-sm"
                                     }`}
                                   >

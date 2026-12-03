@@ -25,7 +25,9 @@ export default async function HomePage() {
       getCachedDbCharacters(),
       sql`
         SELECT username_slug, nickname, sigil_id, granted_title, wins, points,
-               profile_config->>'avatarImageUrl' AS avatar_url
+               profile_config->>'avatarImageUrl' AS avatar_url,
+               profile_config->>'bannerImageUrl' AS banner_url,
+               profile_config->>'bannerId' AS banner_id
         FROM users
         WHERE points > 0 OR wins > 0
         ORDER BY points DESC, wins DESC, updated_at ASC
@@ -80,6 +82,8 @@ export default async function HomePage() {
       wins: number;
       points: number;
       avatar_url: string | null;
+      banner_url: string | null;
+      banner_id: string | null;
     }>;
 
     initialLiveLeaderboard = leaderboardRows.map((row, idx) => ({
@@ -91,6 +95,8 @@ export default async function HomePage() {
       wins: Number(row.wins) || 0,
       points: Number(row.points) || 0,
       avatarImageUrl: row.avatar_url ?? "",
+      bannerImageUrl: row.banner_url ?? "",
+      bannerId: row.banner_id ?? "",
     }));
   } catch (err) {
     console.error("[HomePage SSR]", err);
