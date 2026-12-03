@@ -2096,7 +2096,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
             ? 2
             : state?.room.status === "PLAYING"
               ? 3
-              : 1
+              : state?.room.status === "FINISHED"
+                ? 4
+                : 1
         }
       />
     </div>

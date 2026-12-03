@@ -29,6 +29,7 @@ import {
   CheckSealIcon,
   CopyDocIcon,
   CrossSealIcon,
+  HelpGuideIcon,
   QuillNoteIcon,
   SealedCardIcon,
   SearchGlassIcon,
@@ -36,6 +37,7 @@ import {
   ToriiCrestIcon,
   TrophyRankIcon,
 } from "./Icons";
+import { HowToPlayModal } from "./HowToPlayModal";
 import {
   DEFAULT_PROFILE_CONFIG,
   ProfileStudioModal,
@@ -250,6 +252,7 @@ export default function PreviewApp({
     "none" | "awarded" | "guest-blocked"
   >("none");
   const [studioOpen, setStudioOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [navAvatarFailed, setNavAvatarFailed] = useState(false);
   const safeNavAvatarUrl = sanitizeBannerUrl(profileConfig.avatarImageUrl);
 
@@ -1094,13 +1097,23 @@ export default function PreviewApp({
             </nav>
           ) : null}
 
-          {/* Zone 3: Far-Right Theme Toggle + User PFP */}
-          <div className="order-2 flex items-center gap-2.5 lg:order-3">
+          {/* Zone 3: Far-Right Tutorial + Theme Toggle + User PFP */}
+          <div className="order-2 flex items-center gap-2 lg:order-3">
+            <button
+              type="button"
+              onClick={() => setTutorialOpen(true)}
+              title="Panduan cara main"
+              aria-label="Buka panduan cara main"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)]/90 text-[#41DFB3] ring-1 ring-white/14 transition-colors hover:bg-[#41DFB3] hover:text-[#091512]"
+            >
+              <HelpGuideIcon className="h-4 w-4" />
+            </button>
+
             <button
               type="button"
               onClick={handleCycleTheme}
               title={`Tema: ${currentTheme.name} (${themeIndex + 1}/10). Klik untuk ganti`}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)]/90 px-3 py-1.5 text-xs font-semibold text-[#C4CADB] ring-1 ring-white/14 transition-colors hover:text-[#F6F3EC] hover:ring-[#F0C457]/60"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)]/90 px-3 py-1.5 text-xs font-semibold text-[#C4CADB] ring-1 ring-white/14 transition-colors hover:text-[#F6F3EC] hover:ring-[#F0C457]/60"
             >
               <ShuffleThemeIcon className="h-3.5 w-3.5 text-[#F0C457]" />
               <span className="tabular-nums text-[#F0C457]">
@@ -1278,6 +1291,14 @@ export default function PreviewApp({
                   </span>
                   <span>2–8 Pemain</span>
                   <span>Anime · Game · VTuber</span>
+                  <button
+                    type="button"
+                    onClick={() => setTutorialOpen(true)}
+                    className="inline-flex items-center gap-1 font-bold text-[#41DFB3] underline-offset-4 hover:underline"
+                  >
+                    <HelpGuideIcon className="h-3.5 w-3.5" />
+                    Cara Main
+                  </button>
                 </div>
               </div>
 
@@ -2950,6 +2971,23 @@ export default function PreviewApp({
         initialOshiCharacters={liveUser?.oshiCharacters}
         config={effectiveProfileConfig}
         onChangeConfig={setProfileConfig}
+      />
+
+      {/* Interactive Highlighted Tutorial (Desktop & Mobile) */}
+      <HowToPlayModal
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        initialStep={
+          stage === "lobby"
+            ? 1
+            : stage === "assign"
+              ? 2
+              : stage === "play"
+                ? 3
+                : stage === "reveal"
+                  ? 4
+                  : 0
+        }
       />
 
       {/* Minimal Footer */}
