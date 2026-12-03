@@ -96,17 +96,36 @@ export interface DbCharacterRow {
   image_url: string | null;
 }
 
+export const VTUBER_ORIGIN_REGEX =
+  /holo no graffiti|hologra|hololive|nijisanji|vshojo|maha5|aka virtual|re:memories|phase connect|kizuna ai|vtuber|jkt48v/i;
+
 export function mapDbCharacter(row: DbCharacterRow): PreviewCharacter {
+  const isVtuber =
+    row.category === "vtuber" ||
+    row.media_type === "Streamer" ||
+    VTUBER_ORIGIN_REGEX.test(row.origin);
   const isMergedMeme =
-    row.category === "meme-anime" || row.media_type === "Meme";
+    !isVtuber && (row.category === "meme-anime" || row.media_type === "Meme");
   return {
     id: row.id,
     name: row.name,
     aliases: Array.isArray(row.aliases) ? row.aliases : [],
     origin: row.origin,
-    mediaType: isMergedMeme ? "Anime" : row.media_type,
-    category: isMergedMeme ? "anime-japan" : row.category,
-    categoryLabel: isMergedMeme ? "Anime & Kultur Jepang" : row.category_label,
+    mediaType: isVtuber
+      ? "Streamer"
+      : isMergedMeme
+        ? "Anime"
+        : row.media_type,
+    category: isVtuber
+      ? "vtuber"
+      : isMergedMeme
+        ? "anime-japan"
+        : row.category,
+    categoryLabel: isVtuber
+      ? "Streamer / VTuber"
+      : isMergedMeme
+        ? "Anime & Kultur Jepang"
+        : row.category_label,
     kanjiMark: row.kanji_mark,
     traits: Array.isArray(row.traits) ? row.traits : [],
     factSheet: row.fact_sheet,

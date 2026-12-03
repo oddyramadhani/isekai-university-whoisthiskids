@@ -6,6 +6,11 @@ import {
   GAME_SOURCES,
   type GameSourceId,
 } from "@/lib/game-adapters";
+import {
+  fetchHolodexVtuberCharacters,
+  VTUBER_SOURCES,
+  type VtuberSourceId,
+} from "@/lib/vtuber-adapters";
 import type { CategoryId, MediaType, PreviewCharacter } from "@/data/preview-data";
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
@@ -91,8 +96,14 @@ const GAME_PATTERNS = [
 const VTUBER_PATTERNS = [
   /hololive/i,
   /holo no graffiti/i,
+  /hologra/i,
   /nijisanji/i,
   /vshojo/i,
+  /maha5/i,
+  /aka virtual/i,
+  /re:memories/i,
+  /phase connect/i,
+  /jkt48v/i,
   /kizuna ai/i,
   /vtuber/i,
 ];
@@ -199,6 +210,9 @@ function originsOverlap(a: string, b: string): boolean {
   const nb = b.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
   if (!na || !nb) return false;
   if (na === nb) return true;
+  const isHoloA = /hololive|holo no graffiti|hologra/.test(na);
+  const isHoloB = /hololive|holo no graffiti|hologra/.test(nb);
+  if (isHoloA && isHoloB) return true;
   const prefixA = na.slice(0, 10);
   const prefixB = nb.slice(0, 10);
   return na.includes(prefixB) || nb.includes(prefixA);
@@ -397,9 +411,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as {
-      action?: "preview" | "commit";
-      mode?: "top" | "franchise" | "game";
+      action?: "preview" | "commit" | "fix_vtuber_categories";
+      mode?: "top" | "franchise" | "game" | "vtuber";
       gameId?: GameSourceId;
+      vtuberId?: VtuberSourceId;
+      holodexApiKey?: string;
+      includeInactive?: boolean;
       page?: number;
       search?: string;
       category?: CategoryId | "auto";
@@ -407,6 +424,25 @@ export async function POST(request: NextRequest) {
       includeVariants?: boolean;
       characters?: Array<PreviewCharacter & { externalId?: string }>;
     };
+
+    if (body.action === "fix_vtuber_categories") {
+      const updatedRows = (await sql`
+        UPDATE characters
+        SET category = 'vtuber',
+            media_type = 'Streamer',
+            category_label = 'Streamer / VTuber'
+        WHERE (category <> 'vtuber' OR media_type <> 'Streamer')
+          AND origin ~* 'holo no graffiti|hologra|hololive|nijisanji|vshojo|maha5|aka virtual|re:memories|phase connect|kizuna ai|vtuber|jkt48v'
+        RETURNING id, name, origin
+      `) as Array<{ id: string; name: string; origin: string }>;
+
+      invalidateCharacterCache();
+      return NextResponse.json({
+        ok: true,
+        updatedCount: updatedRows.length,
+        sampleNames: updatedRows.slice(0, 6).map((r) => r.name),
+      });
+    }
 
     const action = body.action === "commit" ? "commit" : "preview";
 
@@ -465,7 +501,11 @@ export async function POST(request: NextRequest) {
         const chunk = toInsert.slice(i, i + CONCURRENCY);
         const results = await Promise.all(
           chunk.map((c) => {
-            const sourceTag = c.id.startsWith("ani-") ? "anilist" : "game-api";
+            const sourceTag = c.id.startsWith("vt-hd-")
+              ? "holodex"
+              : c.id.startsWith("ani-")
+                ? "anilist"
+                : "game-api";
             return sql`
               INSERT INTO characters (
                 id, name, aliases, origin, media_type, category, category_label,
@@ -511,22 +551,42 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // ==================== ACTION 1: PREVIEW (ANILIST OR DEDICATED GAME APIs, NO DB WRITE) ====================
+    // ==================== ACTION 1: PREVIEW (ANILIST, GAME APIs, OR HOLODEX VTUBER API) ====================
     const mode =
-      body.mode === "game"
-        ? "game"
-        : body.mode === "franchise"
-          ? "franchise"
-          : "top";
+      body.mode === "vtuber"
+        ? "vtuber"
+        : body.mode === "game"
+          ? "game"
+          : body.mode === "franchise"
+            ? "franchise"
+            : "top";
     const includeBackground = Boolean(body.includeBackground);
     const includeVariants = Boolean(body.includeVariants);
+    const includeInactive = Boolean(body.includeInactive);
     const rawCandidates: Array<
       PreviewCharacter & { externalId: string; role?: string }
     > = [];
     let resolvedLabel = "";
     let nextPage: number | null = null;
 
-    if (mode === "game") {
+    if (mode === "vtuber") {
+      const validVtubers = new Set<VtuberSourceId>(
+        VTUBER_SOURCES.map((v) => v.id)
+      );
+      const vtuberId = body.vtuberId;
+      if (!vtuberId || !validVtubers.has(vtuberId)) {
+        return NextResponse.json(
+          { error: "Pilih agensi VTuber yang valid terlebih dahulu." },
+          { status: 400 }
+        );
+      }
+      const fetched = await fetchHolodexVtuberCharacters(vtuberId, {
+        apiKey: body.holodexApiKey,
+        includeInactive,
+      });
+      resolvedLabel = fetched.label;
+      rawCandidates.push(...fetched.characters);
+    } else if (mode === "game") {
       const validGames = new Set<GameSourceId>(GAME_SOURCES.map((g) => g.id));
       const gameId = body.gameId;
       if (!gameId || !validGames.has(gameId)) {
@@ -703,7 +763,12 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[POST /api/admin/characters/bulk-sync]", err);
     return NextResponse.json(
-      { error: "Gagal memproses Bulk Import dari AniList." },
+      {
+        error:
+          err instanceof Error && err.message
+            ? err.message
+            : "Gagal memproses Bulk Import karakter.",
+      },
       { status: 500 }
     );
   }

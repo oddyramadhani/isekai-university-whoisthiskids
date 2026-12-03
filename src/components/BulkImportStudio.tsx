@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import type { CategoryId, PreviewCharacter } from "@/data/preview-data";
 import { GAME_SOURCES, type GameSourceId } from "@/lib/game-adapters";
+import { VTUBER_SOURCES, type VtuberSourceId } from "@/lib/vtuber-adapters";
 import {
   CheckSealIcon,
   SearchGlassIcon,
@@ -32,10 +33,15 @@ export default function BulkImportStudio({
   isLiveMode: boolean;
   initialTotalInDatabase: number;
 }) {
-  const [sourceMode, setSourceMode] = useState<"game" | "franchise" | "top">(
-    "game"
-  );
+  const [sourceMode, setSourceMode] = useState<
+    "game" | "vtuber" | "franchise" | "top"
+  >("game");
   const [selectedGame, setSelectedGame] = useState<GameSourceId>("genshin");
+  const [selectedVtuber, setSelectedVtuber] =
+    useState<VtuberSourceId>("hololive-id");
+  const [holodexApiKey, setHolodexApiKey] = useState("");
+  const [includeInactiveVtuber, setIncludeInactiveVtuber] = useState(false);
+  const [fixingVtuberCats, setFixingVtuberCats] = useState(false);
   const [includeVariants, setIncludeVariants] = useState(false);
   const [franchiseQuery, setFranchiseQuery] = useState("");
   const [topPage, setTopPage] = useState(1);
@@ -97,27 +103,35 @@ export default function BulkImportStudio({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          sourceMode === "game"
+          sourceMode === "vtuber"
             ? {
                 action: "preview",
-                mode: "game",
-                gameId: selectedGame,
-                includeVariants,
+                mode: "vtuber",
+                vtuberId: selectedVtuber,
+                holodexApiKey: holodexApiKey.trim() || undefined,
+                includeInactive: includeInactiveVtuber,
               }
-            : sourceMode === "franchise"
+            : sourceMode === "game"
               ? {
                   action: "preview",
-                  mode: "franchise",
-                  search: franchiseQuery.trim(),
-                  category,
-                  includeBackground,
+                  mode: "game",
+                  gameId: selectedGame,
+                  includeVariants,
                 }
-              : {
-                  action: "preview",
-                  mode: "top",
-                  page: topPage,
-                  category,
-                }
+              : sourceMode === "franchise"
+                ? {
+                    action: "preview",
+                    mode: "franchise",
+                    search: franchiseQuery.trim(),
+                    category,
+                    includeBackground,
+                  }
+                : {
+                    action: "preview",
+                    mode: "top",
+                    page: topPage,
+                    category,
+                  }
         ),
       });
 
@@ -132,7 +146,7 @@ export default function BulkImportStudio({
       };
 
       if (!res.ok) {
-        setErrorMsg(data.error ?? "Gagal menarik preview dari AniList.");
+        setErrorMsg(data.error ?? "Gagal menarik preview karakter.");
         return;
       }
 
@@ -158,6 +172,44 @@ export default function BulkImportStudio({
       setErrorMsg("Koneksi ke endpoint Bulk Import gagal.");
     } finally {
       setFetching(false);
+    }
+  }
+
+  async function handleFixVtuberCategories() {
+    if (!isLiveMode || fixingVtuberCats) return;
+    setErrorMsg("");
+    setResultNotice("");
+    setFixingVtuberCats(true);
+    try {
+      const res = await fetch("/api/admin/characters/bulk-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "fix_vtuber_categories" }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        updatedCount?: number;
+        sampleNames?: string[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Gagal memperbaiki kategori VTuber di database.");
+        return;
+      }
+      const count = data.updatedCount ?? 0;
+      const sample =
+        Array.isArray(data.sampleNames) && data.sampleNames.length > 0
+          ? ` Contoh: ${data.sampleNames.join(", ")}.`
+          : "";
+      setResultNotice(
+        count > 0
+          ? `Berhasil memindahkan ${count} karakter VTuber (termasuk Holo no Graffiti) dari Anime ke kategori VTuber.${sample}`
+          : "Semua karakter VTuber di database sudah berada di kategori VTuber."
+      );
+    } catch {
+      setErrorMsg("Koneksi gagal saat memperbaiki kategori VTuber.");
+    } finally {
+      setFixingVtuberCats(false);
     }
   }
 
@@ -307,6 +359,19 @@ export default function BulkImportStudio({
             <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1.5 text-xs font-extrabold text-[#41DFB3] tabular-nums">
               Total DB: {totalInDb} karakter
             </span>
+            {isLiveMode ? (
+              <button
+                type="button"
+                disabled={fixingVtuberCats}
+                onClick={handleFixVtuberCategories}
+                title="Pindahkan karakter Holo no Graffiti dan VTuber lain yang masih di kategori Anime ke VTuber"
+                className="inline-flex min-h-[40px] items-center rounded-full bg-[#41DFB3]/16 px-4 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/40 transition-colors hover:bg-[#41DFB3] hover:text-[#0B1512] disabled:opacity-55"
+              >
+                {fixingVtuberCats
+                  ? "Memperbaiki..."
+                  : "Perbaiki Kategori VTuber"}
+              </button>
+            ) : null}
             <Link
               href="/admin"
               className="inline-flex min-h-[40px] items-center rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
@@ -330,12 +395,12 @@ export default function BulkImportStudio({
             <div>
               <h1 className="font-display text-2xl font-extrabold sm:text-3xl">
                 Tarik & Kurasi{" "}
-                <span className="text-[#F0C457]">Game & Anime</span>
+                <span className="text-[#F0C457]">Game, Anime & VTuber</span>
               </h1>
               <p className="mt-1 text-xs text-[#C4CADB] sm:text-sm">
-                Tarik langsung dari API khusus game (Genshin, HSR, Blue Archive,
-                FGO, Arknights) atau AniList ke layar preview dulu, cek otomatis
-                duplikat, lalu pilih mana yang mau dimasukkan ke database.
+                Tarik langsung dari API khusus game, Holodex VTuber, atau AniList
+                ke layar preview dulu, cek otomatis duplikat, lalu pilih mana
+                yang mau dimasukkan ke database.
               </p>
             </div>
 
@@ -360,11 +425,24 @@ export default function BulkImportStudio({
               <button
                 type="button"
                 role="tab"
+                aria-selected={sourceMode === "vtuber"}
+                onClick={() => setSourceMode("vtuber")}
+                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                  sourceMode === "vtuber"
+                    ? "bg-[#41DFB3] text-[#0B1512]"
+                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                }`}
+              >
+                VTuber
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={sourceMode === "franchise"}
                 onClick={() => setSourceMode("franchise")}
                 className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
                   sourceMode === "franchise"
-                    ? "bg-[#41DFB3] text-[#0B1512]"
+                    ? "bg-[#F28FB0] text-[#0D111C]"
                     : "text-[#C4CADB] hover:text-[#F6F3EC]"
                 }`}
               >
@@ -387,7 +465,95 @@ export default function BulkImportStudio({
           </div>
 
           <form onSubmit={handlePreviewFetch} className="mt-5 space-y-3.5">
-            {sourceMode === "game" ? (
+            {sourceMode === "vtuber" ? (
+              <div className="space-y-4">
+                {(["VTuber Indonesia", "VTuber Global"] as const).map(
+                  (groupName) => {
+                    const groupItems = VTUBER_SOURCES.filter(
+                      (v) => v.group === groupName
+                    );
+                    return (
+                      <div key={groupName} className="space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                          {groupName}
+                        </p>
+                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                          {groupItems.map((src) => {
+                            const active = selectedVtuber === src.id;
+                            return (
+                              <button
+                                key={src.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setSelectedVtuber(src.id)}
+                                className={`rounded-2xl p-3.5 text-left transition-all ${
+                                  active
+                                    ? "bg-[#41DFB3]/16 ring-2 ring-[#41DFB3]"
+                                    : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
+                                }`}
+                              >
+                                <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                                  {src.label}
+                                </p>
+                                <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
+                                  Holodex API v2
+                                </p>
+                                <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
+                                  {src.description}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  }
+                )}
+
+                <div className="flex flex-col gap-3 rounded-2xl bg-[#0D111C]/75 p-4 ring-1 ring-white/10 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="flex-1 space-y-2">
+                    <label
+                      htmlFor="holodex-api-key"
+                      className="block text-xs font-bold text-[#C4CADB]"
+                    >
+                      Holodex API Key (opsional jika HOLODEX_API_KEY sudah diisi di Vercel)
+                    </label>
+                    <input
+                      id="holodex-api-key"
+                      type="password"
+                      value={holodexApiKey}
+                      onChange={(e) => setHolodexApiKey(e.target.value)}
+                      placeholder="Kosongkan jika pakai ENV server, atau paste key gratis dari holodex.net..."
+                      className="min-h-[42px] w-full rounded-xl bg-[#141C2E] px-3.5 text-xs text-[#F6F3EC] placeholder:text-[#8E9AB8] ring-1 ring-white/12 focus:outline-none focus:ring-2 focus:ring-[#41DFB3]"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                      <input
+                        type="checkbox"
+                        checked={includeInactiveVtuber}
+                        onChange={(e) =>
+                          setIncludeInactiveVtuber(e.target.checked)
+                        }
+                        className="h-4 w-4 accent-[#41DFB3]"
+                      />
+                      Sertakan VTuber graduated atau non-aktif
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={fetching}
+                    className="min-h-[46px] shrink-0 rounded-full bg-[#41DFB3] px-6 text-sm font-extrabold text-[#0B1512] hover:bg-[#62e9c2] disabled:opacity-55"
+                  >
+                    {fetching
+                      ? "Menarik Data VTuber..."
+                      : `Tarik Preview ${
+                          VTUBER_SOURCES.find((v) => v.id === selectedVtuber)
+                            ?.label ?? "VTuber"
+                        }`}
+                  </button>
+                </div>
+              </div>
+            ) : sourceMode === "game" ? (
               <div className="space-y-4">
                 {(
                   [
