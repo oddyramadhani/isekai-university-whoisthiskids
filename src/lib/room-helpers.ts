@@ -52,7 +52,6 @@ export function extractClientIpHash(headers: Headers): string | null {
 }
 
 export const MIN_RANKED_DURATION_SEC = 45;
-export const MIN_RANKED_VOTED_QUESTIONS = 2;
 export const MAX_ROOM_RANKED_ROUNDS = 2;
 export const ROOM_RANKED_WINDOW_MS = 30 * 60 * 1000;
 export const USER_AWARD_COOLDOWN_MS = 5 * 60 * 1000;
@@ -67,7 +66,6 @@ export interface RankedRewardInput {
   verifiedOpponentIpHashes: Array<string | null>;
   playingStartedAtMs: number | null;
   nowMs: number;
-  winnerVotedQuestionsCount: number;
   recentRoomAwardTimestamps: number[];
   lastUserAwardAtMs: number | null;
 }
@@ -142,14 +140,6 @@ export function evaluateRankedReward(
       points: 0,
       addWin: false,
       reason: `Ronde Unranked: durasi permainan terlalu singkat (minimal ${MIN_RANKED_DURATION_SEC} detik).`,
-    };
-  }
-
-  if (input.winnerVotedQuestionsCount < MIN_RANKED_VOTED_QUESTIONS) {
-    return {
-      points: 0,
-      addWin: false,
-      reason: `Ronde Unranked: butuh minimal ${MIN_RANKED_VOTED_QUESTIONS} pertanyaan yang dijawab lawan sebelum menebak.`,
     };
   }
 

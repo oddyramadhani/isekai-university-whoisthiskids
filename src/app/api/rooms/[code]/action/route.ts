@@ -652,28 +652,15 @@ export async function POST(
 
           // Server-authoritative Anti-GB Leaderboard reward evaluation
           const nowMs = Date.now();
-          const [votedCountRows, lastAwardRows] = await Promise.all([
-            sql`
-              SELECT COUNT(*)::int AS cnt
-              FROM room_messages
-              WHERE room_code = ${code}
-                AND sender_player_id = ${me.id}
-                AND kind = 'question'
-                AND votes <> '{}'::jsonb
-            `,
-            me.user_id
-              ? sql`
-                  SELECT (profile_config->>'_lastRankedAwardAt')::bigint AS last_award
-                  FROM users
-                  WHERE id = ${me.user_id}
-                  LIMIT 1
-                `
-              : Promise.resolve([]),
-          ]);
+          const lastAwardRows = me.user_id
+            ? await sql`
+                SELECT (profile_config->>'_lastRankedAwardAt')::bigint AS last_award
+                FROM users
+                WHERE id = ${me.user_id}
+                LIMIT 1
+              `
+            : [];
 
-          const winnerVotedQuestionsCount = Number(
-            (votedCountRows as Array<{ cnt: number }>)[0]?.cnt ?? 0
-          );
           const rawLastAward = (
             lastAwardRows as Array<{ last_award: string | number | null }>
           )[0]?.last_award;
@@ -717,7 +704,6 @@ export async function POST(
                 ? playingStartedAtMs
                 : null,
             nowMs,
-            winnerVotedQuestionsCount,
             recentRoomAwardTimestamps,
             lastUserAwardAtMs:
               lastUserAwardAtMs && Number.isFinite(lastUserAwardAtMs)

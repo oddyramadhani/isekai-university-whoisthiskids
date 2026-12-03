@@ -24,7 +24,6 @@ function validRankedInput(
     verifiedOpponentIpHashes: ["ip_hash_b"],
     playingStartedAtMs: now - 90_000,
     nowMs: now,
-    winnerVotedQuestionsCount: 2,
     recentRoomAwardTimestamps: [],
     lastUserAwardAtMs: null,
     ...overrides,
@@ -67,7 +66,7 @@ test("evaluateRankedReward awards +100 pt and win for valid ranked #1 victory", 
   assert.equal(res.reason, null);
 });
 
-test("evaluateRankedReward blocks GB loopholes: guest opponent, same IP, fast finish, low Q&A, rank cap, rematch cap, cooldown", () => {
+test("evaluateRankedReward blocks GB loopholes: guest opponent, same IP, fast finish, rank cap, rematch cap, cooldown", () => {
   const now = 1_700_000_000_000;
 
   assert.equal(
@@ -91,10 +90,6 @@ test("evaluateRankedReward blocks GB loopholes: guest opponent, same IP, fast fi
     evaluateRankedReward(
       validRankedInput({ playingStartedAtMs: now - 15_000, nowMs: now })
     ).points,
-    0
-  );
-  assert.equal(
-    evaluateRankedReward(validRankedInput({ winnerVotedQuestionsCount: 1 })).points,
     0
   );
   assert.equal(
