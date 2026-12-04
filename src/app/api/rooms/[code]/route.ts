@@ -6,6 +6,7 @@ import {
   DEFAULT_TURN_TIMER,
   hashSessionToken,
   normalizeAllowedCategories,
+  normalizeAllowedCharacterIds,
   type RoomCategoryPackId,
 } from "@/lib/room-helpers";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
@@ -20,6 +21,9 @@ interface RoomSettings {
   turnTimer?: number;
   partyFinish?: "first-winner" | "full-ranking";
   allowedCategories?: RoomCategoryPackId[];
+  allowedCharacterIds?: string[];
+  tabooMode?: boolean;
+  tabooWords?: string[];
   assignmentMap?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
 }
@@ -100,10 +104,12 @@ export async function GET(
       Number.isFinite(turnStartedMs) &&
       nowMs - turnStartedMs >= turnTimerSec * 1000;
     const isHeartbeatPoll = request.nextUrl.searchParams.get("hb") === "1";
+    const isSpectateRequested =
+      request.nextUrl.searchParams.get("spectate") === "1";
 
     // Fast path: if client already holds this exact stateVersion, skip all heavy joins & queries
     if (
-      playerToken &&
+      (playerToken || isSpectateRequested) &&
       clientVersion !== null &&
       room.state_version === clientVersion &&
       !isTurnExpired &&
@@ -172,22 +178,27 @@ export async function GET(
       ? players.find((p) => p.session_token_hash === tokenHash) ?? null
       : null;
 
+    let canReconnectDiscord = false;
     if (!me) {
       const authUser = await getCurrentUser().catch(() => null);
-      const canReconnectDiscord = Boolean(
+      canReconnectDiscord = Boolean(
         authUser?.id && players.some((p) => p.user_id === authUser.id)
       );
-      return NextResponse.json({
-        room: {
-          code: room.code,
-          status: room.status,
-          playerCount: players.length,
-        },
-        joined: false,
-        canReconnectDiscord,
-      });
+      if (!isSpectateRequested) {
+        return NextResponse.json({
+          room: {
+            code: room.code,
+            status: room.status,
+            playerCount: players.length,
+          },
+          joined: false,
+          spectating: false,
+          canReconnectDiscord,
+        });
+      }
     }
 
+    const isSpectator = !me;
     const settings = room.settings ?? {};
     const maxLives = Number(settings.maxLives ?? 3);
     const lastSeenMap: Record<string, number> =
@@ -195,8 +206,10 @@ export async function GET(
         ? { ...settings.playerLastSeen }
         : {};
 
-    const prevMySeen = Number(lastSeenMap[me.id] ?? 0);
-    lastSeenMap[me.id] = nowMs;
+    const prevMySeen = me ? Number(lastSeenMap[me.id] ?? 0) : nowMs;
+    if (me) {
+      lastSeenMap[me.id] = nowMs;
+    }
 
     let activeTurnPlayerId = room.active_turn_player_id;
     let turnStartedAt = room.turn_started_at;
@@ -264,7 +277,7 @@ export async function GET(
           };
         }
       }
-    } else if (nowMs - prevMySeen >= HEARTBEAT_WRITE_INTERVAL_MS) {
+    } else if (me && nowMs - prevMySeen >= HEARTBEAT_WRITE_INTERVAL_MS) {
       // Atomic jsonb_set presence update: never overwrites playingStartedAt or playerIpHashes
       await sql`
         UPDATE rooms
@@ -283,13 +296,17 @@ export async function GET(
       `;
     }
 
-    // Server-side anti-cheat guard: NEVER reveal caller's own secret card while still active!
-    const hasForfeited = me.lives_remaining < 0;
-    const canRevealSelf =
-      room.status === "FINISHED" ||
-      me.finished_rank !== null ||
-      hasForfeited ||
-      (maxLives > 0 && me.lives_remaining <= 0);
+    // Server-side anti-cheat guard:
+    // - Players NEVER see their own secret card while still active.
+    // - Spectators NEVER see ANY active player's secret card (anti-voice-spoiler);
+    //   cards flip open for spectators only when a player solves, forfeits, runs out of lives, or round finishes.
+    const hasForfeited = me ? me.lives_remaining < 0 : false;
+    const canRevealSelf = me
+      ? room.status === "FINISHED" ||
+        me.finished_rank !== null ||
+        hasForfeited ||
+        (maxLives > 0 && me.lives_remaining <= 0)
+      : false;
 
     const assignmentByTarget = new Map<
       string,
@@ -304,8 +321,15 @@ export async function GET(
 
     const sanitizedPlayers = players.map((p) => {
       const assigned = assignmentByTarget.get(p.id);
-      const isMe = p.id === me.id;
-      const showCard = !isMe || canRevealSelf;
+      const isMe = Boolean(me && p.id === me.id);
+      const playerFinished =
+        room.status === "FINISHED" ||
+        p.finished_rank !== null ||
+        p.lives_remaining < 0 ||
+        (maxLives > 0 && p.lives_remaining <= 0);
+      const showCard = isSpectator
+        ? playerFinished
+        : !isMe || canRevealSelf;
       const assigner = assigned
         ? players.find((pl) => pl.id === assigned.assignerId)?.nickname ?? null
         : null;
@@ -351,7 +375,7 @@ export async function GET(
     });
 
     const myTargetPlayerId =
-      room.status === "ASSIGNING" && settings.assignmentMap
+      me && room.status === "ASSIGNING" && settings.assignmentMap
         ? settings.assignmentMap[me.id] ?? null
         : null;
 
@@ -359,17 +383,30 @@ export async function GET(
       ? [...messages, timeoutSystemMsg]
       : messages;
 
+    const normalizedCustomPack = normalizeAllowedCharacterIds(
+      settings.allowedCharacterIds
+    );
+    const activeTabooWords =
+      settings.tabooMode &&
+      (room.status === "PLAYING" || room.status === "FINISHED") &&
+      Array.isArray(settings.tabooWords)
+        ? settings.tabooWords.filter((w): w is string => typeof w === "string")
+        : [];
+
     return NextResponse.json({
-      joined: true,
+      joined: Boolean(me),
+      spectating: isSpectator,
+      canReconnectDiscord,
       serverNow: new Date(nowMs).toISOString(),
-      myPlayerId: me.id,
-      isHost: me.id === room.host_player_id,
+      myPlayerId: me?.id,
+      isHost: Boolean(me && me.id === room.host_player_id),
       myTargetPlayerId,
       room: {
         code: room.code,
         status: room.status,
         hostPlayerId: room.host_player_id,
         stateVersion,
+        playerCount: players.length,
         activeTurnPlayerId,
         turnStartedAt,
         settings: {
@@ -380,6 +417,9 @@ export async function GET(
           allowedCategories: normalizeAllowedCategories(
             settings.allowedCategories
           ),
+          allowedCharacterIds: normalizedCustomPack,
+          tabooMode: Boolean(settings.tabooMode),
+          tabooWords: activeTabooWords,
         },
       },
       players: sanitizedPlayers,

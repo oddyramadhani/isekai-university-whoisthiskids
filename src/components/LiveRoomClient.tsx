@@ -37,6 +37,7 @@ import {
   setSfxMuted,
 } from "@/lib/sound-fx";
 import { HowToPlayModal } from "./HowToPlayModal";
+import { CustomPackModal } from "./CustomPackModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
 import {
   CharacterBannerTile,
@@ -83,6 +84,7 @@ interface RoomMessageDTO {
 
 interface RoomStateDTO {
   joined: boolean;
+  spectating?: boolean;
   serverNow?: string;
   canReconnectDiscord?: boolean;
   myPlayerId?: string;
@@ -102,6 +104,9 @@ interface RoomStateDTO {
       turnTimer: number;
       partyFinish: "first-winner" | "full-ranking";
       allowedCategories?: CategoryId[];
+      allowedCharacterIds?: string[];
+      tabooMode?: boolean;
+      tabooWords?: string[];
     };
   };
   players?: RoomPlayerDTO[];
@@ -225,19 +230,26 @@ export default function LiveRoomClient({ code }: { code: string }) {
     turnTimer: number;
     partyFinish: "first-winner" | "full-ranking";
     allowedCategories: CategoryId[];
+    allowedCharacterIds: string[];
+    tabooMode: boolean;
   }>({
     rhythm: "turn-based",
     maxLives: 3,
     turnTimer: 120,
     partyFinish: "full-ranking",
     allowedCategories: [],
+    allowedCharacterIds: [],
+    tabooMode: false,
   });
   const draftHydratedRef = useRef(false);
 
-  // Sound effects, server-synced countdown timer, and random card picker
+  // Sound effects, server-synced countdown timer, random picker, Custom Pack, Taboo, and Spectator
   const [sfxMuted, setSfxMutedState] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const [randomPicking, setRandomPicking] = useState(false);
+  const [spectating, setSpectating] = useState(false);
+  const [customPackOpen, setCustomPackOpen] = useState(false);
+  const [tabooNotice, setTabooNotice] = useState("");
 
   const stateVersionRef = useRef<number | null>(null);
   const pollInFlightRef = useRef(false);
@@ -264,6 +276,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
       turnTimer: number;
       partyFinish: "first-winner" | "full-ranking";
       allowedCategories: CategoryId[];
+      allowedCharacterIds: string[];
+      tabooMode: boolean;
     }>
   ) {
     setDraftSettings((prev) => {
@@ -311,6 +325,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
               (c): c is CategoryId => typeof c === "string" && validCatSet.has(c)
             )
           : [];
+        const parsedIds = Array.isArray(parsed.allowedCharacterIds)
+          ? parsed.allowedCharacterIds
+              .filter((id): id is string => typeof id === "string" && id.length > 0)
+              .slice(0, 60)
+          : [];
         setDraftSettings((prev) => ({
           rhythm:
             parsed.rhythm === "free-flow" || parsed.rhythm === "turn-based"
@@ -328,6 +347,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
               ? parsed.partyFinish
               : prev.partyFinish,
           allowedCategories: parsedCats.length >= 3 ? [] : parsedCats,
+          allowedCharacterIds: parsedIds,
+          tabooMode: Boolean(parsed.tabooMode),
         }));
         draftHydratedRef.current = true;
       }
@@ -360,11 +381,18 @@ export default function LiveRoomClient({ code }: { code: string }) {
       pollInFlightRef.current = true;
       try {
         const params = new URLSearchParams();
-        if (!force && playerToken && stateVersionRef.current !== null) {
+        if (
+          !force &&
+          (playerToken || spectating) &&
+          stateVersionRef.current !== null
+        ) {
           params.set("v", String(stateVersionRef.current));
         }
         if (heartbeat && playerToken) {
           params.set("hb", "1");
+        }
+        if (spectating && !playerToken) {
+          params.set("spectate", "1");
         }
         const query = params.toString() ? `?${params.toString()}` : "";
         const res = await fetch(
@@ -408,6 +436,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 : 120,
               partyFinish: data.room.settings.partyFinish,
               allowedCategories: data.room.settings.allowedCategories ?? [],
+              allowedCharacterIds: data.room.settings.allowedCharacterIds ?? [],
+              tabooMode: Boolean(data.room.settings.tabooMode),
             });
             draftHydratedRef.current = true;
           }
@@ -428,7 +458,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         setLoading(false);
       }
     },
-    [normalizedCode, playerToken]
+    [normalizedCode, playerToken, spectating]
   );
 
   useEffect(() => {
@@ -449,10 +479,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const allowedCategoriesKey = (
     state?.room.settings?.allowedCategories ?? []
   ).join(",");
+  const allowedCharacterIdsKey = (
+    state?.room.settings?.allowedCharacterIds ?? []
+  ).join(",");
 
   // Load & server-filter DB character catalog during ASSIGNING phase (scales to 2,000+ rows)
   useEffect(() => {
-    if (state?.room.status !== "ASSIGNING") return;
+    if (state?.room.status !== "ASSIGNING" || !state?.joined) return;
     let cancelled = false;
     const isDefault =
       !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
@@ -464,8 +497,19 @@ export default function LiveRoomClient({ code }: { code: string }) {
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
       if (seriesQuery.trim()) params.set("series", seriesQuery.trim());
       if (filterCategory !== "all") params.set("category", filterCategory);
-      if (allowedCategoriesKey) params.set("categories", allowedCategoriesKey);
-      params.set("limit", isDefault ? String(TOP_DEFAULT_LIMIT) : "40");
+      if (allowedCharacterIdsKey) {
+        params.set("ids", allowedCharacterIdsKey);
+      } else if (allowedCategoriesKey) {
+        params.set("categories", allowedCategoriesKey);
+      }
+      params.set(
+        "limit",
+        allowedCharacterIdsKey
+          ? "60"
+          : isDefault
+            ? String(TOP_DEFAULT_LIMIT)
+            : "40"
+      );
 
       fetch(`/api/characters?${params.toString()}`)
         .then((r) => r.json())
@@ -487,6 +531,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
             setPickedChar((prev) => {
               if (!prev) return list[0] ?? null;
               if (
+                allowedCharacterIdsKey &&
+                !allowedCharacterIdsKey.split(",").includes(prev.id)
+              ) {
+                return list[0] ?? null;
+              }
+              if (
+                !allowedCharacterIdsKey &&
                 allowedCategoriesKey &&
                 !allowedCategoriesKey.split(",").includes(prev.category)
               ) {
@@ -508,10 +559,12 @@ export default function LiveRoomClient({ code }: { code: string }) {
     };
   }, [
     state?.room.status,
+    state?.joined,
     searchQuery,
     seriesQuery,
     filterCategory,
     allowedCategoriesKey,
+    allowedCharacterIdsKey,
   ]);
 
   useEffect(() => {
@@ -534,8 +587,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
     turnTimer: 120,
     partyFinish: "full-ranking" as const,
     allowedCategories: [] as CategoryId[],
+    allowedCharacterIds: [] as string[],
+    tabooMode: false,
+    tabooWords: [] as string[],
   };
   const roomAllowedCategories = settings.allowedCategories ?? [];
+  const roomCustomPackIds = settings.allowedCharacterIds ?? [];
+  const roomTabooWords = settings.tabooWords ?? [];
 
   const isDefaultTop20 =
     !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
@@ -646,7 +704,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
     setRandomPicking(true);
     try {
       const params = new URLSearchParams({ random: "1", limit: "1" });
-      if (filterCategory !== "all") {
+      if (allowedCharacterIdsKey) {
+        params.set("ids", allowedCharacterIdsKey);
+      } else if (filterCategory !== "all") {
         params.set("category", filterCategory);
       } else if (allowedCategoriesKey) {
         params.set("categories", allowedCategoriesKey);
@@ -863,10 +923,20 @@ export default function LiveRoomClient({ code }: { code: string }) {
   async function handleAskQuestion(event: React.FormEvent) {
     event.preventDefault();
     if (!questionInput.trim() || !canChatQuestion) return;
-    const res = await runAction({
+    setTabooNotice("");
+    const res = (await runAction({
       type: "ask_question",
       text: questionInput.trim(),
-    });
+    })) as { ok?: boolean; tabooViolation?: string; error?: string } | null;
+    if (res?.tabooViolation) {
+      playErrorThud();
+      setTabooNotice(
+        res.error ??
+          `Kata Terlarang "${res.tabooViolation}" terdeteksi! Giliranmu hangus.`
+      );
+      setQuestionInput("");
+      return;
+    }
     if (res) setQuestionInput("");
   }
 
@@ -1085,6 +1155,253 @@ export default function LiveRoomClient({ code }: { code: string }) {
               Kembali ke Beranda
             </Link>
           </div>
+        ) : state && !state.joined && state.spectating ? (
+          /* SPECTATOR MODE (READ-ONLY, ANTI-SPOILER) */
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#16273B]/90 px-4 py-3 ring-1 ring-[#68B5F0]/45">
+              <div>
+                <p className="text-xs font-extrabold text-[#68B5F0]">
+                  Mode Penonton · Room {normalizedCode}
+                </p>
+                <p className="text-xs text-[#D6DCEB]">
+                  Status: <strong>{state.room.status}</strong> ·{" "}
+                  {players.length} pemain · Kartu aktif disembunyikan agar bebas
+                  spoiler.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {state.room.status === "LOBBY" ? (
+                  <button
+                    type="button"
+                    onClick={() => setSpectating(false)}
+                    className="min-h-[38px] rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  >
+                    Gabung di Lobby
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setSpectating(false)}
+                  className="min-h-[38px] rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] hover:bg-white/20"
+                >
+                  Berhenti Menonton
+                </button>
+              </div>
+            </div>
+
+            {state.room.status === "LOBBY" ? (
+              <section className="panel-soft rounded-3xl p-6">
+                <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                  Daftar Pemain di Lobby
+                </h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {players.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)]/80 px-4 py-3 ring-1 ring-white/10"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-extrabold text-[#F6F3EC]">
+                          {p.nickname}
+                        </p>
+                        <p className="text-[11px] text-[#9CA8C2]">
+                          {p.isHost ? "Host" : p.hasDiscord ? `${p.wins ?? 0} menang` : "Tamu"}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                          p.isReady
+                            ? "bg-[#41DFB3]/18 text-[#41DFB3]"
+                            : "bg-white/10 text-[#9CA8C2]"
+                        }`}
+                      >
+                        {p.isReady ? "READY" : "WAIT"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : state.room.status === "ASSIGNING" ? (
+              <section className="panel-soft mx-auto max-w-lg rounded-3xl p-8 text-center">
+                <h2 className="font-display text-2xl font-extrabold text-[#F0C457]">
+                  Pemain Sedang Memilih Kartu
+                </h2>
+                <p className="mt-2 text-sm text-[#C4CADB]">
+                  {players.filter((p) => p.hasAssigned).length} /{" "}
+                  {players.length} pemain sudah menyegel kartu rahasia. Meja
+                  akan tampil otomatis begitu semua selesai.
+                </p>
+              </section>
+            ) : state.room.status === "PLAYING" ? (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#C4CADB]">
+                    <span>
+                      {settings.rhythm === "turn-based"
+                        ? "Turn-Based"
+                        : "Free-Flow"}
+                    </span>
+                    <span className="text-white/25">·</span>
+                    <span>
+                      Giliran:{" "}
+                      <strong className="text-[#41DFB3]">
+                        {activeTurnPlayer?.nickname ?? "-"}
+                      </strong>
+                    </span>
+                    {isTurnBased && secondsRemaining !== null ? (
+                      <>
+                        <span className="text-white/25">·</span>
+                        <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[#F6F3EC]">
+                          {String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}
+                          :{String(secondsRemaining % 60).padStart(2, "0")}
+                        </span>
+                      </>
+                    ) : null}
+                  </p>
+                  {settings.tabooMode && roomTabooWords.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#F47C87]">
+                        Kata Terlarang:
+                      </span>
+                      {roomTabooWords.map((w) => (
+                        <span
+                          key={w}
+                          className="rounded-full bg-[#B42336]/25 px-2.5 py-0.5 text-[11px] font-extrabold text-[#F47C87] ring-1 ring-[#F47C87]/40"
+                        >
+                          {w}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
+                  <div className="grid lg:grid-cols-12">
+                    <div className="p-4 sm:p-5 lg:col-span-8">
+                      <div className="poker-table-felt flex flex-col justify-between gap-5 rounded-[36px] px-4 py-5 sm:px-6">
+                        <div className="grid grid-cols-2 items-start justify-items-center gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                          {players.map((p) =>
+                            p.character ? (
+                              <RevealedIdentityCard
+                                key={p.id}
+                                ownerName={p.nickname}
+                                assignedBy={p.assignedBy ?? undefined}
+                                character={p.character}
+                                isActiveTurn={
+                                  p.id === state.room.activeTurnPlayerId
+                                }
+                                finishedRank={p.finishedRank ?? undefined}
+                                size="xs"
+                              />
+                            ) : (
+                              <SealedIdentityCard
+                                key={p.id}
+                                ownerName={p.nickname}
+                                livesRemaining={p.livesRemaining}
+                                maxLives={settings.maxLives}
+                                size="xs"
+                              />
+                            )
+                          )}
+                        </div>
+
+                        <div className="mx-auto w-full max-w-lg rounded-2xl bg-[#0B0F1A]/85 px-4 py-3.5 text-center ring-1 ring-[#F0C457]/40">
+                          <p className="text-[11px] font-bold text-[#F0C457]">
+                            Pertanyaan Meja
+                          </p>
+                          {latestQuestion ? (
+                            <>
+                              <p className="mt-1 text-sm font-bold text-[#F6F3EC]">
+                                {latestQuestion.senderName}: &ldquo;
+                                {latestQuestion.body}&rdquo;
+                              </p>
+                              <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] font-extrabold tabular-nums">
+                                <span className="rounded-full bg-[#41DFB3]/16 px-2.5 py-0.5 text-[#41DFB3]">
+                                  Ya · {countVotes(latestQuestion.votes, "Ya")}
+                                </span>
+                                <span className="rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[#F0C457]">
+                                  Mendekati ·{" "}
+                                  {countVotes(latestQuestion.votes, "Mendekati")}
+                                </span>
+                                <span className="rounded-full bg-[#F47C87]/16 px-2.5 py-0.5 text-[#F47C87]">
+                                  Tidak ·{" "}
+                                  {countVotes(latestQuestion.votes, "Tidak")}
+                                </span>
+                                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[#C4CADB]">
+                                  Tidak Tahu ·{" "}
+                                  {countVotes(latestQuestion.votes, "Tidak Tahu")}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="mt-1 text-xs text-[#C4CADB]">
+                              Belum ada pertanyaan di meja ini.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <aside className="flex flex-col border-t border-white/8 bg-[var(--bg-canvas)]/45 p-4 lg:col-span-4 lg:h-[520px] lg:border-l lg:border-t-0">
+                      <p className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#F0C457]">
+                        Log Tanya-Jawab
+                      </p>
+                      <ul className="flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
+                        {messages.length === 0 ? (
+                          <li className="rounded-xl bg-[var(--bg-canvas)]/65 p-3 text-[#9CA8C2]">
+                            Belum ada percakapan.
+                          </li>
+                        ) : (
+                          messages.map((m) => (
+                            <li
+                              key={m.id}
+                              className="rounded-xl bg-[var(--bg-canvas)]/80 p-2.5 ring-1 ring-white/6"
+                            >
+                              <p className="font-bold text-[#F0C457]">
+                                {m.senderName}
+                              </p>
+                              <p className="mt-0.5 text-[#F6F3EC]">{m.body}</p>
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    </aside>
+                  </div>
+                </article>
+              </section>
+            ) : (
+              <section className="panel-soft rounded-3xl p-6">
+                <h2 className="font-display text-xl font-extrabold text-[#41DFB3]">
+                  Ronde Selesai · Semua Segel Dibuka
+                </h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {players.map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-2xl bg-[var(--bg-card)]/80 p-4"
+                    >
+                      <p className="text-xs font-bold text-[#F0C457]">
+                        {p.nickname}
+                        {p.finishedRank
+                          ? ` · Juara #${p.finishedRank}`
+                          : p.livesRemaining < 0
+                            ? " · Menyerah"
+                            : ""}
+                      </p>
+                      <p className="mt-1 font-display text-lg font-extrabold">
+                        {p.character?.name ?? "-"}
+                      </p>
+                      <p className="text-xs text-[#C4CADB]">
+                        {p.character
+                          ? `${p.character.mediaType} · ${p.character.origin}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         ) : state && !state.joined ? (
           /* JOIN GATE */
           <div className="panel-soft mx-auto max-w-md rounded-3xl p-6 sm:p-8">
@@ -1176,6 +1493,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 className="min-h-[48px] w-full rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] disabled:opacity-60"
               >
                 {actionBusy ? "Masuk..." : "Duduk di Meja"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSpectating(true)}
+                className="min-h-[44px] w-full rounded-full bg-white/8 px-6 text-xs font-bold text-[#68B5F0] ring-1 ring-[#68B5F0]/35 transition-colors hover:bg-[#68B5F0]/18"
+              >
+                Tonton Room
               </button>
             </form>
           </div>
@@ -1639,6 +1964,54 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                          Taboo
+                        </span>
+                        <div className="inline-flex rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/8">
+                          {[
+                            { val: false, label: "Off" },
+                            { val: true, label: "Aktif" },
+                          ].map((opt) => (
+                            <button
+                              key={String(opt.val)}
+                              type="button"
+                              aria-pressed={draftSettings.tabooMode === opt.val}
+                              onClick={() =>
+                                updateDraftSettings({ tabooMode: opt.val })
+                              }
+                              className={`min-h-[34px] rounded-lg px-2.5 text-xs transition-colors ${
+                                draftSettings.tabooMode === opt.val
+                                  ? opt.val
+                                    ? "bg-[#B42336] font-black text-[#F6F3EC]"
+                                    : "bg-[#F0C457] font-black text-[#0D111C]"
+                                  : "font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setCustomPackOpen(true)}
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold ring-1 transition-colors ${
+                          draftSettings.allowedCharacterIds.length >= 12
+                            ? "bg-[#41DFB3]/16 text-[#41DFB3] ring-[#41DFB3]/45 hover:bg-[#41DFB3] hover:text-[#091512]"
+                            : draftSettings.allowedCharacterIds.length > 0
+                              ? "bg-[#F0C457]/16 text-[#F0C457] ring-[#F0C457]/45"
+                              : "bg-[var(--bg-canvas)]/90 text-[#C4CADB] ring-white/12 hover:text-[#F6F3EC]"
+                        }`}
+                      >
+                        <span>
+                          {draftSettings.allowedCharacterIds.length > 0
+                            ? `Custom Pack · ${draftSettings.allowedCharacterIds.length}`
+                            : "Custom Pack"}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
                           Selesai
                         </span>
                         <div className="inline-flex rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/8">
@@ -1981,7 +2354,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           </span>
 
                           <div className="flex flex-wrap items-center gap-1.5">
-                            {roomAllowedCategories.length > 0 ? (
+                            {roomCustomPackIds.length >= 12 ? (
+                              <span className="inline-flex items-center rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[11px] font-bold text-[#F0C457] ring-1 ring-[#F0C457]/45">
+                                Custom Pack · {roomCustomPackIds.length} kartu
+                              </span>
+                            ) : roomAllowedCategories.length > 0 ? (
                               <span className="inline-flex items-center rounded-full bg-[#41DFB3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/40">
                                 Paket:{" "}
                                 {roomAllowedCategories
@@ -2570,6 +2947,31 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </ul>
 
                         <div className="mt-3 border-t border-white/8 pt-3">
+                          {settings.tabooMode && roomTabooWords.length > 0 ? (
+                            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#F47C87]">
+                                Kata Terlarang:
+                              </span>
+                              {roomTabooWords.map((word) => (
+                                <span
+                                  key={word}
+                                  className="rounded-full bg-[#B42336]/22 px-2 py-0.5 text-[10.5px] font-extrabold text-[#F47C87] ring-1 ring-[#F47C87]/40"
+                                >
+                                  {word}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {tabooNotice ? (
+                            <p
+                              role="alert"
+                              className="mb-2 rounded-xl bg-[#B42336]/22 px-3 py-1.5 text-[11px] font-bold text-[#F47C87] ring-1 ring-[#F47C87]/45"
+                            >
+                              {tabooNotice}
+                            </p>
+                          ) : null}
+
                           {isTurnBased ? (
                             <p
                               className={`mb-2 text-[11px] font-bold ${
@@ -2852,6 +3254,15 @@ export default function LiveRoomClient({ code }: { code: string }) {
           </div>
         </div>
       ) : null}
+
+      <CustomPackModal
+        open={customPackOpen}
+        onClose={() => setCustomPackOpen(false)}
+        selectedIds={draftSettings.allowedCharacterIds}
+        onChangeSelectedIds={(nextIds) =>
+          updateDraftSettings({ allowedCharacterIds: nextIds })
+        }
+      />
 
       <HowToPlayModal
         open={tutorialOpen}

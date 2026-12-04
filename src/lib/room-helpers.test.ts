@@ -4,7 +4,10 @@ import {
   buildCircularAssignments,
   evaluateRankedReward,
   extractRecentMatches,
+  findTabooViolation,
   normalizeAllowedCategories,
+  normalizeAllowedCharacterIds,
+  pickTabooWords,
   prependRecentMatch,
   sanitizeProfileConfigPayload,
   type RankedRewardInput,
@@ -162,4 +165,34 @@ test("extractRecentMatches and prependRecentMatch keep max 10 safe HTTPS entries
   }
   assert.equal(list.length, 10);
   assert.equal(list[0].id, "m12");
+});
+
+test("normalizeAllowedCharacterIds deduplicates and caps custom pack size", () => {
+  const ids = normalizeAllowedCharacterIds([
+    "ba-hoshino",
+    " ba-hoshino ",
+    "gi-furina",
+    "",
+    123,
+  ]);
+  assert.deepEqual(ids, ["ba-hoshino", "gi-furina"]);
+});
+
+test("pickTabooWords and findTabooViolation catch case-insensitive and affixed matches", () => {
+  const words = pickTabooWords(3);
+  assert.equal(words.length, 3);
+  assert.equal(new Set(words).size, 3);
+
+  assert.equal(
+    findTabooViolation("Apakah dia berambut putih?", ["rambut", "senjata"]),
+    "rambut"
+  );
+  assert.equal(
+    findTabooViolation("Apakah dia pakai SENJATA api?", ["rambut", "senjata"]),
+    "senjata"
+  );
+  assert.equal(
+    findTabooViolation("Apakah karakterku dari Blue Archive?", ["rambut", "senjata"]),
+    null
+  );
 });

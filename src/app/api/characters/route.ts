@@ -28,6 +28,16 @@ export async function GET(request: NextRequest) {
           .filter(Boolean)
       )
     : null;
+  const rawIds = request.nextUrl.searchParams.get("ids")?.trim() ?? "";
+  const allowedIdsSet = rawIds
+    ? new Set(
+        rawIds
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 60)
+      )
+    : null;
   const randomFlag = request.nextUrl.searchParams.get("random") === "1";
   const allFlag = request.nextUrl.searchParams.get("all") === "1";
   const rawLimit = request.nextUrl.searchParams.get("limit");
@@ -77,9 +87,13 @@ export async function GET(request: NextRequest) {
     !search &&
     !series &&
     category === "all" &&
-    !allowedCategoriesSet;
+    !allowedCategoriesSet &&
+    !allowedIdsSet;
 
   const filtered = list.filter((item) => {
+    if (allowedIdsSet && !allowedIdsSet.has(item.id)) {
+      return false;
+    }
     const normalizedCat =
       item.category === "meme-anime" ? "anime-japan" : item.category;
     if (allowedCategoriesSet && !allowedCategoriesSet.has(normalizedCat)) {

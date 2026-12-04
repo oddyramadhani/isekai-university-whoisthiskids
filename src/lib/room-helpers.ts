@@ -378,3 +378,85 @@ export function prependRecentMatch(
 ): RecentMatchEntry[] {
   return [entry, ...existing.filter((m) => m.id !== entry.id)].slice(0, 10);
 }
+
+export const MIN_CUSTOM_PACK_SIZE = 12;
+export const MAX_CUSTOM_PACK_SIZE = 60;
+
+export function normalizeAllowedCharacterIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = Array.from(
+    new Set(
+      raw
+        .filter((v): v is string => typeof v === "string")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s.length <= 64)
+    )
+  );
+  return unique.slice(0, MAX_CUSTOM_PACK_SIZE);
+}
+
+export const TABOO_WORD_POOL = [
+  "rambut",
+  "senjata",
+  "perempuan",
+  "laki",
+  "cewek",
+  "cowok",
+  "anime",
+  "game",
+  "vtuber",
+  "hololive",
+  "genshin",
+  "pedang",
+  "sihir",
+  "sekolah",
+  "kacamata",
+  "putih",
+  "hitam",
+  "merah",
+  "biru",
+  "pink",
+  "villain",
+  "protagonis",
+  "tanduk",
+  "telinga",
+] as const;
+
+export function pickTabooWords(count = 3): string[] {
+  const pool = [...TABOO_WORD_POOL];
+  const n = Math.min(count, pool.length);
+  for (let i = 0; i < n; i++) {
+    const j = i + crypto.randomInt(0, pool.length - i);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n);
+}
+
+/**
+ * Checks whether a question contains any forbidden taboo word (case-insensitive,
+ * tolerant of Indonesian prefixes/suffixes like "berambut" or "rambutnya").
+ */
+export function findTabooViolation(
+  text: string,
+  tabooWords: string[]
+): string | null {
+  if (!text || !Array.isArray(tabooWords) || tabooWords.length === 0) {
+    return null;
+  }
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+
+  for (const rawWord of tabooWords) {
+    const word = rawWord.toLowerCase().trim();
+    if (!word) continue;
+    for (const tok of tokens) {
+      if (tok === word || tok.includes(word)) {
+        return rawWord;
+      }
+    }
+  }
+  return null;
+}

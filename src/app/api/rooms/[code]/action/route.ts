@@ -7,8 +7,12 @@ import {
   DEFAULT_TURN_TIMER,
   evaluateRankedReward,
   extractRecentMatches,
+  findTabooViolation,
   hashSessionToken,
+  MIN_CUSTOM_PACK_SIZE,
   normalizeAllowedCategories,
+  normalizeAllowedCharacterIds,
+  pickTabooWords,
   prependRecentMatch,
   ROOM_RANKED_WINDOW_MS,
   VALID_TURN_TIMERS,
@@ -22,6 +26,9 @@ interface RoomSettings {
   turnTimer?: number;
   partyFinish?: "first-winner" | "full-ranking";
   allowedCategories?: RoomCategoryPackId[];
+  allowedCharacterIds?: string[];
+  tabooMode?: boolean;
+  tabooWords?: string[];
   assignmentMap?: Record<string, string>;
   playingStartedAt?: string | null;
   playerIpHashes?: Record<string, string>;
@@ -190,6 +197,21 @@ export async function POST(
         const allowedCategories = normalizeAllowedCategories(
           body.allowedCategories
         );
+        const allowedCharacterIds = normalizeAllowedCharacterIds(
+          body.allowedCharacterIds
+        );
+        if (
+          allowedCharacterIds.length > 0 &&
+          allowedCharacterIds.length < MIN_CUSTOM_PACK_SIZE
+        ) {
+          return NextResponse.json(
+            {
+              error: `Custom Pack butuh minimal ${MIN_CUSTOM_PACK_SIZE} karakter.`,
+            },
+            { status: 400 }
+          );
+        }
+        const tabooMode = Boolean(body.tabooMode);
 
         const nextSettings: RoomSettings = {
           ...settings,
@@ -198,6 +220,8 @@ export async function POST(
           turnTimer,
           partyFinish,
           allowedCategories,
+          allowedCharacterIds,
+          tabooMode,
         };
 
         await Promise.all([
@@ -274,6 +298,25 @@ export async function POST(
         const allowedCategories = incoming && "allowedCategories" in incoming
           ? normalizeAllowedCategories(incoming.allowedCategories)
           : normalizeAllowedCategories(settings.allowedCategories);
+        const allowedCharacterIds =
+          incoming && "allowedCharacterIds" in incoming
+            ? normalizeAllowedCharacterIds(incoming.allowedCharacterIds)
+            : normalizeAllowedCharacterIds(settings.allowedCharacterIds);
+        if (
+          allowedCharacterIds.length > 0 &&
+          allowedCharacterIds.length < MIN_CUSTOM_PACK_SIZE
+        ) {
+          return NextResponse.json(
+            {
+              error: `Custom Pack butuh minimal ${MIN_CUSTOM_PACK_SIZE} karakter.`,
+            },
+            { status: 400 }
+          );
+        }
+        const tabooMode =
+          incoming && "tabooMode" in incoming
+            ? Boolean(incoming.tabooMode)
+            : Boolean(settings.tabooMode);
 
         const nextSettings: RoomSettings = {
           ...settings,
@@ -282,6 +325,9 @@ export async function POST(
           turnTimer,
           partyFinish,
           allowedCategories,
+          allowedCharacterIds,
+          tabooMode,
+          tabooWords: [],
           assignmentMap,
         };
 
@@ -332,6 +378,19 @@ export async function POST(
             { status: 404 }
           );
         }
+        const customPackIds = normalizeAllowedCharacterIds(
+          settings.allowedCharacterIds
+        );
+        if (
+          customPackIds.length >= MIN_CUSTOM_PACK_SIZE &&
+          !customPackIds.includes(characterId)
+        ) {
+          return NextResponse.json(
+            { error: "Karakter ini tidak termasuk dalam Custom Pack room." },
+            { status: 400 }
+          );
+        }
+
         const allowedPacks = normalizeAllowedCategories(
           settings.allowedCategories
         );
@@ -340,6 +399,7 @@ export async function POST(
             ? "anime-japan"
             : validChar[0].category;
         if (
+          customPackIds.length < MIN_CUSTOM_PACK_SIZE &&
           allowedPacks.length > 0 &&
           !allowedPacks.includes(charCat as RoomCategoryPackId)
         ) {
@@ -370,6 +430,7 @@ export async function POST(
           const nextSettings: RoomSettings = {
             ...settings,
             playingStartedAt: new Date().toISOString(),
+            tabooWords: settings.tabooMode ? pickTabooWords(3) : [],
           };
           await sql`
             UPDATE rooms
@@ -395,6 +456,9 @@ export async function POST(
           );
         }
         const unassigned = players.filter((p) => !p.has_assigned);
+        const customPackIds = normalizeAllowedCharacterIds(
+          settings.allowedCharacterIds
+        );
         const allowedPacks = normalizeAllowedCategories(
           settings.allowedCategories
         );
@@ -402,16 +466,23 @@ export async function POST(
           ? [...allowedPacks, "meme-anime"]
           : allowedPacks;
         const charRows = (
-          dbCategories.length > 0
+          customPackIds.length >= MIN_CUSTOM_PACK_SIZE
             ? await sql`
                 SELECT id FROM characters
-                WHERE category = ANY(${dbCategories})
+                WHERE id = ANY(${customPackIds})
                 ORDER BY RANDOM()
                 LIMIT 20
               `
-            : await sql`
-                SELECT id FROM characters ORDER BY RANDOM() LIMIT 20
-              `
+            : dbCategories.length > 0
+              ? await sql`
+                  SELECT id FROM characters
+                  WHERE category = ANY(${dbCategories})
+                  ORDER BY RANDOM()
+                  LIMIT 20
+                `
+              : await sql`
+                  SELECT id FROM characters ORDER BY RANDOM() LIMIT 20
+                `
         ) as Array<{ id: string }>;
 
         if (charRows.length === 0) {
@@ -440,6 +511,7 @@ export async function POST(
         const nextSettings: RoomSettings = {
           ...settings,
           playingStartedAt: new Date().toISOString(),
+          tabooWords: settings.tabooMode ? pickTabooWords(3) : [],
         };
         await sql`
           UPDATE rooms
@@ -494,6 +566,49 @@ export async function POST(
             { error: "Pertanyaan tidak boleh kosong." },
             { status: 400 }
           );
+        }
+
+        // Taboo Mode enforcement: mentioning a forbidden word forfeits the turn
+        if (
+          settings.tabooMode &&
+          Array.isArray(settings.tabooWords) &&
+          settings.tabooWords.length > 0
+        ) {
+          const violatedWord = findTabooViolation(text, settings.tabooWords);
+          if (violatedWord) {
+            const msgId = `msg_${crypto.randomUUID()}`;
+            const nextId =
+              rhythmMode === "turn-based"
+                ? getNextPlayableId(me.id, maxLives)
+                : null;
+            await Promise.all([
+              sql`
+                INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+                VALUES (
+                  ${msgId},
+                  ${code},
+                  ${me.id},
+                  'system',
+                  ${`${me.nickname} menyebut Kata Terlarang "${violatedWord}" dan kehilangan giliran!`}
+                )
+              `,
+              nextId
+                ? sql`
+                    UPDATE rooms
+                    SET active_turn_player_id = ${nextId},
+                        turn_started_at = NOW(),
+                        state_version = state_version + 1,
+                        updated_at = NOW()
+                    WHERE code = ${code}
+                  `
+                : bumpVersion(),
+            ]);
+            return NextResponse.json({
+              ok: false,
+              tabooViolation: violatedWord,
+              error: `Kamu menyebut Kata Terlarang "${violatedWord}"! Giliranmu hangus.`,
+            });
+          }
         }
 
         const msgId = `msg_${crypto.randomUUID()}`;
