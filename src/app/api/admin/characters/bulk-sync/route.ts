@@ -422,6 +422,7 @@ export async function POST(request: NextRequest) {
       category?: CategoryId | "auto";
       includeBackground?: boolean;
       includeVariants?: boolean;
+      includeNpcs?: boolean;
       characters?: Array<PreviewCharacter & { externalId?: string }>;
     };
 
@@ -562,6 +563,7 @@ export async function POST(request: NextRequest) {
             : "top";
     const includeBackground = Boolean(body.includeBackground);
     const includeVariants = Boolean(body.includeVariants);
+    const includeNpcs = body.includeNpcs !== false;
     const includeInactive = Boolean(body.includeInactive);
     const rawCandidates: Array<
       PreviewCharacter & { externalId: string; role?: string }
@@ -597,7 +599,8 @@ export async function POST(request: NextRequest) {
       }
       const fetched = await fetchDedicatedGameCharacters(
         gameId,
-        includeVariants
+        includeVariants,
+        includeNpcs
       );
       resolvedLabel = fetched.label;
       rawCandidates.push(...fetched.characters);
@@ -610,8 +613,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Auto-paginate up to 4 pages (up to 100 characters) within Vercel serverless budget
-      const MAX_FRANCHISE_PAGES = 4;
+      // Auto-paginate up to 8 pages (up to 200 characters including supporting & NPCs)
+      const MAX_FRANCHISE_PAGES = 8;
       for (let charPage = 1; charPage <= MAX_FRANCHISE_PAGES; charPage++) {
         const res = await fetch(ANILIST_ENDPOINT, {
           method: "POST",

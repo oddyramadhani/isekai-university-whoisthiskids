@@ -174,7 +174,202 @@ function buildNameAliases(name: string, extra: string[] = []): string[] {
     .slice(0, 8);
 }
 
-async function fetchGenshinImpact(): Promise<{
+/**
+ * Fetches NPCs from a non-Fandom MediaWiki API (e.g. bluearchive.wiki, arknights.wiki.gg, endfield.wiki.gg)
+ * using pageimages + intro extracts in a single fast request.
+ */
+async function fetchMediaWikiCategoryNpcs(opts: {
+  apiBase: string;
+  categoryTitle: string;
+  origin: string;
+  idPrefix: string;
+  existingNames: Set<string>;
+  limit?: number;
+  tone?: string;
+}): Promise<GameCandidate[]> {
+  try {
+    const limit = Math.min(100, opts.limit ?? 80);
+    const url = `${opts.apiBase}?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(
+      opts.categoryTitle
+    )}&gcmlimit=${limit}&gcmnamespace=0&prop=pageimages|extracts&piprop=original|thumbnail&pithumbsize=500&exintro=1&explaintext=1&exsentences=2&format=json`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "IsekaiUniversity/1.0" },
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            pageid?: number;
+            title?: string;
+            extract?: string;
+            original?: { source?: string };
+            thumbnail?: { source?: string };
+          }
+        >;
+      };
+    };
+
+    const out: GameCandidate[] = [];
+    for (const p of Object.values(json.query?.pages ?? {})) {
+      const name = p.title?.trim();
+      if (!name || /^(NPCs?|Characters?|List of)/i.test(name)) continue;
+      if (opts.existingNames.has(name.toLowerCase())) continue;
+
+      const img = p.original?.source || p.thumbnail?.source;
+      if (!img || !img.startsWith("https://")) continue;
+
+      opts.existingNames.add(name.toLowerCase());
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 40);
+      const extract = (p.extract ?? "").replace(/\s+/g, " ").trim();
+
+      out.push({
+        id: `${opts.idPrefix}-npc-${slug || p.pageid}`,
+        externalId: `npc-${p.pageid ?? slug}`,
+        name,
+        aliases: buildNameAliases(name),
+        origin: opts.origin,
+        mediaType: "Game",
+        category: "game-anime",
+        categoryLabel: "Game Anime Style",
+        kanjiMark: name.charAt(0).toUpperCase(),
+        traits: ["NPC", opts.origin.slice(0, 24)],
+        factSheet: extract
+          ? extract.slice(0, 230) + (extract.length > 230 ? "..." : "")
+          : `${name} adalah karakter NPC / cerita dari ${opts.origin}.`,
+        crestTone: opts.tone ?? "#68B5F0",
+        previewRating: 82,
+        imageUrl: img,
+        role: "NPC",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Supplements playable game rosters with story NPCs & non-playable characters from AniList
+ * (deduplicated against already-fetched playable characters).
+ */
+async function fetchAniListGameNpcs(opts: {
+  searchTerms: string[];
+  origin: string;
+  idPrefix: string;
+  existingNames: Set<string>;
+  tone?: string;
+}): Promise<GameCandidate[]> {
+  const query = `
+    query ($search: String) {
+      Page(page: 1, perPage: 6) {
+        media(search: $search, sort: [POPULARITY_DESC]) {
+          isAdult
+          characters(perPage: 25, sort: [FAVOURITES_DESC]) {
+            nodes {
+              id
+              name { full native alternative }
+              image { large }
+              description(asHtml: false)
+              favourites
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const out: GameCandidate[] = [];
+  const seenIds = new Set<number>();
+
+  for (const term of opts.searchTerms) {
+    try {
+      const res = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables: { search: term } }),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        data?: {
+          Page?: {
+            media?: Array<{
+              isAdult?: boolean;
+              characters?: {
+                nodes?: Array<{
+                  id: number;
+                  name?: { full?: string; native?: string; alternative?: string[] };
+                  image?: { large?: string };
+                  description?: string;
+                  favourites?: number;
+                }>;
+              };
+            }>;
+          };
+        };
+      };
+
+      for (const m of json.data?.Page?.media ?? []) {
+        if (m.isAdult) continue;
+        for (const node of m.characters?.nodes ?? []) {
+          if (!node.id || seenIds.has(node.id)) continue;
+          const name = node.name?.full?.trim();
+          const img = node.image?.large;
+          if (!name || !img || img.includes("default.jpg")) continue;
+          if (opts.existingNames.has(name.toLowerCase())) continue;
+
+          seenIds.add(node.id);
+          opts.existingNames.add(name.toLowerCase());
+
+          const desc = (node.description ?? "")
+            .replace(/~!([\s\S]*?)!~/g, "")
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+            .replace(/<[^>]+>/g, "")
+            .replace(/[_*#~`>]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          const fav = Number(node.favourites) || 0;
+
+          out.push({
+            id: `${opts.idPrefix}-npc-${node.id}`,
+            externalId: `npc-${node.id}`,
+            name,
+            aliases: buildNameAliases(name, [
+              node.name?.native ?? "",
+              ...(node.name?.alternative ?? []),
+            ]),
+            origin: opts.origin,
+            mediaType: "Game",
+            category: "game-anime",
+            categoryLabel: "Game Anime Style",
+            kanjiMark: name.charAt(0).toUpperCase(),
+            traits: ["NPC / Story", opts.origin.slice(0, 24)],
+            factSheet: desc
+              ? desc.slice(0, 230) + (desc.length > 230 ? "..." : "")
+              : `${name} adalah karakter cerita / NPC dari ${opts.origin}.`,
+            crestTone: opts.tone ?? "#F0C457",
+            previewRating: fav >= 200 ? 88 : 82,
+            imageUrl: img,
+            role: "NPC",
+          });
+        }
+      }
+    } catch {
+      // non-fatal per term
+    }
+  }
+  return out;
+}
+
+async function fetchGenshinImpact(includeNpcs: boolean): Promise<{
   label: string;
   characters: GameCandidate[];
 }> {
@@ -206,15 +401,16 @@ async function fetchGenshinImpact(): Promise<{
 
   for (const item of items) {
     if (!item.name || !item.icon || item.beta) continue;
-    // Skip duplicate Traveler element variants; keep unique named characters
-    if (
-      item.name === "Traveler" ||
-      item.icon.includes("PlayerBoy") ||
-      item.icon.includes("PlayerGirl")
-    ) {
+    let cleanName = item.name.trim();
+    if (item.icon.includes("PlayerBoy")) {
+      if (!includeNpcs) continue;
+      cleanName = "Aether";
+    } else if (item.icon.includes("PlayerGirl")) {
+      if (!includeNpcs) continue;
+      cleanName = "Lumine";
+    } else if (cleanName === "Traveler") {
       continue;
     }
-    const cleanName = item.name.trim();
     if (seenNames.has(cleanName.toLowerCase())) continue;
     seenNames.add(cleanName.toLowerCase());
 
@@ -235,7 +431,10 @@ async function fetchGenshinImpact(): Promise<{
       id: `gi-${item.id}`,
       externalId: String(item.id),
       name: cleanName,
-      aliases: buildNameAliases(cleanName),
+      aliases: buildNameAliases(
+        cleanName,
+        cleanName === "Aether" || cleanName === "Lumine" ? ["Traveler"] : []
+      ),
       origin: "Genshin Impact",
       mediaType: "Game",
       category: "game-anime",
@@ -250,13 +449,24 @@ async function fetchGenshinImpact(): Promise<{
     });
   }
 
+  if (includeNpcs) {
+    const npcs = await fetchAniListGameNpcs({
+      searchTerms: ["Genshin Impact"],
+      origin: "Genshin Impact",
+      idPrefix: "gi",
+      existingNames: seenNames,
+      tone: "#F0C457",
+    });
+    list.push(...npcs);
+  }
+
   list.sort(
     (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
   );
   return { label: "Genshin Impact (Project Amber)", characters: list };
 }
 
-async function fetchHonkaiStarRail(): Promise<{
+async function fetchHonkaiStarRail(includeNpcs: boolean): Promise<{
   label: string;
   characters: GameCandidate[];
 }> {
@@ -282,8 +492,11 @@ async function fetchHonkaiStarRail(): Promise<{
 
   for (const item of Object.values(json)) {
     if (!item.name || !item.portrait) continue;
-    if (item.name.includes("{NICKNAME}")) continue;
-    const cleanName = item.name.trim();
+    let cleanName = item.name.trim();
+    if (cleanName.includes("{NICKNAME}")) {
+      if (!includeNpcs) continue;
+      cleanName = item.tag?.includes("boy") ? "Caelus" : "Stelle";
+    }
     if (seenNames.has(cleanName.toLowerCase())) continue;
     seenNames.add(cleanName.toLowerCase());
 
@@ -296,7 +509,12 @@ async function fetchHonkaiStarRail(): Promise<{
       id: `hsr-${item.id}`,
       externalId: String(item.id),
       name: cleanName,
-      aliases: buildNameAliases(cleanName, item.tag ? [item.tag] : []),
+      aliases: buildNameAliases(cleanName, [
+        ...(item.tag ? [item.tag] : []),
+        ...(cleanName === "Caelus" || cleanName === "Stelle"
+          ? ["Trailblazer"]
+          : []),
+      ]),
       origin: "Honkai: Star Rail",
       mediaType: "Game",
       category: "game-anime",
@@ -311,6 +529,17 @@ async function fetchHonkaiStarRail(): Promise<{
     });
   }
 
+  if (includeNpcs) {
+    const npcs = await fetchAniListGameNpcs({
+      searchTerms: ["Honkai: Star Rail"],
+      origin: "Honkai: Star Rail",
+      idPrefix: "hsr",
+      existingNames: seenNames,
+      tone: "#68B5F0",
+    });
+    list.push(...npcs);
+  }
+
   list.sort(
     (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
   );
@@ -318,7 +547,8 @@ async function fetchHonkaiStarRail(): Promise<{
 }
 
 async function fetchBlueArchive(
-  includeAlts: boolean
+  includeAlts: boolean,
+  includeNpcs: boolean
 ): Promise<{ label: string; characters: GameCandidate[] }> {
   const res = await fetch("https://schaledb.com/data/en/students.json");
   if (!res.ok) throw new Error(`SchaleDB HTTP ${res.status}`);
@@ -337,11 +567,12 @@ async function fetchBlueArchive(
     }
   >;
 
+  const seenNames = new Set<string>();
   const list: GameCandidate[] = [];
   for (const st of Object.values(json)) {
     if (!st.Id || !st.Name) continue;
-    // Skip unreleased beta entries
-    if (Array.isArray(st.IsReleased) && !st.IsReleased.some(Boolean)) continue;
+    // Skip unreleased beta entries unless includeNpcs is enabled
+    if (!includeNpcs && Array.isArray(st.IsReleased) && !st.IsReleased.some(Boolean)) continue;
 
     const isAltVariant = /\([^)]+\)/.test(st.Name);
     if (!includeAlts && isAltVariant) continue;
@@ -350,6 +581,8 @@ async function fetchBlueArchive(
       !isAltVariant && st.FamilyName && st.PersonalName
         ? `${st.FamilyName} ${st.PersonalName}`.trim()
         : st.Name.trim();
+    seenNames.add(displayName.toLowerCase());
+    seenNames.add(st.Name.trim().toLowerCase());
 
     const school = st.School || "Kivotos";
     const weapon = st.WeaponType || "Firearm";
@@ -383,14 +616,28 @@ async function fetchBlueArchive(
     });
   }
 
+  if (includeNpcs) {
+    const npcs = await fetchMediaWikiCategoryNpcs({
+      apiBase: "https://bluearchive.wiki/w/api.php",
+      categoryTitle: "Category:NPCs",
+      origin: "Blue Archive",
+      idPrefix: "ba",
+      existingNames: seenNames,
+      limit: 100,
+      tone: "#68B5F0",
+    });
+    list.push(...npcs);
+  }
+
   list.sort(
     (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
   );
-  return { label: "Blue Archive (SchaleDB)", characters: list };
+  return { label: "Blue Archive (SchaleDB + Wiki)", characters: list };
 }
 
 async function fetchFateGrandOrder(
-  includeAlts: boolean
+  includeAlts: boolean,
+  includeNpcs: boolean
 ): Promise<{ label: string; characters: GameCandidate[] }> {
   const res = await fetch(
     "https://api.atlasacademy.io/export/NA/basic_servant.json"
@@ -408,7 +655,9 @@ async function fetchFateGrandOrder(
   const list: GameCandidate[] = [];
   for (const s of rows) {
     if (!s.id || !s.name) continue;
-    if (s.type !== "normal" && s.type !== "heroine") continue;
+    const isPlayable = s.type === "normal" || s.type === "heroine";
+    const isNpcServant = s.type === "enemyCollectionDetail";
+    if (!isPlayable && !(includeNpcs && isNpcServant)) continue;
     const isAlt = /\([^)]+\)/.test(s.name);
     if (!includeAlts && isAlt) continue;
 
@@ -429,12 +678,16 @@ async function fetchFateGrandOrder(
       category: "game-anime",
       categoryLabel: "Game Anime Style",
       kanjiMark: cleanName.charAt(0).toUpperCase(),
-      traits: [cls, `${star}★ Servant`, "FGO"],
-      factSheet: `${cleanName} adalah Servant kelas ${cls} bintang ${star} dari Fate/Grand Order.`,
+      traits: [cls, isNpcServant ? "NPC / Boss" : `${star}★ Servant`, "FGO"],
+      factSheet: isNpcServant
+        ? `${cleanName} adalah Servant NPC / Boss kelas ${cls} dari Fate/Grand Order.`
+        : `${cleanName} adalah Servant kelas ${cls} bintang ${star} dari Fate/Grand Order.`,
       crestTone: star >= 5 ? "#F0C457" : "#B39DF2",
-      previewRating: star >= 5 ? 92 : star === 4 ? 86 : 80,
-      imageUrl: `https://static.atlasacademy.io/NA/CharaGraph/${s.id}/${s.id}a@1.png`,
-      role: `${star}-STAR`,
+      previewRating: isNpcServant ? 84 : star >= 5 ? 92 : star === 4 ? 86 : 80,
+      imageUrl: isNpcServant && s.face
+        ? s.face
+        : `https://static.atlasacademy.io/NA/CharaGraph/${s.id}/${s.id}a@1.png`,
+      role: isNpcServant ? "NPC" : `${star}-STAR`,
     });
   }
 
@@ -445,7 +698,8 @@ async function fetchFateGrandOrder(
 }
 
 async function fetchArknights(
-  includeLowRarity: boolean
+  includeLowRarity: boolean,
+  includeNpcs: boolean
 ): Promise<{ label: string; characters: GameCandidate[] }> {
   const res = await fetch(
     "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData_YoStar/main/en_US/gamedata/excel/character_table.json"
@@ -472,6 +726,7 @@ async function fetchArknights(
     TIER_1: 1,
   };
 
+  const seenNames = new Set<string>();
   const list: GameCandidate[] = [];
   for (const [key, op] of Object.entries(json)) {
     if (!key.startsWith("char_") || !op.name) continue;
@@ -487,6 +742,7 @@ async function fetchArknights(
     if (!includeLowRarity && star < 5) continue;
 
     const cleanName = op.name.trim();
+    seenNames.add(cleanName.toLowerCase());
     const prof = titleCase(op.profession ?? "Operator");
     const desc = [op.itemUsage, op.itemDesc]
       .filter(Boolean)
@@ -515,10 +771,23 @@ async function fetchArknights(
     });
   }
 
+  if (includeNpcs) {
+    const npcs = await fetchMediaWikiCategoryNpcs({
+      apiBase: "https://arknights.wiki.gg/api.php",
+      categoryTitle: "Category:NPCs",
+      origin: "Arknights",
+      idPrefix: "ak",
+      existingNames: seenNames,
+      limit: 100,
+      tone: "#41DFB3",
+    });
+    list.push(...npcs);
+  }
+
   list.sort(
     (a, b) => b.previewRating - a.previewRating || a.name.localeCompare(b.name)
   );
-  return { label: "Arknights (ArknightsGameData)", characters: list };
+  return { label: "Arknights (GameData + Wiki.gg)", characters: list };
 }
 
 const ZZZ_ELEMENTS: Record<number, { label: string; tone: string }> = {
@@ -538,7 +807,7 @@ const ZZZ_SPECIALTIES: Record<number, string> = {
   6: "Rupture",
 };
 
-async function fetchZenlessZoneZero(): Promise<{
+async function fetchZenlessZoneZero(includeNpcs: boolean): Promise<{
   label: string;
   characters: GameCandidate[];
 }> {
@@ -598,6 +867,17 @@ async function fetchZenlessZoneZero(): Promise<{
       imageUrl: `https://enka.network/ui/zzz/${item.icon}.png`,
       role: isSRank ? "S-RANK" : "A-RANK",
     });
+  }
+
+  if (includeNpcs) {
+    const npcs = await fetchAniListGameNpcs({
+      searchTerms: ["Zenless Zone Zero"],
+      origin: "Zenless Zone Zero",
+      idPrefix: "zzz",
+      existingNames: seen,
+      tone: "#F0C457",
+    });
+    list.push(...npcs);
   }
 
   list.sort(
@@ -846,7 +1126,7 @@ async function fetchAzurLane(
   return { label: "Azur Lane (AzurAPI)", characters: list };
 }
 
-async function fetchArknightsEndfield(): Promise<{
+async function fetchArknightsEndfield(includeNpcs: boolean): Promise<{
   label: string;
   characters: GameCandidate[];
 }> {
@@ -904,12 +1184,14 @@ async function fetchArknightsEndfield(): Promise<{
     }
   }
 
+  const seenNames = new Set<string>();
   const list: GameCandidate[] = [];
   for (const p of pages) {
     const name = p.title?.trim();
     if (!name) continue;
     const imgUrl = imageMap.get(name.toLowerCase());
     if (!imgUrl) continue;
+    seenNames.add(name.toLowerCase());
 
     const extract = (p.extract ?? "").replace(/\s+/g, " ").trim();
     const slug = name
@@ -938,6 +1220,19 @@ async function fetchArknightsEndfield(): Promise<{
     });
   }
 
+  if (includeNpcs) {
+    const npcs = await fetchMediaWikiCategoryNpcs({
+      apiBase: base,
+      categoryTitle: "Category:NPCs",
+      origin: "Arknights: Endfield",
+      idPrefix: "ef",
+      existingNames: seenNames,
+      limit: 80,
+      tone: "#F0C457",
+    });
+    list.push(...npcs);
+  }
+
   list.sort((a, b) => a.name.localeCompare(b.name));
   return { label: "Arknights: Endfield (Wiki.gg)", characters: list };
 }
@@ -951,7 +1246,7 @@ const WUWA_TONES: Record<string, string> = {
   Spectro: "#F0C457",
 };
 
-async function fetchWutheringWaves(): Promise<{
+async function fetchWutheringWaves(includeNpcs: boolean): Promise<{
   label: string;
   characters: GameCandidate[];
 }> {
@@ -998,6 +1293,17 @@ async function fetchWutheringWaves(): Promise<{
       imageUrl: r.RoleHeadIcon,
       role: isFiveStar ? "5-STAR" : "4-STAR",
     });
+  }
+
+  if (includeNpcs) {
+    const npcs = await fetchAniListGameNpcs({
+      searchTerms: ["Wuthering Waves"],
+      origin: "Wuthering Waves",
+      idPrefix: "ww",
+      existingNames: seen,
+      tone: "#68B5F0",
+    });
+    list.push(...npcs);
   }
 
   list.sort(
@@ -1086,15 +1392,16 @@ async function fetchProjectSekai(): Promise<{
 
 export async function fetchDedicatedGameCharacters(
   gameId: GameSourceId,
-  includeExtraVariants = false
+  includeExtraVariants = false,
+  includeNpcs = true
 ): Promise<{ label: string; characters: GameCandidate[] }> {
   switch (gameId) {
     case "genshin":
-      return fetchGenshinImpact();
+      return fetchGenshinImpact(includeNpcs);
     case "hsr":
-      return fetchHonkaiStarRail();
+      return fetchHonkaiStarRail(includeNpcs);
     case "zzz":
-      return fetchZenlessZoneZero();
+      return fetchZenlessZoneZero(includeNpcs);
     case "hi3":
       return fetchHonkaiImpact3rd();
     case "uma-musume":
@@ -1102,15 +1409,15 @@ export async function fetchDedicatedGameCharacters(
     case "azur-lane":
       return fetchAzurLane(includeExtraVariants);
     case "blue-archive":
-      return fetchBlueArchive(includeExtraVariants);
+      return fetchBlueArchive(includeExtraVariants, includeNpcs);
     case "fgo":
-      return fetchFateGrandOrder(includeExtraVariants);
+      return fetchFateGrandOrder(includeExtraVariants, includeNpcs);
     case "arknights":
-      return fetchArknights(includeExtraVariants);
+      return fetchArknights(includeExtraVariants, includeNpcs);
     case "endfield":
-      return fetchArknightsEndfield();
+      return fetchArknightsEndfield(includeNpcs);
     case "wuwa":
-      return fetchWutheringWaves();
+      return fetchWutheringWaves(includeNpcs);
     case "pjsk":
       return fetchProjectSekai();
   }

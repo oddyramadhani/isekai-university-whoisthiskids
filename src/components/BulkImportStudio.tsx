@@ -43,10 +43,11 @@ export default function BulkImportStudio({
   const [includeInactiveVtuber, setIncludeInactiveVtuber] = useState(false);
   const [fixingVtuberCats, setFixingVtuberCats] = useState(false);
   const [includeVariants, setIncludeVariants] = useState(false);
+  const [includeNpcs, setIncludeNpcs] = useState(true);
   const [franchiseQuery, setFranchiseQuery] = useState("");
   const [topPage, setTopPage] = useState(1);
   const [category, setCategory] = useState<CategoryId | "auto">("auto");
-  const [includeBackground, setIncludeBackground] = useState(false);
+  const [includeBackground, setIncludeBackground] = useState(true);
 
   const [fetching, setFetching] = useState(false);
   const [committing, setCommitting] = useState(false);
@@ -117,6 +118,7 @@ export default function BulkImportStudio({
                   mode: "game",
                   gameId: selectedGame,
                   includeVariants,
+                  includeNpcs,
                 }
               : sourceMode === "franchise"
                 ? {
@@ -603,26 +605,35 @@ export default function BulkImportStudio({
                 })}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  {(() => {
-                    const activeGame = GAME_SOURCES.find(
-                      (g) => g.id === selectedGame
-                    );
-                    return activeGame?.variantLabel ? (
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
-                        <input
-                          type="checkbox"
-                          checked={includeVariants}
-                          onChange={(e) => setIncludeVariants(e.target.checked)}
-                          className="h-4 w-4 accent-[#F0C457]"
-                        />
-                        {activeGame.variantLabel}
-                      </label>
-                    ) : (
-                      <span className="text-xs text-[#C4CADB]">
-                        Menarik seluruh karakter playable beserta portrait resminya.
-                      </span>
-                    );
-                  })()}
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#41DFB3]">
+                      <input
+                        type="checkbox"
+                        checked={includeNpcs}
+                        onChange={(e) => setIncludeNpcs(e.target.checked)}
+                        className="h-4 w-4 accent-[#41DFB3]"
+                      />
+                      Sertakan NPC &amp; karakter non-playable
+                    </label>
+                    {(() => {
+                      const activeGame = GAME_SOURCES.find(
+                        (g) => g.id === selectedGame
+                      );
+                      return activeGame?.variantLabel ? (
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                          <input
+                            type="checkbox"
+                            checked={includeVariants}
+                            onChange={(e) =>
+                              setIncludeVariants(e.target.checked)
+                            }
+                            className="h-4 w-4 accent-[#F0C457]"
+                          />
+                          {activeGame.variantLabel}
+                        </label>
+                      ) : null;
+                    })()}
+                  </div>
 
                   <button
                     type="submit"
