@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { CategoryId, PreviewCharacter } from "@/data/preview-data";
 import { GAME_SOURCES, type GameSourceId } from "@/lib/game-adapters";
@@ -42,12 +42,35 @@ export default function BulkImportStudio({
   const [holodexApiKey, setHolodexApiKey] = useState("");
   const [includeInactiveVtuber, setIncludeInactiveVtuber] = useState(false);
   const [fixingVtuberCats, setFixingVtuberCats] = useState(false);
+  const [autoSyncing, setAutoSyncing] = useState(false);
+  const autoSyncStopRef = useRef(false);
+  const [autoSyncStats, setAutoSyncStats] = useState<{
+    currentPage: number;
+    pagesDone: number;
+    totalInserted: number;
+    totalSkipped: number;
+    statusText: string;
+  } | null>(null);
   const [includeVariants, setIncludeVariants] = useState(false);
   const [includeNpcs, setIncludeNpcs] = useState(true);
   const [franchiseQuery, setFranchiseQuery] = useState("");
   const [topPage, setTopPage] = useState(1);
   const [category, setCategory] = useState<CategoryId | "auto">("auto");
   const [includeBackground, setIncludeBackground] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("isu_anilist_auto_page");
+      if (saved && /^\d+$/.test(saved)) {
+        setTopPage(Math.max(1, Number.parseInt(saved, 10)));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return () => {
+      autoSyncStopRef.current = true;
+    };
+  }, []);
 
   const [fetching, setFetching] = useState(false);
   const [committing, setCommitting] = useState(false);
@@ -213,6 +236,131 @@ export default function BulkImportStudio({
     } finally {
       setFixingVtuberCats(false);
     }
+  }
+
+  async function handleStartAutoSyncAniList() {
+    if (!isLiveMode || autoSyncing) return;
+    setErrorMsg("");
+    setResultNotice("");
+    setAutoSyncing(true);
+    autoSyncStopRef.current = false;
+
+    let page = Math.max(1, topPage);
+    let pagesDone = 0;
+    let totalInserted = 0;
+    let totalSkipped = 0;
+
+    const sleep = (ms: number) =>
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, ms);
+      });
+
+    try {
+      while (!autoSyncStopRef.current) {
+        setAutoSyncStats({
+          currentPage: page,
+          pagesDone,
+          totalInserted,
+          totalSkipped,
+          statusText: `Menarik & menyaring halaman ${page} dari AniList...`,
+        });
+
+        const res = await fetch("/api/admin/characters/bulk-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "auto_sync_anilist_page",
+            page,
+            category,
+          }),
+        });
+
+        const data = (await res.json()) as {
+          ok?: boolean;
+          hasNextPage?: boolean;
+          insertedCount?: number;
+          skippedCount?: number;
+          totalInDatabase?: number;
+          retryAfterSec?: number;
+          error?: string;
+        };
+
+        if (res.status === 429) {
+          const waitSec = data.retryAfterSec ?? 35;
+          for (let s = waitSec; s > 0 && !autoSyncStopRef.current; s--) {
+            setAutoSyncStats({
+              currentPage: page,
+              pagesDone,
+              totalInserted,
+              totalSkipped,
+              statusText: `Rate limit AniList · jeda ${s} detik lalu lanjut otomatis dari halaman ${page}...`,
+            });
+            await sleep(1000);
+          }
+          continue;
+        }
+
+        if (!res.ok) {
+          setErrorMsg(
+            data.error ?? `Gagal menarik halaman ${page} dari AniList.`
+          );
+          break;
+        }
+
+        pagesDone += 1;
+        totalInserted += data.insertedCount ?? 0;
+        totalSkipped += data.skippedCount ?? 0;
+        if (typeof data.totalInDatabase === "number") {
+          setTotalInDb(data.totalInDatabase);
+        }
+
+        const nextPage = page + 1;
+        setTopPage(nextPage);
+        try {
+          window.localStorage.setItem(
+            "isu_anilist_auto_page",
+            String(nextPage)
+          );
+        } catch {
+          // ignore
+        }
+
+        setAutoSyncStats({
+          currentPage: page,
+          pagesDone,
+          totalInserted,
+          totalSkipped,
+          statusText: data.hasNextPage
+            ? `Halaman ${page} selesai · lanjut ke halaman ${nextPage}...`
+            : `Seluruh halaman AniList selesai ditarik sampai halaman ${page}!`,
+        });
+
+        if (!data.hasNextPage) {
+          setResultNotice(
+            `Auto-Sync AniList selesai! Total +${totalInserted} karakter baru ditambahkan (${totalSkipped} duplikat dilewati).`
+          );
+          break;
+        }
+
+        page = nextPage;
+        // Polite pacing (~40 req/min) to stay comfortably under AniList rate limits
+        await sleep(1500);
+      }
+
+      if (autoSyncStopRef.current) {
+        setResultNotice(
+          `Auto-Sync dihentikan di halaman ${page}. Total +${totalInserted} karakter baru masuk (${totalSkipped} duplikat dilewati). Klik lagi nanti untuk lanjut dari halaman ${page}.`
+        );
+      }
+    } catch {
+      setErrorMsg("Koneksi terputus saat Auto-Sync AniList. Coba lanjutkan lagi.");
+    } finally {
+      setAutoSyncing(false);
+    }
+  }
+
+  function handleStopAutoSyncAniList() {
+    autoSyncStopRef.current = true;
   }
 
   function toggleSelect(item: StagedCharacter) {
@@ -679,7 +827,7 @@ export default function BulkImportStudio({
                         id="import-page-input"
                         type="number"
                         min={1}
-                        max={100}
+                        max={5000}
                         value={topPage}
                         onChange={(e) =>
                           setTopPage(Math.max(1, Number(e.target.value) || 1))
@@ -705,7 +853,7 @@ export default function BulkImportStudio({
 
                   <button
                     type="submit"
-                    disabled={fetching}
+                    disabled={fetching || autoSyncing}
                     className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
                   >
                     {fetching
@@ -715,6 +863,60 @@ export default function BulkImportStudio({
                         : `Tarik Top 50 · Hal. ${topPage}`}
                   </button>
                 </div>
+
+                {sourceMode === "top" ? (
+                  <div className="rounded-2xl bg-[#0D111C]/85 p-4 ring-1 ring-[#41DFB3]/30">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-display text-sm font-extrabold text-[#41DFB3]">
+                          Tarik Semua Karakter AniList Otomatis
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#C4CADB]">
+                          Berjalan halaman demi halaman tanpa henti, otomatis
+                          melewati karakter yang sudah ada di database dan
+                          menyesuaikan jeda jika terkena rate limit.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {autoSyncing ? (
+                          <button
+                            type="button"
+                            onClick={handleStopAutoSyncAniList}
+                            className="min-h-[44px] rounded-full bg-[#B42336] px-5 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-[#cf2c42]"
+                          >
+                            Berhenti
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!isLiveMode || fetching}
+                            onClick={handleStartAutoSyncAniList}
+                            className="min-h-[44px] rounded-full bg-[#41DFB3] px-5 text-xs font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2] disabled:opacity-50"
+                          >
+                            Tarik Semua AniList
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {autoSyncStats ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 pt-3 text-xs tabular-nums">
+                        <span className="font-bold text-[#F6F3EC]">
+                          {autoSyncStats.statusText}
+                        </span>
+                        <span className="font-bold text-[#41DFB3]">
+                          +{autoSyncStats.totalInserted} baru
+                        </span>
+                        <span className="text-[#9CA8C2]">
+                          {autoSyncStats.totalSkipped} duplikat dilewati
+                        </span>
+                        <span className="text-[#F0C457]">
+                          {autoSyncStats.pagesDone} halaman selesai
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {sourceMode === "franchise" ? (
                   <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">

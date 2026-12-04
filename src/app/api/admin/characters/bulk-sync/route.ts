@@ -411,7 +411,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as {
-      action?: "preview" | "commit" | "fix_vtuber_categories";
+      action?:
+        | "preview"
+        | "commit"
+        | "fix_vtuber_categories"
+        | "auto_sync_anilist_page";
       mode?: "top" | "franchise" | "game" | "vtuber";
       gameId?: GameSourceId;
       vtuberId?: VtuberSourceId;
@@ -425,6 +429,158 @@ export async function POST(request: NextRequest) {
       includeNpcs?: boolean;
       characters?: Array<PreviewCharacter & { externalId?: string }>;
     };
+
+    if (body.action === "auto_sync_anilist_page") {
+      const page = Math.max(1, Math.min(5000, Number(body.page) || 1));
+      const res = await fetch(ANILIST_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          query: TOP_PAGE_QUERY,
+          variables: { page, perPage: 50 },
+        }),
+      });
+
+      if (res.status === 429) {
+        const retryHeader = Number(res.headers.get("retry-after"));
+        const retryAfterSec =
+          Number.isFinite(retryHeader) && retryHeader > 0
+            ? Math.min(120, Math.ceil(retryHeader))
+            : 35;
+        return NextResponse.json(
+          {
+            error: "Rate limit AniList tercapai, menunggu jeda otomatis.",
+            retryAfterSec,
+          },
+          { status: 429 }
+        );
+      }
+
+      if (!res.ok) {
+        return NextResponse.json(
+          { error: `AniList merespon status ${res.status} pada halaman ${page}.` },
+          { status: 502 }
+        );
+      }
+
+      const json = (await res.json()) as {
+        data?: {
+          Page?: {
+            pageInfo?: { hasNextPage?: boolean; currentPage?: number };
+            characters?: AniNode[];
+          };
+        };
+      };
+
+      const pageData = json.data?.Page;
+      const hasNextPage = Boolean(pageData?.pageInfo?.hasNextPage);
+      const rawCandidates: Array<
+        PreviewCharacter & { externalId: string; role?: string }
+      > = [];
+
+      for (const node of pageData?.characters ?? []) {
+        const edges = node.media?.edges ?? [];
+        const bestEdge =
+          edges.find(
+            (e) =>
+              e?.node &&
+              !e.node.isAdult &&
+              (e.characterRole === "MAIN" || e.characterRole === "SUPPORTING")
+          ) || edges.find((e) => e?.node && !e.node.isAdult);
+        if (!bestEdge?.node || bestEdge.node.isAdult) continue;
+        const origin =
+          bestEdge.node.title?.english ||
+          bestEdge.node.title?.romaji ||
+          "Anime Populer";
+        const mapped = mapNode(
+          node,
+          origin,
+          body.category ?? "auto",
+          bestEdge.characterRole
+        );
+        if (mapped) rawCandidates.push(mapped);
+      }
+
+      const existingRows = (await sql`
+        SELECT id, name, origin, aliases FROM characters
+      `) as ExistingDbRow[];
+
+      const { staged, existingRenames } = classifyAgainstExisting(
+        rawCandidates,
+        existingRows
+      );
+      const toInsert = staged.filter((s) => s.importStatus !== "duplicate");
+      const skippedCount = staged.length - toInsert.length;
+
+      const uniqueRenames = new Map<string, string>();
+      for (const r of existingRenames) uniqueRenames.set(r.id, r.name);
+      if (uniqueRenames.size > 0) {
+        await Promise.all(
+          Array.from(uniqueRenames.entries()).map(([id, name]) =>
+            sql`UPDATE characters SET name = ${name} WHERE id = ${id}`
+          )
+        );
+      }
+
+      let insertedCount = 0;
+      const CONCURRENCY = 10;
+      for (let i = 0; i < toInsert.length; i += CONCURRENCY) {
+        const chunk = toInsert.slice(i, i + CONCURRENCY);
+        const results = await Promise.all(
+          chunk.map((c) =>
+            sql`
+              INSERT INTO characters (
+                id, name, aliases, origin, media_type, category, category_label,
+                kanji_mark, traits, fact_sheet, crest_tone, rating, image_url, source, external_id
+              )
+              VALUES (
+                ${c.id},
+                ${c.name.slice(0, 80)},
+                ${c.aliases.slice(0, 8)},
+                ${c.origin.slice(0, 80)},
+                ${c.mediaType},
+                ${c.category},
+                ${c.categoryLabel},
+                ${c.kanjiMark.slice(0, 2)},
+                ${c.traits.slice(0, 4)},
+                ${c.factSheet.slice(0, 260)},
+                ${c.crestTone},
+                ${Math.min(99, Math.max(50, Number(c.previewRating) || 80))},
+                ${c.imageUrl ?? null},
+                'anilist',
+                ${c.externalId}
+              )
+              ON CONFLICT (id) DO NOTHING
+              RETURNING id
+            `
+          )
+        );
+        for (const rows of results) {
+          if (Array.isArray(rows) && rows.length > 0) insertedCount++;
+        }
+      }
+
+      if (insertedCount > 0) {
+        invalidateCharacterCache();
+      }
+
+      const totalRows = (await sql`
+        SELECT COUNT(*)::int AS total FROM characters
+      `) as Array<{ total: number }>;
+
+      return NextResponse.json({
+        ok: true,
+        page,
+        hasNextPage,
+        fetched: rawCandidates.length,
+        insertedCount,
+        skippedCount: skippedCount + (toInsert.length - insertedCount),
+        totalInDatabase: totalRows[0]?.total ?? existingRows.length + insertedCount,
+      });
+    }
 
     if (body.action === "fix_vtuber_categories") {
       const updatedRows = (await sql`
