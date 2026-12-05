@@ -39,6 +39,30 @@ query ($page: Int, $perPage: Int) {
 }
 `;
 
+const MEDIA_CHARS_PAGE_QUERY = `
+query ($page: Int, $perPage: Int, $type: MediaType) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo { hasNextPage currentPage }
+    media(type: $type, sort: [POPULARITY_DESC], isAdult: false) {
+      id
+      title { romaji english }
+      characters(sort: [ROLE, FAVOURITES_DESC], perPage: 25) {
+        edges {
+          role
+          node {
+            id
+            name { full native alternative }
+            image { large }
+            description(asHtml: false)
+            favourites
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
 const FRANCHISE_QUERY = `
 query ($search: String, $charPage: Int) {
   Media(search: $search, sort: [POPULARITY_DESC]) {
@@ -431,17 +455,46 @@ export async function POST(request: NextRequest) {
     };
 
     if (body.action === "auto_sync_anilist_page") {
-      const page = Math.max(1, Math.min(5000, Number(body.page) || 1));
+      // AniList hard-caps Page(page) at 100 (offset 5,000).
+      // We split 300 pages across 3 phases so auto-sync never hits HTTP 400 on page 101+:
+      // - Pages 1..100   : Top Characters by Favourites (5,000 characters)
+      // - Pages 101..200 : Top 1,000 Anime x 25 characters each (incl. supporting & NPCs)
+      // - Pages 201..300 : Top 1,000 Manga/Manhwa x 25 characters each
+      const page = Math.max(1, Math.min(300, Number(body.page) || 1));
+      const isTopCharPhase = page <= 100;
+      const isAnimeMediaPhase = page > 100 && page <= 200;
+      const subPage = isTopCharPhase
+        ? page
+        : isAnimeMediaPhase
+          ? page - 100
+          : page - 200;
+      const phaseLabel = isTopCharPhase
+        ? "Fase 1/3 · Top Karakter"
+        : isAnimeMediaPhase
+          ? "Fase 2/3 · Top Anime"
+          : "Fase 3/3 · Top Manga";
+
       const res = await fetch(ANILIST_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({
-          query: TOP_PAGE_QUERY,
-          variables: { page, perPage: 50 },
-        }),
+        body: JSON.stringify(
+          isTopCharPhase
+            ? {
+                query: TOP_PAGE_QUERY,
+                variables: { page: subPage, perPage: 50 },
+              }
+            : {
+                query: MEDIA_CHARS_PAGE_QUERY,
+                variables: {
+                  page: subPage,
+                  perPage: 10,
+                  type: isAnimeMediaPhase ? "ANIME" : "MANGA",
+                },
+              }
+        ),
       });
 
       if (res.status === 429) {
@@ -466,43 +519,71 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const json = (await res.json()) as {
-        data?: {
-          Page?: {
-            pageInfo?: { hasNextPage?: boolean; currentPage?: number };
-            characters?: AniNode[];
-          };
-        };
-      };
-
-      const pageData = json.data?.Page;
-      const hasNextPage = Boolean(pageData?.pageInfo?.hasNextPage);
       const rawCandidates: Array<
         PreviewCharacter & { externalId: string; role?: string }
       > = [];
 
-      for (const node of pageData?.characters ?? []) {
-        const edges = node.media?.edges ?? [];
-        const bestEdge =
-          edges.find(
-            (e) =>
-              e?.node &&
-              !e.node.isAdult &&
-              (e.characterRole === "MAIN" || e.characterRole === "SUPPORTING")
-          ) || edges.find((e) => e?.node && !e.node.isAdult);
-        if (!bestEdge?.node || bestEdge.node.isAdult) continue;
-        const origin =
-          bestEdge.node.title?.english ||
-          bestEdge.node.title?.romaji ||
-          "Anime Populer";
-        const mapped = mapNode(
-          node,
-          origin,
-          body.category ?? "auto",
-          bestEdge.characterRole
-        );
-        if (mapped) rawCandidates.push(mapped);
+      if (isTopCharPhase) {
+        const json = (await res.json()) as {
+          data?: {
+            Page?: {
+              pageInfo?: { hasNextPage?: boolean; currentPage?: number };
+              characters?: AniNode[];
+            };
+          };
+        };
+        for (const node of json.data?.Page?.characters ?? []) {
+          const edges = node.media?.edges ?? [];
+          const bestEdge =
+            edges.find(
+              (e) =>
+                e?.node &&
+                !e.node.isAdult &&
+                (e.characterRole === "MAIN" || e.characterRole === "SUPPORTING")
+            ) || edges.find((e) => e?.node && !e.node.isAdult);
+          if (!bestEdge?.node || bestEdge.node.isAdult) continue;
+          const origin =
+            bestEdge.node.title?.english ||
+            bestEdge.node.title?.romaji ||
+            "Anime Populer";
+          const mapped = mapNode(
+            node,
+            origin,
+            body.category ?? "auto",
+            bestEdge.characterRole
+          );
+          if (mapped) rawCandidates.push(mapped);
+        }
+      } else {
+        const json = (await res.json()) as {
+          data?: {
+            Page?: {
+              media?: Array<{
+                title?: { romaji?: string; english?: string };
+                characters?: {
+                  edges?: Array<{ role?: string; node: AniNode }>;
+                };
+              }>;
+            };
+          };
+        };
+        for (const m of json.data?.Page?.media ?? []) {
+          const origin =
+            m.title?.english || m.title?.romaji || "Anime Populer";
+          for (const edge of m.characters?.edges ?? []) {
+            if (!edge?.node) continue;
+            const mapped = mapNode(
+              edge.node,
+              origin,
+              body.category ?? "auto",
+              edge.role
+            );
+            if (mapped) rawCandidates.push(mapped);
+          }
+        }
       }
+
+      const hasNextPage = page < 300;
 
       const existingRows = (await sql`
         SELECT id, name, origin, aliases FROM characters
@@ -574,6 +655,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         page,
+        phaseLabel,
         hasNextPage,
         fetched: rawCandidates.length,
         insertedCount,

@@ -278,6 +278,7 @@ export default function BulkImportStudio({
         const data = (await res.json()) as {
           ok?: boolean;
           hasNextPage?: boolean;
+          phaseLabel?: string;
           insertedCount?: number;
           skippedCount?: number;
           totalInDatabase?: number;
@@ -325,14 +326,15 @@ export default function BulkImportStudio({
           // ignore
         }
 
+        const phaseInfo = data.phaseLabel ? ` · ${data.phaseLabel}` : "";
         setAutoSyncStats({
           currentPage: page,
           pagesDone,
           totalInserted,
           totalSkipped,
           statusText: data.hasNextPage
-            ? `Halaman ${page} selesai · lanjut ke halaman ${nextPage}...`
-            : `Seluruh halaman AniList selesai ditarik sampai halaman ${page}!`,
+            ? `Halaman ${page}/300 selesai${phaseInfo} · lanjut ke halaman ${nextPage}...`
+            : `Seluruh 300 halaman AniList selesai ditarik sampai halaman ${page}!`,
         });
 
         if (!data.hasNextPage) {
@@ -827,10 +829,12 @@ export default function BulkImportStudio({
                         id="import-page-input"
                         type="number"
                         min={1}
-                        max={5000}
+                        max={300}
                         value={topPage}
                         onChange={(e) =>
-                          setTopPage(Math.max(1, Number(e.target.value) || 1))
+                          setTopPage(
+                            Math.min(300, Math.max(1, Number(e.target.value) || 1))
+                          )
                         }
                         className="min-h-[46px] w-24 bg-transparent text-sm font-extrabold text-[#F0C457] focus:outline-none"
                       />
