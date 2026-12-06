@@ -2,13 +2,18 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  getRoundNamesForSize,
-  type TournamentMatch,
-  type TournamentParticipant,
-  type TournamentRoundTheme,
-  type TournamentThemePreset,
+import type {
+  TournamentMatch,
+  TournamentParticipant,
+  TournamentRoundTheme,
+  TournamentThemePreset,
 } from "@/lib/tournament-engine";
+
+function getRoundNamesForSize(maxPlayers: number): string[] {
+  if (maxPlayers <= 4) return ["Semifinal", "Grand Final"];
+  if (maxPlayers <= 8) return ["Perempat Final", "Semifinal", "Grand Final"];
+  return ["Babak 16 Besar", "Perempat Final", "Semifinal", "Grand Final"];
+}
 import { ChevronLeftIcon, ToriiCrestIcon } from "./Icons";
 
 interface TournamentDTO {
