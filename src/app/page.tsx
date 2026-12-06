@@ -5,6 +5,7 @@ import PreviewApp, {
 import { getCurrentUser } from "@/lib/auth";
 import { getCachedDbCharacters, getSql } from "@/lib/db";
 import { extractRecentMatches } from "@/lib/room-helpers";
+import { extractUserProgression } from "@/lib/progression";
 import type { PreviewCharacter } from "@/data/preview-data";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,18 @@ export default async function HomePage() {
       .map((id) => byId.get(id))
       .filter((c): c is PreviewCharacter => Boolean(c));
 
+    const progression = user
+      ? extractUserProgression(
+          user.profileConfig as Record<string, unknown> | undefined
+        )
+      : null;
+    const collectionCharacters = progression
+      ? progression.collectionIds
+          .slice(0, 24)
+          .map((id) => byId.get(id))
+          .filter((c): c is PreviewCharacter => Boolean(c))
+      : [];
+
     initialLiveUser = user
       ? {
           id: user.id,
@@ -61,6 +74,8 @@ export default async function HomePage() {
           wins: user.wins,
           points: user.points,
           oshiCharacters,
+          collectionCharacters,
+          progression,
           recentMatches: extractRecentMatches(
             user.profileConfig as Record<string, unknown> | undefined
           ),

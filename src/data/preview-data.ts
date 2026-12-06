@@ -6,6 +6,20 @@ export type CategoryId =
 
 export type MediaType = "Game" | "Streamer" | "Meme" | "Anime";
 
+export type CharacterDifficultyTier =
+  | "Baru"
+  | "Mudah"
+  | "Sedang"
+  | "Sulit"
+  | "Legendaris";
+
+export interface CharacterDifficultyInfo {
+  tier: CharacterDifficultyTier;
+  attempts: number;
+  solves: number;
+  solveRate: number;
+}
+
 export interface PreviewCharacter {
   id: string;
   name: string;
@@ -21,6 +35,7 @@ export interface PreviewCharacter {
   /** Preview rating score (0-100) for default Top 20 sorting; replaced by AniList/DB rating in backend phase. */
   previewRating: number;
   imageUrl?: string;
+  difficulty?: CharacterDifficultyInfo;
 }
 
 export interface CategoryMeta {

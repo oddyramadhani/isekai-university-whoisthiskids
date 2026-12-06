@@ -13,11 +13,16 @@ import {
   type CategoryId,
   type MediaType,
 } from "@/data/preview-data";
+import {
+  canonicalizeSeriesName,
+  matchesCharacterSearch,
+  sortMatchedCharacters,
+} from "@/lib/character-search";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 
 export async function GET(request: NextRequest) {
-  const search = request.nextUrl.searchParams.get("search")?.trim().toLowerCase() ?? "";
-  const series = request.nextUrl.searchParams.get("series")?.trim().toLowerCase() ?? "";
+  const search = request.nextUrl.searchParams.get("search")?.trim() ?? "";
+  const series = request.nextUrl.searchParams.get("series")?.trim() ?? "";
   const category = request.nextUrl.searchParams.get("category")?.trim() ?? "all";
   const rawCategories = request.nextUrl.searchParams.get("categories")?.trim() ?? "";
   const allowedCategoriesSet = rawCategories
@@ -43,7 +48,7 @@ export async function GET(request: NextRequest) {
   const rawLimit = request.nextUrl.searchParams.get("limit");
   const requestedLimit =
     rawLimit && /^\d+$/.test(rawLimit)
-      ? Math.min(120, Math.max(1, Number.parseInt(rawLimit, 10)))
+      ? Math.min(500, Math.max(1, Number.parseInt(rawLimit, 10)))
       : null;
   const rawOffset = request.nextUrl.searchParams.get("offset");
   const offset =
@@ -71,10 +76,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Return top 24 most represented popular series for fast quick-chips even at 2,000+ rows
+  // Return top 24 most represented canonical series for fast quick-chips even at 2,000+ rows
   const seriesCounts = new Map<string, number>();
   for (const item of list) {
-    seriesCounts.set(item.origin, (seriesCounts.get(item.origin) ?? 0) + 1);
+    const canon = canonicalizeSeriesName(item.origin);
+    seriesCounts.set(canon, (seriesCounts.get(canon) ?? 0) + 1);
   }
   const uniqueSeries = Array.from(seriesCounts.entries())
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -90,7 +96,7 @@ export async function GET(request: NextRequest) {
     !allowedCategoriesSet &&
     !allowedIdsSet;
 
-  const filtered = list.filter((item) => {
+  const matchedRaw = list.filter((item) => {
     if (allowedIdsSet && !allowedIdsSet.has(item.id)) {
       return false;
     }
@@ -100,18 +106,24 @@ export async function GET(request: NextRequest) {
       return false;
     }
     if (category !== "all" && normalizedCat !== category) return false;
-    if (series && !item.origin.toLowerCase().includes(series)) return false;
-    if (!search) return true;
-    return (
-      item.name.toLowerCase().includes(search) ||
-      item.origin.toLowerCase().includes(search) ||
-      item.mediaType.toLowerCase().includes(search) ||
-      item.aliases.some((alias) => alias.toLowerCase().includes(search))
-    );
+    return matchesCharacterSearch(item, search, series);
   });
 
+  const filtered = search
+    ? sortMatchedCharacters(matchedRaw, search)
+    : matchedRaw;
+
   const effectiveLimit =
-    requestedLimit ?? (randomFlag ? 1 : isDefaultTop20 ? TOP_DEFAULT_LIMIT : allFlag ? 60 : 48);
+    requestedLimit ??
+    (randomFlag
+      ? 1
+      : isDefaultTop20
+        ? TOP_DEFAULT_LIMIT
+        : search || series
+          ? 200
+          : allFlag
+            ? 80
+            : 60);
 
   let characters = filtered.slice(offset, offset + effectiveLimit);
   if (randomFlag && filtered.length > 0) {

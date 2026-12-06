@@ -65,7 +65,41 @@ export default function AdminPanel({
     getDefaultPersistedState
   );
   const [hydrated, setHydrated] = useState(false);
-  const [activeTab, setActiveTab] = useState<"titles" | "catalog">("titles");
+  const [activeTab, setActiveTab] = useState<"titles" | "catalog" | "stats">("titles");
+
+  // Admin telemetry stats state
+  const [adminStats, setAdminStats] = useState<{
+    overview: {
+      activeRooms: number;
+      finishedRooms: number;
+      totalUsers: number;
+      totalCharacters: number;
+      totalAttempts: number;
+      totalSolves: number;
+      totalForfeits: number;
+      openTournaments: number;
+    };
+    mostSolved: Array<{
+      id: string;
+      name: string;
+      origin: string;
+      attempts: number;
+      solves: number;
+      solveRate: number;
+      tier: string;
+    }>;
+    hardestCharacters: Array<{
+      id: string;
+      name: string;
+      origin: string;
+      attempts: number;
+      solves: number;
+      solveRate: number;
+      tier: string;
+    }>;
+  } | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState("");
 
   // Live Neon data state
   const [liveUsers, setLiveUsers] = useState<LiveManagedUser[]>([]);
@@ -185,6 +219,32 @@ export default function AdminPanel({
       window.clearTimeout(timer);
     };
   }, [isLiveMode, isAuthorized, hydrated, catalogSearch]);
+
+  useEffect(() => {
+    if (activeTab !== "stats" || !isLiveMode || !isAuthorized) return;
+    let cancelled = false;
+    setStatsLoading(true);
+    setStatsError("");
+    fetch("/api/admin/stats", { cache: "no-store" })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error ?? "Gagal memuat statistik.");
+        if (!cancelled) setAdminStats(json);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStatsError(
+            err instanceof Error ? err.message : "Gagal memuat statistik."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStatsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isLiveMode, isAuthorized]);
 
   const currentUserSlug = isLiveMode
     ? currentUser?.usernameSlug || "sensei"
@@ -553,6 +613,19 @@ export default function AdminPanel({
                 {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
               </span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "stats"}
+              onClick={() => setActiveTab("stats")}
+              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+                activeTab === "stats"
+                  ? "bg-[#F0C457] text-[#0D111C]"
+                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+              }`}
+            >
+              Statistik
+            </button>
           </div>
         </div>
 
@@ -646,6 +719,129 @@ export default function AdminPanel({
           </section>
         ) : !hydrated ? (
           <p className="text-sm text-[#C4CADB]">Memuat data konsol...</p>
+        ) : activeTab === "stats" ? (
+          <section className="space-y-6">
+            {!isLiveMode ? (
+              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#C4CADB]">
+                Statistik langsung memerlukan koneksi database aktif.
+              </div>
+            ) : statsLoading ? (
+              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#C4CADB]">
+                Memuat ringkasan aktivitas dan kesulitan kartu...
+              </div>
+            ) : statsError ? (
+              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#F47C87]">
+                {statsError}
+              </div>
+            ) : adminStats ? (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="panel-soft rounded-2xl p-4">
+                    <p className="text-xs font-bold text-[#9CA8C2]">Room Aktif</p>
+                    <p className="mt-1 text-2xl font-extrabold text-[#41DFB3]">
+                      {adminStats.overview.activeRooms}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                      Selesai: {adminStats.overview.finishedRooms}
+                    </p>
+                  </div>
+                  <div className="panel-soft rounded-2xl p-4">
+                    <p className="text-xs font-bold text-[#9CA8C2]">Total Pemain</p>
+                    <p className="mt-1 text-2xl font-extrabold text-[#F6F3EC]">
+                      {adminStats.overview.totalUsers}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                      Turnamen Aktif: {adminStats.overview.openTournaments}
+                    </p>
+                  </div>
+                  <div className="panel-soft rounded-2xl p-4">
+                    <p className="text-xs font-bold text-[#9CA8C2]">Katalog Karakter</p>
+                    <p className="mt-1 text-2xl font-extrabold text-[#F0C457]">
+                      {adminStats.overview.totalCharacters}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                      Siap dimainkan
+                    </p>
+                  </div>
+                  <div className="panel-soft rounded-2xl p-4">
+                    <p className="text-xs font-bold text-[#9CA8C2]">Rekor Tebakan</p>
+                    <p className="mt-1 text-2xl font-extrabold text-[#41DFB3]">
+                      {adminStats.overview.totalSolves}/{adminStats.overview.totalAttempts}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                      Menyerah: {adminStats.overview.totalForfeits}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <div className="panel-soft rounded-3xl p-5">
+                    <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                      Karakter Paling Sering Terpecahkan
+                    </h2>
+                    {adminStats.mostSolved.length === 0 ? (
+                      <p className="mt-3 text-xs text-[#9CA8C2]">
+                        Belum ada catatan kartu terpecahkan.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-2">
+                        {adminStats.mostSolved.map((row) => (
+                          <li
+                            key={row.id}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-[#0D111C]/75 px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-[#F6F3EC]">
+                                {row.name}
+                              </div>
+                              <div className="truncate text-[11px] text-[#9CA8C2]">
+                                {row.origin}
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-[#41DFB3]/15 px-2.5 py-1 font-bold text-[#41DFB3]">
+                              {row.solves}x Tebak · {row.solveRate}%
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="panel-soft rounded-3xl p-5">
+                    <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                      Kartu Tersulit · Minimal 3 Percobaan
+                    </h2>
+                    {adminStats.hardestCharacters.length === 0 ? (
+                      <p className="mt-3 text-xs text-[#9CA8C2]">
+                        Data kesulitan akan muncul setelah sebuah kartu dimainkan minimal 3 kali.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-2">
+                        {adminStats.hardestCharacters.map((row) => (
+                          <li
+                            key={row.id}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-[#0D111C]/75 px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-[#F6F3EC]">
+                                {row.name}
+                              </div>
+                              <div className="truncate text-[11px] text-[#9CA8C2]">
+                                {row.origin}
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-[#F47C87]/15 px-2.5 py-1 font-bold text-[#F47C87]">
+                              {row.tier} · {row.solveRate}% dari {row.attempts}x
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </section>
         ) : activeTab === "titles" ? (
           <section className="grid gap-6 lg:grid-cols-12">
             {/* User Directory */}

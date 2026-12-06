@@ -39,6 +39,8 @@ import {
 import { HowToPlayModal } from "./HowToPlayModal";
 import { CustomPackModal } from "./CustomPackModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
+import ShareResultButton from "./ShareResultButton";
+import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import {
   CharacterBannerTile,
   RevealedIdentityCard,
@@ -90,6 +92,10 @@ interface RoomStateDTO {
   myPlayerId?: string;
   isHost?: boolean;
   myTargetPlayerId?: string | null;
+  myDraftPool?: PreviewCharacter[];
+  myDraftPicks?: string[];
+  reverseSecretCharacter?: PreviewCharacter | null;
+  draftStandings?: DraftStanding[];
   room: {
     code: string;
     status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
@@ -103,6 +109,10 @@ interface RoomStateDTO {
       maxLives: number;
       turnTimer: number;
       partyFinish: "first-winner" | "full-ranking";
+      gameMode?: RoomGameMode;
+      responderPlayerId?: string | null;
+      tournamentId?: string | null;
+      tournamentThemeLabel?: string | null;
       allowedCategories?: CategoryId[];
       allowedCharacterIds?: string[];
       tabooMode?: boolean;
@@ -191,7 +201,10 @@ export default function LiveRoomClient({ code }: { code: string }) {
   // Assign catalog state (server-side searched across 2,000+ DB characters)
   const [catalog, setCatalog] = useState<PreviewCharacter[]>([]);
   const [totalInDatabase, setTotalInDatabase] = useState(0);
+  const [catalogTotalMatched, setCatalogTotalMatched] = useState(0);
+  const [catalogHasMore, setCatalogHasMore] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
   const [uniqueSeries, setUniqueSeries] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [seriesQuery, setSeriesQuery] = useState("");
@@ -225,6 +238,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   // Local Lobby draft settings (0ms clicks; sent once on Start)
   const draftStorageKey = `isu_room_draft_${normalizedCode}`;
   const [draftSettings, setDraftSettings] = useState<{
+    gameMode: RoomGameMode;
     rhythm: "turn-based" | "free-flow";
     maxLives: number;
     turnTimer: number;
@@ -233,6 +247,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
     allowedCharacterIds: string[];
     tabooMode: boolean;
   }>({
+    gameMode: "classic",
     rhythm: "turn-based",
     maxLives: 3,
     turnTimer: 120,
@@ -241,6 +256,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
     allowedCharacterIds: [],
     tabooMode: false,
   });
+  const [draftBattlePickIds, setDraftBattlePickIds] = useState<string[]>([]);
   const draftHydratedRef = useRef(false);
 
   // Sound effects, server-synced countdown timer, random picker, Custom Pack, Taboo, and Spectator
@@ -271,6 +287,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
   function updateDraftSettings(
     patch: Partial<{
+      gameMode: RoomGameMode;
       rhythm: "turn-based" | "free-flow";
       maxLives: number;
       turnTimer: number;
@@ -331,6 +348,12 @@ export default function LiveRoomClient({ code }: { code: string }) {
               .slice(0, 60)
           : [];
         setDraftSettings((prev) => ({
+          gameMode:
+            parsed.gameMode === "reverse" ||
+            parsed.gameMode === "draft" ||
+            parsed.gameMode === "classic"
+              ? parsed.gameMode
+              : prev.gameMode,
           rhythm:
             parsed.rhythm === "free-flow" || parsed.rhythm === "turn-based"
               ? parsed.rhythm
@@ -427,6 +450,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
           stateVersionRef.current = data.room?.stateVersion ?? null;
           if (!draftHydratedRef.current && data.room?.settings) {
             setDraftSettings({
+              gameMode: data.room.settings.gameMode ?? "classic",
               rhythm: data.room.settings.rhythm,
               maxLives: data.room.settings.maxLives,
               turnTimer: [0, 120, 150].includes(
@@ -502,13 +526,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
       } else if (allowedCategoriesKey) {
         params.set("categories", allowedCategoriesKey);
       }
+      params.set("offset", "0");
       params.set(
         "limit",
         allowedCharacterIdsKey
           ? "60"
           : isDefault
             ? String(TOP_DEFAULT_LIMIT)
-            : "40"
+            : "150"
       );
 
       fetch(`/api/characters?${params.toString()}`)
@@ -518,10 +543,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
             characters?: PreviewCharacter[];
             uniqueSeries?: string[];
             totalInDatabase?: number;
+            totalMatched?: number;
+            hasMore?: boolean;
           }) => {
             if (cancelled) return;
             const list = data.characters ?? [];
             setCatalog(list);
+            setCatalogTotalMatched(data.totalMatched ?? list.length);
+            setCatalogHasMore(Boolean(data.hasMore));
             if (typeof data.totalInDatabase === "number") {
               setTotalInDatabase(data.totalInDatabase);
             }
@@ -586,11 +615,25 @@ export default function LiveRoomClient({ code }: { code: string }) {
     maxLives: 3,
     turnTimer: 120,
     partyFinish: "full-ranking" as const,
+    gameMode: "classic" as RoomGameMode,
+    responderPlayerId: null as string | null,
+    tournamentId: null as string | null,
+    tournamentThemeLabel: null as string | null,
     allowedCategories: [] as CategoryId[],
     allowedCharacterIds: [] as string[],
     tabooMode: false,
     tabooWords: [] as string[],
   };
+  const activeGameMode: RoomGameMode = settings.gameMode ?? "classic";
+  const isMeResponder = Boolean(
+    activeGameMode === "reverse" &&
+      me &&
+      settings.responderPlayerId === me.id
+  );
+  const responderPlayer =
+    activeGameMode === "reverse" && settings.responderPlayerId
+      ? players.find((p) => p.id === settings.responderPlayerId) ?? null
+      : null;
   const roomAllowedCategories = settings.allowedCategories ?? [];
   const roomCustomPackIds = settings.allowedCharacterIds ?? [];
   const roomTabooWords = settings.tabooWords ?? [];
@@ -698,6 +741,45 @@ export default function LiveRoomClient({ code }: { code: string }) {
     latestQuestion?.id,
     latestQuestion?.senderPlayerId,
   ]);
+
+  async function handleLoadMoreAssignCatalog() {
+    if (catalogLoadingMore || !catalogHasMore) return;
+    setCatalogLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        offset: String(catalog.length),
+        limit: "150",
+      });
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (seriesQuery.trim()) params.set("series", seriesQuery.trim());
+      if (filterCategory !== "all") params.set("category", filterCategory);
+      if (allowedCharacterIdsKey) {
+        params.set("ids", allowedCharacterIdsKey);
+      } else if (allowedCategoriesKey) {
+        params.set("categories", allowedCategoriesKey);
+      }
+      const res = await fetch(`/api/characters?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        characters?: PreviewCharacter[];
+        totalMatched?: number;
+        hasMore?: boolean;
+      };
+      const incoming = data.characters ?? [];
+      setCatalog((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...incoming.filter((c) => !seen.has(c.id))];
+      });
+      if (typeof data.totalMatched === "number") {
+        setCatalogTotalMatched(data.totalMatched);
+      }
+      setCatalogHasMore(Boolean(data.hasMore));
+    } catch {
+      // ignore
+    } finally {
+      setCatalogLoadingMore(false);
+    }
+  }
 
   async function handleRandomPick() {
     if (randomPicking) return;
@@ -1011,10 +1093,24 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const meForfeited = Boolean(me && me.livesRemaining < 0);
   const meStillPlayable =
     Boolean(me) &&
+    !isMeResponder &&
     me!.finishedRank === null &&
     !meForfeited &&
     (settings.maxLives === 0 || me!.livesRemaining > 0);
   const canChatQuestion = isMyTurn && meStillPlayable;
+  const canVoteCurrentQuestion = Boolean(
+    latestQuestion &&
+      latestQuestion.senderPlayerId !== me?.id &&
+      (activeGameMode !== "reverse" || isMeResponder)
+  );
+
+  function toggleDraftBattlePick(charId: string) {
+    setDraftBattlePickIds((prev) => {
+      if (prev.includes(charId)) return prev.filter((id) => id !== charId);
+      if (prev.length >= 3) return [...prev.slice(1), charId];
+      return [...prev, charId];
+    });
+  }
 
   function countVotes(votes: Record<string, QuickAnswer>, choice: QuickAnswer) {
     return Object.values(votes).filter((v) => v === choice).length;
@@ -1831,6 +1927,42 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 <div className="panel-soft flex flex-col gap-4 rounded-2xl p-4 ring-1 ring-white/8 lg:flex-row lg:items-center lg:justify-between">
                   {state.isHost ? (
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                      {settings.tournamentId ? (
+                        <span className="inline-flex items-center rounded-xl bg-[#F0C457]/16 px-3 py-1.5 text-xs font-extrabold text-[#F0C457] ring-1 ring-[#F0C457]/45">
+                          Match Turnamen · Tema {settings.tournamentThemeLabel ?? "Utama"}
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                            Mode
+                          </span>
+                          <div className="inline-flex rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/8">
+                            {(
+                              [
+                                { id: "classic" as const, label: "Klasik" },
+                                { id: "reverse" as const, label: "Reverse" },
+                                { id: "draft" as const, label: "Draft Battle" },
+                              ] as const
+                            ).map((mOpt) => (
+                              <button
+                                key={mOpt.id}
+                                type="button"
+                                aria-pressed={draftSettings.gameMode === mOpt.id}
+                                onClick={() =>
+                                  updateDraftSettings({ gameMode: mOpt.id })
+                                }
+                                className={`min-h-[34px] rounded-lg px-2.5 text-xs transition-colors ${
+                                  draftSettings.gameMode === mOpt.id
+                                    ? "bg-[#F0C457] font-black text-[#0D111C]"
+                                    : "font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                                }`}
+                              >
+                                {mOpt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
                           Ritme
@@ -2079,12 +2211,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 {me.hasAssigned ? (
                   <div className="panel-soft mx-auto max-w-lg rounded-3xl p-8 text-center ring-1 ring-white/8">
                     <h2 className="font-display text-2xl font-extrabold text-[#41DFB3]">
-                      Kartumu Sudah Disegel!
+                      {activeGameMode === "reverse" && !isMeResponder
+                        ? "Menunggu Pemegang Kartu Rahasia"
+                        : "Kartumu Sudah Disegel!"}
                     </h2>
                     <p className="mt-2 text-sm text-[#C4CADB]">
-                      {players.filter((p) => p.hasAssigned).length}/
-                      {players.length} pemain sudah menyegel kartu. Meja poker
-                      terbuka otomatis begitu semua selesai.
+                      {activeGameMode === "reverse" && !isMeResponder
+                        ? `${responderPlayer?.nickname ?? "Pemegang Kartu"} sedang memilih 1 karakter rahasia untuk ditebak semua pemain.`
+                        : `${players.filter((p) => p.hasAssigned).length}/${players.length} pemain sudah siap. Permainan segera dibuka otomatis.`}
                     </p>
                     {state.isHost ? (
                       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -2130,16 +2264,75 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       </div>
                     ) : null}
                   </div>
+                ) : activeGameMode === "draft" ? (
+                  <article className="panel-soft overflow-hidden rounded-3xl p-5 ring-1 ring-white/8 sm:p-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-4">
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-[#F0C457]">
+                          Draft Battle · Segitiga Taktis Anime &gt; VTuber &gt; Game &gt; Anime
+                        </p>
+                        <h1 className="mt-1 font-display text-xl font-extrabold text-[#F6F3EC]">
+                          Pilih 3 Karakter Terbaik dari 9 Kandidat ({draftBattlePickIds.length}/3)
+                        </h1>
+                        <p className="mt-0.5 text-xs text-[#9CA8C2]">
+                          Kartu pertama menjadi Kapten untuk bonus Counter +6. Kumpulkan 3 kategori berbeda untuk Tri-Fakultas +12 atau series kembar untuk Ikatan Series +10.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={draftBattlePickIds.length !== 3 || actionBusy}
+                        onClick={() =>
+                          runAction({
+                            type: "submit_draft",
+                            characterIds: draftBattlePickIds,
+                          })
+                        }
+                        className="min-h-[46px] rounded-xl bg-[#F0C457] px-6 text-sm font-black text-[#0D111C] transition-colors hover:bg-[#f7d57b] disabled:opacity-45"
+                      >
+                        {actionBusy ? "Mengunci Skuad..." : "Kunci 3 Kartu Draft"}
+                      </button>
+                    </div>
+
+                    <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                      {(state.myDraftPool ?? []).map((card) => {
+                        const pickIdx = draftBattlePickIds.indexOf(card.id);
+                        const isPicked = pickIdx !== -1;
+                        return (
+                          <div key={card.id} className="relative">
+                            <CharacterBannerTile
+                              character={card}
+                              selected={isPicked}
+                              onSelect={() => toggleDraftBattlePick(card.id)}
+                            />
+                            {isPicked ? (
+                              <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-[#F0C457] px-2 py-0.5 text-[10px] font-black text-[#0D111C]">
+                                {pickIdx === 0 ? "Kapten #1" : `Slot #${pickIdx + 1}`}
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </article>
                 ) : (
                   <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
                     {/* Top Strip */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 bg-[var(--bg-canvas)]/45 px-5 py-4 sm:px-7">
                       <div>
                         <h1 className="font-display text-lg font-extrabold text-[#F6F3EC]">
-                          Pilihkan Kartu untuk{" "}
-                          <span className="text-[#F0C457]">
-                            {assignTargetPlayer?.nickname ?? "Lawan"}
-                          </span>
+                          {activeGameMode === "reverse" ? (
+                            <>
+                              Reverse Mode · Pilihkan 1 Kartu Rahasia untuk{" "}
+                              <span className="text-[#F0C457]">Semua Penebak</span>
+                            </>
+                          ) : (
+                            <>
+                              Pilihkan Kartu untuk{" "}
+                              <span className="text-[#F0C457]">
+                                {assignTargetPlayer?.nickname ?? "Lawan"}
+                              </span>
+                            </>
+                          )}
                         </h1>
                         <p className="text-xs text-[#9CA8C2]">
                           {players.filter((p) => p.hasAssigned).length} /{" "}
@@ -2350,7 +2543,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                               ? "Mencari di database..."
                               : isDefaultTop20
                                 ? `Menampilkan Top ${filteredCatalog.length} Karakter`
-                                : `Ditemukan ${filteredCatalog.length} karakter dari ${totalInDatabase || filteredCatalog.length}`}
+                                : `Menampilkan ${filteredCatalog.length} dari ${catalogTotalMatched || filteredCatalog.length} karakter cocok`}
                           </span>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2412,6 +2605,19 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             />
                           ))}
                         </div>
+
+                        {catalogHasMore ? (
+                          <div className="flex justify-center pt-2">
+                            <button
+                              type="button"
+                              onClick={handleLoadMoreAssignCatalog}
+                              disabled={catalogLoadingMore}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#F0C457]/35 bg-[#151D2F] px-5 py-2 text-xs font-bold text-[#F0C457] transition-colors hover:bg-[#1E2A45] disabled:opacity-50"
+                            >
+                              {catalogLoadingMore ? "Memuat..." : "Muat Lebih Banyak"}
+                            </button>
+                          </div>
+                        ) : null}
                       </div>
 
                       {/* Right 4 Cols: Attached Preview Pedestal */}
@@ -2657,7 +2863,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 {latestQuestion.body}&rdquo;
                               </p>
 
-                              {latestQuestion.senderPlayerId !== me.id ? (
+                              {canVoteCurrentQuestion ? (
                                 <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
                                   {(
                                     [
@@ -2753,6 +2959,29 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </div>
 
                         {/* Bottom Seat: Sealed Card + Docked Inline Guess Input RIGHT BESIDE IT */}
+                        {isMeResponder ? (
+                          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-[#0B0F1A]/85 p-4 ring-1 ring-[#41DFB3]/40 sm:flex-row">
+                            {state.reverseSecretCharacter ? (
+                              <RevealedIdentityCard
+                                ownerName="Kartu Rahasia Meja"
+                                character={state.reverseSecretCharacter}
+                                highlightSelected
+                                onInspectFacts={() =>
+                                  setFactSheetTarget(state.reverseSecretCharacter ?? null)
+                                }
+                                size="xs"
+                              />
+                            ) : null}
+                            <div className="max-w-sm space-y-1.5 text-left">
+                              <span className="inline-block rounded-full bg-[#41DFB3]/16 px-2.5 py-0.5 text-[11px] font-extrabold text-[#41DFB3]">
+                                Peranmu · Pemegang Kartu Rahasia
+                              </span>
+                              <p className="text-xs font-bold text-[#F6F3EC]">
+                                Hanya kamu yang melihat karakter ini. Jawab setiap pertanyaan pemain lain dengan jujur memakai tombol Ya, Mendekati, Tidak, atau Tidak Tahu di tengah meja.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
                         <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
                           <div className="shrink-0">
                             {me.character ? (
@@ -2829,6 +3058,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </form>
                           </div>
                         </div>
+                        )}
                       </div>
                     </div>
 
@@ -3155,8 +3385,54 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 ) : null}
 
                 <div className="panel-soft rounded-3xl p-6">
+                  {activeGameMode === "draft" &&
+                  (state.draftStandings ?? []).length > 0 ? (
+                    <div className="mb-6 space-y-3">
+                      <h2 className="font-display text-xl font-extrabold text-[#F0C457]">
+                        Klasemen Akhir Draft Battle
+                      </h2>
+                      <div className="space-y-3">
+                        {(state.draftStandings ?? []).map((st) => (
+                          <div
+                            key={st.playerId}
+                            className="rounded-2xl bg-[var(--bg-card)]/90 p-4 ring-1 ring-white/10"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <span className="text-sm font-extrabold text-[#F0C457]">
+                                  Juara #{st.rank} · {st.nickname}
+                                </span>
+                                <p className="text-xs text-[#9CA8C2]">
+                                  Dasar {st.baseScore} + {st.synergyLabel} + Counter {st.counterBonus}
+                                </p>
+                              </div>
+                              <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1 text-sm font-black text-[#41DFB3]">
+                                {st.totalScore} Skor
+                              </span>
+                            </div>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                              {st.cards.map((c, idx) => (
+                                <div
+                                  key={c.id}
+                                  className="rounded-xl bg-[#0D111C]/75 px-3 py-2 text-xs ring-1 ring-white/8"
+                                >
+                                  <div className="font-bold text-[#F6F3EC]">
+                                    {idx === 0 ? `Kapten: ${c.name}` : c.name}
+                                  </div>
+                                  <div className="text-[11px] text-[#9CA8C2]">
+                                    {c.origin} · RT {c.previewRating}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <h2 className="font-display text-xl font-extrabold">
-                    Hasil Seluruh Pemain ({players.length})
+                    Hasil Seluruh Pemain · {players.length} Peserta
                   </h2>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {players.map((p) => (
@@ -3184,22 +3460,86 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     ))}
                   </div>
 
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    {state.isHost ? (
-                      <button
-                        type="button"
-                        onClick={() => runAction({ type: "rematch" })}
-                        className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C]"
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-3">
+                      {state.isHost && !settings.tournamentId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftBattlePickIds([]);
+                            void runAction({ type: "rematch" });
+                          }}
+                          className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C]"
+                        >
+                          Main Ronde Baru
+                        </button>
+                      ) : null}
+                      {settings.tournamentId ? (
+                        <Link
+                          href="/tournaments"
+                          className="inline-flex min-h-[46px] items-center rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C]"
+                        >
+                          Kembali ke Bracket Turnamen
+                        </Link>
+                      ) : null}
+                      <Link
+                        href="/"
+                        className="inline-flex min-h-[46px] items-center rounded-full bg-white/12 px-6 text-sm font-bold text-[#F6F3EC]"
                       >
-                        Main Ronde Baru
-                      </button>
-                    ) : null}
-                    <Link
-                      href="/"
-                      className="inline-flex min-h-[46px] items-center rounded-full bg-white/12 px-6 text-sm font-bold text-[#F6F3EC]"
-                    >
-                      Kembali ke Beranda
-                    </Link>
+                        Kembali ke Beranda
+                      </Link>
+                    </div>
+
+                    <ShareResultButton
+                      spec={{
+                        modeLabel: `Room ${normalizedCode} · Mode ${
+                          activeGameMode === "draft"
+                            ? "Draft Battle"
+                            : activeGameMode === "reverse"
+                              ? "Reverse"
+                              : "Klasik"
+                        }`,
+                        headline: me.finishedRank
+                          ? `${me.nickname} · Juara #${me.finishedRank}`
+                          : `${me.nickname} · Ronde Selesai`,
+                        subline: me.character
+                          ? `Identitas: ${me.character.name} · ${me.character.origin}`
+                          : `Total ${players.length} Pemain di Meja`,
+                        stats: [
+                          {
+                            label: "Peringkat",
+                            value: me.finishedRank
+                              ? `#${me.finishedRank}`
+                              : "Selesai",
+                          },
+                          {
+                            label: "Pemain",
+                            value: `${players.length} Orang`,
+                          },
+                          {
+                            label: "Mode",
+                            value:
+                              activeGameMode === "draft"
+                                ? "Draft"
+                                : activeGameMode === "reverse"
+                                  ? "Reverse"
+                                  : "Klasik",
+                          },
+                        ],
+                        shareText: [
+                          `Isekai University · Room ${normalizedCode}`,
+                          me.finishedRank
+                            ? `${me.nickname} meraih Juara #${me.finishedRank}!`
+                            : `${me.nickname} menyelesaikan ronde!`,
+                          me.character
+                            ? `Karakter: ${me.character.name} · ${me.character.origin}`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                        filename: `isekai-room-${normalizedCode}.png`,
+                      }}
+                    />
                   </div>
                 </div>
               </section>

@@ -9,6 +9,7 @@ import {
   normalizeAllowedCharacterIds,
   type RoomCategoryPackId,
 } from "@/lib/room-helpers";
+import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
@@ -24,6 +25,14 @@ interface RoomSettings {
   allowedCharacterIds?: string[];
   tabooMode?: boolean;
   tabooWords?: string[];
+  gameMode?: RoomGameMode;
+  responderPlayerId?: string | null;
+  draftPools?: Record<string, string[]>;
+  draftPicks?: Record<string, string[]>;
+  draftStandings?: DraftStanding[];
+  tournamentId?: string | null;
+  tournamentMatchId?: string | null;
+  tournamentThemeLabel?: string | null;
   assignmentMap?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
 }
@@ -226,6 +235,9 @@ export async function GET(
     // Server-authoritative turn timer auto-advance (e.g., 120s / 150s)
     if (isTurnExpired && activeTurnPlayerId) {
       const playable = players.filter((p) => {
+        if (settings.gameMode === "reverse" && p.id === settings.responderPlayerId) {
+          return false;
+        }
         if (p.finished_rank !== null) return false;
         if (p.lives_remaining < 0) return false;
         if (maxLives > 0 && p.lives_remaining <= 0) return false;
@@ -300,9 +312,18 @@ export async function GET(
     // - Players NEVER see their own secret card while still active.
     // - Spectators NEVER see ANY active player's secret card (anti-voice-spoiler);
     //   cards flip open for spectators only when a player solves, forfeits, runs out of lives, or round finishes.
+    const gameMode: RoomGameMode =
+      settings.gameMode === "reverse" || settings.gameMode === "draft"
+        ? settings.gameMode
+        : "classic";
+    const isMeResponder = Boolean(
+      gameMode === "reverse" && me && settings.responderPlayerId === me.id
+    );
+
     const hasForfeited = me ? me.lives_remaining < 0 : false;
     const canRevealSelf = me
       ? room.status === "FINISHED" ||
+        isMeResponder ||
         me.finished_rank !== null ||
         hasForfeited ||
         (maxLives > 0 && me.lives_remaining <= 0)
@@ -329,7 +350,9 @@ export async function GET(
         (maxLives > 0 && p.lives_remaining <= 0);
       const showCard = isSpectator
         ? playerFinished
-        : !isMe || canRevealSelf;
+        : gameMode === "reverse"
+          ? isMeResponder || room.status === "FINISHED" || (isMe && canRevealSelf)
+          : !isMe || canRevealSelf;
       const assigner = assigned
         ? players.find((pl) => pl.id === assigned.assignerId)?.nickname ?? null
         : null;
@@ -379,6 +402,38 @@ export async function GET(
         ? settings.assignmentMap[me.id] ?? null
         : null;
 
+    let myDraftPool: PreviewCharacter[] = [];
+    const myDraftPicks: string[] =
+      me && gameMode === "draft" && settings.draftPicks?.[me.id]
+        ? settings.draftPicks[me.id]
+        : [];
+    if (
+      me &&
+      gameMode === "draft" &&
+      room.status === "ASSIGNING" &&
+      Array.isArray(settings.draftPools?.[me.id]) &&
+      settings.draftPools![me.id].length > 0
+    ) {
+      const poolIds = settings.draftPools![me.id];
+      const poolRows = (await sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+        FROM characters
+        WHERE id = ANY(${poolIds})
+      `) as DbCharacterRow[];
+      const byId = new Map(poolRows.map((r) => [r.id, mapDbCharacter(r)]));
+      myDraftPool = poolIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PreviewCharacter => Boolean(c));
+    }
+
+    const reverseSecretCharacter =
+      gameMode === "reverse" &&
+      (isMeResponder || room.status === "FINISHED" || (!isSpectator && canRevealSelf)) &&
+      assignmentRows[0]
+        ? mapDbCharacter(assignmentRows[0])
+        : null;
+
     const allMessages = timeoutSystemMsg
       ? [...messages, timeoutSystemMsg]
       : messages;
@@ -401,6 +456,13 @@ export async function GET(
       myPlayerId: me?.id,
       isHost: Boolean(me && me.id === room.host_player_id),
       myTargetPlayerId,
+      myDraftPool,
+      myDraftPicks,
+      reverseSecretCharacter,
+      draftStandings:
+        gameMode === "draft" && room.status === "FINISHED"
+          ? (settings.draftStandings ?? [])
+          : [],
       room: {
         code: room.code,
         status: room.status,
@@ -414,6 +476,10 @@ export async function GET(
           maxLives,
           turnTimer: Number(settings.turnTimer ?? DEFAULT_TURN_TIMER),
           partyFinish: settings.partyFinish ?? "full-ranking",
+          gameMode,
+          responderPlayerId: settings.responderPlayerId ?? null,
+          tournamentId: settings.tournamentId ?? null,
+          tournamentThemeLabel: settings.tournamentThemeLabel ?? null,
           allowedCategories: normalizeAllowedCategories(
             settings.allowedCategories
           ),
