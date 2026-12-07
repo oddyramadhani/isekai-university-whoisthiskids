@@ -1,1 +1,1 @@
-# isekai-universiti-whoisthiskids
+# isekai-university-whoisthiskids
