@@ -82,7 +82,7 @@ export default function CharacterCatalogClient({
         const res = await fetch(`/api/characters?${params.toString()}`, {
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error("Gagal memuat daftar karakter.");
+        if (!res.ok) throw new Error("Yah, gagal ngambil daftar karakter.");
         const data = (await res.json()) as {
           characters?: PreviewCharacter[];
           totalInDatabase?: number;
@@ -102,7 +102,7 @@ export default function CharacterCatalogClient({
         }
       } catch (err) {
         if (!cancelled && (err as { name?: string })?.name !== "AbortError") {
-          setError("Gagal memuat daftar karakter. Coba lagi.");
+          setError("Gagal ngambil daftar karakter nih. Coba lagi yuk.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -140,7 +140,7 @@ export default function CharacterCatalogClient({
       if (selectedSeries) params.set("series", selectedSeries);
 
       const res = await fetch(`/api/characters?${params.toString()}`);
-      if (!res.ok) throw new Error("Gagal memuat halaman berikutnya.");
+      if (!res.ok) throw new Error("Gagal ngambil halaman berikutnya.");
       const data = (await res.json()) as {
         characters?: PreviewCharacter[];
         totalMatched?: number;
@@ -163,7 +163,7 @@ export default function CharacterCatalogClient({
       }
       setHasMore(Boolean(data.hasMore));
     } catch {
-      setError("Gagal memuat karakter tambahan.");
+      setError("Gagal ngambil karakter lainnya nih.");
     } finally {
       setLoadingMore(false);
     }
@@ -343,8 +343,8 @@ export default function CharacterCatalogClient({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#C4CADB]">
             <span className="tabular-nums">
               {loading
-                ? "Mencari karakter..."
-                : `Menampilkan ${characters.length.toLocaleString("id-ID")} dari ${totalMatched.toLocaleString("id-ID")} karakter`}
+                ? "Lagi nyari karakter..."
+                : `Nampilin ${characters.length.toLocaleString("id-ID")} dari ${totalMatched.toLocaleString("id-ID")} karakter`}
             </span>
             {selectedSeries ? (
               <span className="rounded-full bg-[#41DFB3]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/35">
@@ -365,10 +365,10 @@ export default function CharacterCatalogClient({
           {characters.length === 0 && !loading ? (
             <div className="rounded-2xl bg-[#151D2F] px-6 py-12 text-center ring-1 ring-white/10">
               <p className="font-display text-base font-bold text-[#F6F3EC]">
-                Karakter tidak ditemukan
+                Karakternya nggak ketemu
               </p>
               <p className="mt-1 text-sm text-[#C4CADB]">
-                Coba kata kunci lain atau tekan Reset untuk melihat semua karakter.
+                Coba kata kunci lain atau pencet Reset buat liat semua karakter.
               </p>
               <button
                 type="button"
@@ -399,7 +399,7 @@ export default function CharacterCatalogClient({
                 disabled={loadingMore}
                 className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#1C2740] px-7 text-sm font-bold text-[#F6F3EC] ring-1 ring-white/18 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-60"
               >
-                {loadingMore ? "Memuat..." : "Muat Lebih Banyak"}
+                {loadingMore ? "Bentar ya..." : "Muat Lagi"}
               </button>
             </div>
           ) : null}
@@ -476,7 +476,7 @@ export default function CharacterCatalogClient({
                 {inspected.aliases.length > 0 ? (
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
-                      Nama Lain Yang Diterima Saat Menebak
+                      Nama Lain yang Sah Buat Tebakan
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {inspected.aliases.map((alias) => (

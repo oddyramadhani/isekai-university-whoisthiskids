@@ -121,8 +121,8 @@ export function CustomPackModal({
               Custom Room Pack
             </h2>
             <p className="text-xs text-[#C4CADB]">
-              Pilih 12 sampai 60 karakter favoritmu. Room hanya memakai daftar
-              ini saat fase Pilih Kartu.
+              Pilih 12 sampai 60 karakter favoritmu. Room cuma bakal pakai daftar
+              ini pas fase Pilih Kartu.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -157,7 +157,7 @@ export function CustomPackModal({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari karakter atau series untuk ditambahkan..."
+                placeholder="Cari karakter atau series buat ditambahin..."
                 className="min-h-[42px] w-full rounded-xl bg-[#0D111C] pl-10 pr-3 text-xs text-[#F6F3EC] placeholder:text-[#8E9AB8] ring-1 ring-white/14 focus:outline-none focus:ring-2 focus:ring-[#F0C457]"
               />
             </label>
@@ -225,7 +225,7 @@ export function CustomPackModal({
             </p>
           ) : results.length === 0 ? (
             <p className="py-10 text-center text-xs text-[#9CA8C2]">
-              Karakter tidak ditemukan. Coba kata kunci lain.
+              Karakter nggak ketemu. Coba kata kunci lain, yuk.
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -245,10 +245,10 @@ export function CustomPackModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0D111C]/75 px-5 py-3.5">
           <p className="text-xs font-semibold text-[#C4CADB]">
             {selectedIds.length === 0
-              ? "Kosong berarti memakai seluruh katalog sesuai Paket Kategori."
+              ? "Kalau kosong, room bakal pakai semua katalog sesuai Paket Kategori."
               : selectedIds.length < MIN_PACK
-                ? `Tambah ${MIN_PACK - selectedIds.length} karakter lagi agar Custom Pack bisa dipakai.`
-                : `Siap dipakai! ${selectedIds.length} karakter terpilih untuk ronde ini.`}
+                ? `Tambah ${MIN_PACK - selectedIds.length} karakter lagi biar Custom Pack bisa dipakai.`
+                : `Siap dipakai! ${selectedIds.length} karakter udah kepilih buat ronde ini.`}
           </p>
           <button
             type="button"

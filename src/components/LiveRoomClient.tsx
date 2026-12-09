@@ -418,7 +418,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         }
         if (!res.ok) {
           stateVersionRef.current = null;
-          setRoomError(data.error ?? "Room tidak ditemukan.");
+          setRoomError(data.error ?? "Waduh, room-nya nggak ketemu nih.");
           setState(null);
           if (res.status === 404) {
             clearActiveRoomCode(normalizedCode);
@@ -452,7 +452,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
           setState(data);
         }
       } catch {
-        setRoomError("Gagal menyambung ke server room.");
+        setRoomError("Waduh, gagal nyambung ke server room nih.");
       } finally {
         pollInFlightRef.current = false;
         setLoading(false);
@@ -782,14 +782,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
       );
       const data = (await res.json()) as Record<string, unknown>;
       if (!res.ok) {
-        setActionError(String(data.error ?? "Aksi gagal diproses."));
+        setActionError(String(data.error ?? "Waduh, aksinya belum bisa diproses."));
         await fetchRoomState(true);
         return null;
       }
       await fetchRoomState(true);
       return data;
     } catch {
-      setActionError("Gagal menghubungi server.");
+      setActionError("Waduh, gagal nyambung ke server.");
       await fetchRoomState(true);
       return null;
     } finally {
@@ -800,7 +800,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   async function handleJoinRoom(event: React.FormEvent) {
     event.preventDefault();
     if (!joinNickname.trim()) {
-      setActionError("Isi nama panggilan terlebih dahulu.");
+      setActionError("Isi nama panggilanmu dulu, yuk!");
       return;
     }
     setActionError("");
@@ -822,7 +822,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         error?: string;
       };
       if (!res.ok || !data.playerToken) {
-        setActionError(data.error ?? "Gagal bergabung ke room.");
+        setActionError(data.error ?? "Waduh, gagal gabung ke room.");
       } else {
         window.localStorage.setItem(
           roomTokenStorageKey(normalizedCode),
@@ -832,7 +832,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         setPlayerToken(data.playerToken);
       }
     } catch {
-      setActionError("Koneksi gagal saat masuk room.");
+      setActionError("Waduh, koneksinya putus pas mau masuk room.");
     } finally {
       setActionBusy(false);
     }
@@ -858,7 +858,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         error?: string;
       };
       if (!res.ok || !data.playerToken) {
-        setActionError(data.error ?? "Gagal menyambung kembali ke kursi.");
+        setActionError(data.error ?? "Waduh, gagal nyambung lagi ke kursimu.");
       } else {
         window.localStorage.setItem(
           roomTokenStorageKey(normalizedCode),
@@ -868,7 +868,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
         setPlayerToken(data.playerToken);
       }
     } catch {
-      setActionError("Koneksi gagal saat menyambung kembali.");
+      setActionError("Waduh, koneksinya putus pas nyambung lagi.");
     } finally {
       setActionBusy(false);
     }
@@ -945,7 +945,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
     if (!guessInput.trim()) {
       setGuessFeedback({
         tone: "error",
-        text: "Ketik nama karakter dulu sebelum mengunci tebakan.",
+        text: "Ketik nama karakternya dulu sebelum kunci tebakan, ya!",
       });
       return;
     }
@@ -969,7 +969,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
       setUnrankedReasonBanner(res.unrankedReason ?? null);
       setGuessFeedback({
         tone: "success",
-        text: `Tepat! Karaktermu adalah "${res.revealedCharacter?.name}".${
+        text: `Mantap, tepat banget! Karaktermu "${res.revealedCharacter?.name}".${
           res.awardedPoints
             ? ` (+${res.awardedPoints} pt)`
             : res.unrankedReason
@@ -983,8 +983,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
         tone: "error",
         text:
           settings.maxLives > 0
-            ? `Belum tepat. Kesempatan tersisa ${res.livesRemaining} nyawa.`
-            : "Belum tepat. Gali petunjuk lagi di meja!",
+            ? `Belum pas nih. Nyawamu sisa ${res.livesRemaining} lagi.`
+            : "Belum pas nih. Yuk cari petunjuk lagi di meja!",
       });
     }
   }
@@ -1136,16 +1136,16 @@ export default function LiveRoomClient({ code }: { code: string }) {
         {loading ? (
           <div className="panel-soft mx-auto max-w-md rounded-3xl p-8 text-center">
             <p className="font-display text-xl font-extrabold">
-              Menyambung ke Room {normalizedCode}...
+              Lagi nyambung ke Room {normalizedCode}...
             </p>
             <p className="mt-2 text-xs text-[#C4CADB]">
-              Sinkronisasi status meja dengan server...
+              Sebentar ya, lagi sinkronin meja sama server...
             </p>
           </div>
         ) : roomError ? (
           <div className="panel-soft mx-auto max-w-md rounded-3xl p-8 text-center">
             <h1 className="font-display text-2xl font-extrabold text-[#F47C87]">
-              Room Tidak Tersedia
+              Waduh, Room Nggak Tersedia
             </h1>
             <p className="mt-2 text-sm text-[#C4CADB]">{roomError}</p>
             <Link
@@ -1165,7 +1165,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 </p>
                 <p className="text-xs text-[#D6DCEB]">
                   Status: <strong>{state.room.status}</strong> ·{" "}
-                  {players.length} pemain · Kartu aktif disembunyikan agar bebas
+                  {players.length} pemain · Kartu aktif diumpetin dulu biar bebas
                   spoiler.
                 </p>
               </div>
@@ -1224,12 +1224,12 @@ export default function LiveRoomClient({ code }: { code: string }) {
             ) : state.room.status === "ASSIGNING" ? (
               <section className="panel-soft mx-auto max-w-lg rounded-3xl p-8 text-center">
                 <h2 className="font-display text-2xl font-extrabold text-[#F0C457]">
-                  Pemain Sedang Memilih Kartu
+                  Pemain Lagi Milih Kartu
                 </h2>
                 <p className="mt-2 text-sm text-[#C4CADB]">
                   {players.filter((p) => p.hasAssigned).length} /{" "}
-                  {players.length} pemain sudah menyegel kartu rahasia. Meja
-                  akan tampil otomatis begitu semua selesai.
+                  {players.length} pemain udah segel kartu rahasia. Mejanya
+                  bakal muncul otomatis pas semua kelar.
                 </p>
               </section>
             ) : state.room.status === "PLAYING" ? (
@@ -1419,8 +1419,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   Kursi Discord-mu Masih Aktif di Room Ini
                 </p>
                 <p className="mt-1 text-xs text-[#D6DCEB]">
-                  Kamu terputus atau membuka dari perangkat lain. Klik tombol di
-                  bawah untuk menyambung kembali ke kursimu.
+                  Kayaknya kamu sempat putus atau buka dari HP/perangkat lain.
+                  Klik tombol di bawah buat balik ke kursimu, ya.
                 </p>
                 {actionError ? (
                   <p role="alert" className="mt-2 text-xs font-bold text-[#F47C87]">
@@ -1433,7 +1433,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   onClick={handleReconnectDiscord}
                   className="mt-3 min-h-[46px] w-full rounded-full bg-[#41DFB3] px-5 text-sm font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2] disabled:opacity-60"
                 >
-                  {actionBusy ? "Menyambung..." : "Sambung Kembali"}
+                  {actionBusy ? "Nyambung..." : "Balik ke Kursi"}
                 </button>
               </div>
             ) : null}
@@ -2046,7 +2046,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   ) : (
                     <p className="text-xs text-[#C4CADB]">
                       Klik tombol <strong className="text-[#41DFB3]">READY</strong>{" "}
-                      di kartumu, lalu tunggu Host memulai ronde.
+                      di kartumu, terus tungguin Host mulai rondenya, ya.
                     </p>
                   )}
 
@@ -2063,10 +2063,10 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       className="min-h-[46px] shrink-0 rounded-xl bg-[#F0C457] px-7 text-sm font-black text-[#0D111C] shadow-lg transition-colors hover:bg-[#f7d57b] disabled:opacity-45"
                     >
                       {players.length < 2
-                        ? "Tunggu Minimal 2 Pemain"
+                        ? "Nunggu Minimal 2 Pemain"
                         : actionBusy
-                          ? "Memulai Ronde..."
-                          : "Mulai Pilih Kartu"}
+                          ? "Lagi Mulai Ronde..."
+                          : "Yuk, Mulai Pilih Kartu"}
                     </button>
                   ) : null}
                 </div>
@@ -2083,8 +2083,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     </h2>
                     <p className="mt-2 text-sm text-[#C4CADB]">
                       {players.filter((p) => p.hasAssigned).length}/
-                      {players.length} pemain sudah menyegel kartu. Meja poker
-                      terbuka otomatis begitu semua selesai.
+                      {players.length} pemain udah segel kartu. Meja poker
+                      bakal kebuka otomatis pas semua kelar.
                     </p>
                     {state.isHost ? (
                       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -2143,7 +2143,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </h1>
                         <p className="text-xs text-[#9CA8C2]">
                           {players.filter((p) => p.hasAssigned).length} /{" "}
-                          {players.length} pemain sudah menyegel kartu
+                          {players.length} pemain udah segel kartu
                         </p>
                       </div>
                       {state.isHost ? (
@@ -2221,7 +2221,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                               type="button"
                               disabled={randomPicking}
                               onClick={handleRandomPick}
-                              title="Pilih karakter acak dari katalog"
+                              title="Pilihin karakter acak dari katalog"
                               className="flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[#41DFB3]/16 px-3.5 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/45 transition-colors hover:bg-[#41DFB3] hover:text-[#091512] disabled:opacity-50"
                             >
                               <ShuffleThemeIcon className="h-3.5 w-3.5" />
@@ -2347,10 +2347,10 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-bold text-[#9CA8C2]">
                             {catalogLoading
-                              ? "Mencari di database..."
+                              ? "Lagi nyari di database..."
                               : isDefaultTop20
-                                ? `Menampilkan Top ${filteredCatalog.length} Karakter`
-                                : `Ditemukan ${filteredCatalog.length} karakter dari ${totalInDatabase || filteredCatalog.length}`}
+                                ? `Nampilin Top ${filteredCatalog.length} Karakter`
+                                : `Ketemu ${filteredCatalog.length} karakter dari ${totalInDatabase || filteredCatalog.length}`}
                           </span>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2738,7 +2738,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   {Object.keys(latestQuestion.votes).length ===
                                   0 ? (
                                     <p className="text-[11px] text-[#9CA8C2]">
-                                      Menunggu respon pemain lain di meja...
+                                      Nunggu jawaban pemain lain di meja...
                                     </p>
                                   ) : null}
                                 </div>
@@ -2746,8 +2746,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </>
                           ) : (
                             <p className="mt-1.5 text-xs text-[#C4CADB]">
-                              Belum ada pertanyaan. Mulai ajukan pertanyaan di
-                              panel kanan.
+                              Belum ada pertanyaan nih. Yuk tanya duluan di
+                              panel kanan!
                             </p>
                           )}
                         </div>
@@ -2984,7 +2984,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 ? "Ronde untukmu sudah selesai."
                                 : canChatQuestion
                                   ? "Giliranmu bertanya sekarang."
-                                  : `Chat terkunci · Menunggu giliran ${activeTurnPlayer?.nickname ?? "pemain aktif"}.`}
+                                  : `Chat dikunci · Nunggu giliran ${activeTurnPlayer?.nickname ?? "pemain aktif"}.`}
                             </p>
                           ) : null}
 
@@ -3005,7 +3005,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 !meStillPlayable
                                   ? "Ronde kamu sudah selesai"
                                   : !canChatQuestion
-                                    ? `Menunggu giliran ${activeTurnPlayer?.nickname ?? "..."}`
+                                    ? `Nunggu giliran ${activeTurnPlayer?.nickname ?? "..."}`
                                     : "Tulis pertanyaan..."
                               }
                               className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-canvas)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/10 focus:outline-none disabled:opacity-45"
@@ -3107,7 +3107,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       }`}
                     >
                       {awardedPointsBanner > 0
-                        ? `+${awardedPointsBanner} pt telah disimpan ke Leaderboard Musim Ini!`
+                        ? `Sip! +${awardedPointsBanner} pt udah masuk ke Leaderboard Musim Ini!`
                         : unrankedReasonBanner ??
                           "Login Discord agar kemenangan berikutnya tercatat ke Leaderboard."}
                     </p>

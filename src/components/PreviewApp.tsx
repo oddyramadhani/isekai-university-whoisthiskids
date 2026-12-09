@@ -58,7 +58,7 @@ import {
 } from "./StudentTarotCard";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 
-type StageId = "landing" | "profile" | "lobby" | "assign" | "play" | "reveal";
+export type StageId = "landing" | "profile" | "lobby" | "assign" | "play" | "reveal";
 type RhythmMode = "turn-based" | "free-flow";
 type PartyFinishMode = "first-winner" | "full-ranking";
 type QuickAnswer = "Ya" | "Tidak" | "Mendekati" | "Tidak Tahu";
@@ -87,7 +87,7 @@ const INITIAL_QA: QAEntry[] = [
     sender: "Kamu",
     isOpponent: false,
     kind: "question",
-    text: "Apakah karakterku berasal dari game anime style?",
+    text: "Karakterku berasal dari game anime style bukan?",
     answer: "Ya",
   },
   {
@@ -95,14 +95,14 @@ const INITIAL_QA: QAEntry[] = [
     sender: "Raka (Contoh)",
     isOpponent: true,
     kind: "question",
-    text: "Apakah karakter yang aku pegang seorang Streamer / VTuber?",
+    text: "Karakter yang aku pegang ini Streamer / VTuber ya?",
   },
   {
     id: "q-3",
     sender: "Kamu",
     isOpponent: false,
     kind: "question",
-    text: "Apakah dia memakai senjata api dan punya rambut pink?",
+    text: "Dia pakai senjata api dan punya rambut pink?",
     answer: "Ya",
   },
 ];
@@ -147,6 +147,7 @@ export interface LiveLeaderboardRow {
 
 interface PreviewAppProps {
   initialBackendMode?: "preview" | "live";
+  initialStage?: StageId;
   initialLiveUser?: LiveUserDTO | null;
   initialLiveLeaderboard?: LiveLeaderboardRow[];
   initialLiveCatalog?: PreviewCharacter[];
@@ -154,15 +155,15 @@ interface PreviewAppProps {
 }
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
-  discord_denied: "Login Discord dibatalkan.",
+  discord_denied: "Login Discord-nya dibatalkan.",
   discord_env_missing:
     "ENV Discord OAuth di Vercel belum lengkap (DISCORD_CLIENT_ID / SECRET).",
   state_mismatch:
-    "Sesi login Discord kadaluarsa atau tidak cocok. Coba klik Login Discord lagi.",
+    "Sesi login Discord-nya udah kedaluwarsa atau nggak cocok. Yuk coba klik Login Discord lagi.",
   token_exchange:
-    "Gagal menukar token Discord. Pastikan Redirect URI di Discord Developer Portal sudah sesuai domain Vercel.",
-  discord_profile: "Gagal membaca profil dari Discord API.",
-  server_error: "Terjadi kendala server saat login Discord. Coba lagi sebentar.",
+    "Waduh, gagal tukar token Discord. Pastikan Redirect URI di Discord Developer Portal udah sesuai domain Vercel ya.",
+  discord_profile: "Waduh, gagal baca profil dari Discord API.",
+  server_error: "Lagi ada kendala server pas login Discord nih. Coba lagi bentar ya!",
 };
 
 function mergeLiveProfileConfig(
@@ -174,8 +175,8 @@ function mergeLiveProfileConfig(
     ...DEFAULT_PROFILE_CONFIG,
     layout:
       src.layout === "banner-hero" ||
-      src.layout === "oshi-spotlight" ||
-      src.layout === "compact-card"
+        src.layout === "oshi-spotlight" ||
+        src.layout === "compact-card"
         ? src.layout
         : DEFAULT_PROFILE_CONFIG.layout,
     bannerId:
@@ -209,13 +210,14 @@ function mergeLiveProfileConfig(
 
 export default function PreviewApp({
   initialBackendMode = "preview",
+  initialStage = "landing",
   initialLiveUser = null,
   initialLiveLeaderboard = [],
   initialLiveCatalog = [],
   initialTotalCharacters = 0,
 }: PreviewAppProps) {
   const router = useRouter();
-  const [stage, setStage] = useState<StageId>("landing");
+  const [stage, setStage] = useState<StageId>(initialStage);
   const [backendMode, setBackendMode] = useState<"preview" | "live">(
     initialBackendMode
   );
@@ -256,9 +258,9 @@ export default function PreviewApp({
   const [profileConfig, setProfileConfig] = useState<UserProfileConfig>(() =>
     initialLiveUser
       ? mergeLiveProfileConfig(
-          initialLiveUser.profileConfig,
-          initialLiveUser.grantedTitle
-        )
+        initialLiveUser.profileConfig,
+        initialLiveUser.grantedTitle
+      )
       : DEFAULT_PROFILE_CONFIG
   );
   const [grantedTitlesBySlug, setGrantedTitlesBySlug] = useState<
@@ -396,7 +398,7 @@ export default function PreviewApp({
   const [selectedOpponentCard, setSelectedOpponentCard] =
     useState<PreviewCharacter>(
       PREVIEW_CHARACTERS.find((c) => c.id === "vt-kobo") ??
-        PREVIEW_CHARACTERS[0]
+      PREVIEW_CHARACTERS[0]
     );
 
   // Live play state
@@ -459,6 +461,7 @@ export default function PreviewApp({
 
   // Hydrate persisted state on client mount (preview mode only for fake room reconnect)
   useEffect(() => {
+    const isDemoRoute = window.location.pathname.startsWith("/demo");
     const saved = loadPersistedState();
     if (initialBackendMode !== "live") {
       setNickname(saved.nickname);
@@ -478,9 +481,10 @@ export default function PreviewApp({
       );
       if (foundOpp) setSelectedOpponentCard(foundOpp);
       if (
-        saved.activeRoom.stage === "lobby" ||
-        saved.activeRoom.stage === "assign" ||
-        saved.activeRoom.stage === "play"
+        !isDemoRoute &&
+        (saved.activeRoom.stage === "lobby" ||
+          saved.activeRoom.stage === "assign" ||
+          saved.activeRoom.stage === "play")
       ) {
         setStage(saved.activeRoom.stage);
         setReconnectedBanner(true);
@@ -498,7 +502,7 @@ export default function PreviewApp({
     if (errCode) {
       setAuthNotice(
         AUTH_ERROR_MESSAGES[errCode] ??
-          "Terjadi kesalahan saat proses login Discord."
+        "Terjadi kesalahan saat proses login Discord."
       );
       params.delete("authError");
       const cleanSearch = params.toString();
@@ -517,7 +521,9 @@ export default function PreviewApp({
           initialBackendMode === "live" && initialLiveCatalog.length > 0
         );
         const [meRes, charRes] = await Promise.all([
-          fetch("/api/me", { cache: "no-store" }),
+          isDemoRoute
+            ? Promise.resolve(null)
+            : fetch("/api/me", { cache: "no-store" }),
           shouldFetchCatalog ? fetch("/api/characters?limit=30") : Promise.resolve(null),
         ]);
 
@@ -533,7 +539,7 @@ export default function PreviewApp({
           }
         }
 
-        if (!cancelled && meRes.ok) {
+        if (!cancelled && meRes && meRes.ok) {
           const meData = (await meRes.json()) as {
             mode?: "live" | "preview";
             user?: LiveUserDTO | null;
@@ -698,7 +704,7 @@ export default function PreviewApp({
           setDiscordConnected(false);
           setUserWins(0);
           setUserPoints(0);
-          setAuthNotice("Berhasil keluar dari akun Discord.");
+          setAuthNotice("Sip, udah keluar dari akun Discord.");
         }
       } else {
         window.location.href = "/api/auth/discord";
@@ -771,7 +777,7 @@ export default function PreviewApp({
           error?: string;
         };
         if (!res.ok || !data.code || !data.playerToken) {
-          setEntryError(data.error ?? "Gagal membuat room di server.");
+          setEntryError(data.error ?? "Waduh, gagal bikin room di server.");
           return;
         }
         window.localStorage.setItem(
@@ -781,7 +787,7 @@ export default function PreviewApp({
         saveActiveRoomCode(data.code);
         router.push(`/room/${data.code}`);
       } catch {
-        setEntryError("Koneksi server gagal saat membuat room.");
+        setEntryError("Waduh, koneksi server putus pas lagi bikin room.");
       } finally {
         setRoomSubmitting(false);
       }
@@ -799,7 +805,7 @@ export default function PreviewApp({
     }
     const cleanCode = joinCode.trim().toUpperCase();
     if (cleanCode.length < 4) {
-      setEntryError("Masukkan kode room minimal 4 karakter, contoh: ISU-742.");
+      setEntryError("Masukin kode room minimal 4 karakter ya, contoh: ISU-742.");
       return;
     }
     setEntryError("");
@@ -833,7 +839,7 @@ export default function PreviewApp({
           error?: string;
         };
         if (!res.ok || !data.playerToken) {
-          setEntryError(data.error ?? "Gagal masuk ke room tersebut.");
+          setEntryError(data.error ?? "Waduh, gagal masuk ke room itu.");
           return;
         }
         const joinedCode = data.code ?? cleanCode;
@@ -844,7 +850,7 @@ export default function PreviewApp({
         saveActiveRoomCode(joinedCode);
         router.push(`/room/${joinedCode}`);
       } catch {
-        setEntryError("Koneksi server gagal saat masuk room.");
+        setEntryError("Waduh, koneksi server putus pas lagi masuk room.");
       } finally {
         setRoomSubmitting(false);
       }
@@ -1009,12 +1015,12 @@ export default function PreviewApp({
       character: PreviewCharacter;
       finishedRank?: number;
     }[] = [
-      {
-        name: "Raka",
-        assignedBy: activePlayerName,
-        character: selectedOpponentCard,
-      },
-    ];
+        {
+          name: "Raka",
+          assignedBy: activePlayerName,
+          character: selectedOpponentCard,
+        },
+      ];
 
     if (playerMode === "party4" || playerMode === "party8") {
       base.push(
@@ -1215,11 +1221,10 @@ export default function PreviewApp({
                     type="button"
                     onClick={() => setStage(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
-                      isActive
-                        ? "bg-[#F0C457] text-[#0D111C]"
-                        : "text-[#C4CADB] hover:bg-white/8 hover:text-[#F6F3EC]"
-                    }`}
+                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${isActive
+                      ? "bg-[#F0C457] text-[#0D111C]"
+                      : "text-[#C4CADB] hover:bg-white/8 hover:text-[#F6F3EC]"
+                      }`}
                   >
                     {item.label}
                   </button>
@@ -1260,11 +1265,10 @@ export default function PreviewApp({
                 aria-haspopup="menu"
                 aria-label={`Menu akun ${activePlayerName}`}
                 title={`Akun ${activePlayerName}`}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-bold transition-all ${
-                  accountMenuOpen || stage === "profile"
-                    ? "bg-[#F0C457]/18 text-[#F0C457] ring-2 ring-[#F0C457]"
-                    : "bg-[var(--bg-surface)]/95 text-[#F6F3EC] ring-1 ring-white/18 hover:ring-[#F0C457]/75"
-                }`}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-bold transition-all ${accountMenuOpen || stage === "profile"
+                  ? "bg-[#F0C457]/18 text-[#F0C457] ring-2 ring-[#F0C457]"
+                  : "bg-[var(--bg-surface)]/95 text-[#F6F3EC] ring-1 ring-white/18 hover:ring-[#F0C457]/75"
+                  }`}
               >
                 <span
                   style={{
@@ -1339,7 +1343,7 @@ export default function PreviewApp({
                       Daftar Karakter
                     </Link>
                     {backendMode === "preview" ||
-                    liveUser?.role === "SUPER_ADMIN" ? (
+                      liveUser?.role === "SUPER_ADMIN" ? (
                       <Link
                         href="/admin"
                         role="menuitem"
@@ -1359,11 +1363,10 @@ export default function PreviewApp({
                         setAccountMenuOpen(false);
                         void handleToggleDiscordPreview();
                       }}
-                      className={`flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-extrabold transition-colors ${
-                        discordConnected
-                          ? "text-[#F47C87] hover:bg-[#F47C87]/14"
-                          : "text-[#9EB3FF] hover:bg-[#5865F2]/20"
-                      }`}
+                      className={`flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-extrabold transition-colors ${discordConnected
+                        ? "text-[#F47C87] hover:bg-[#F47C87]/14"
+                        : "text-[#9EB3FF] hover:bg-[#5865F2]/20"
+                        }`}
                     >
                       {discordConnected ? "Keluar Akun" : "Login Discord"}
                     </button>
@@ -1377,7 +1380,10 @@ export default function PreviewApp({
 
       <main
         id="main-content"
-        className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10"
+        className={`relative z-10 mx-auto w-full flex-1 ${stage === "play"
+          ? "max-w-none px-3 py-2 sm:px-4 sm:py-3"
+          : "max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
+          }`}
       >
         {authNotice ? (
           <div
@@ -1408,10 +1414,10 @@ export default function PreviewApp({
               <p className="mt-0.5 text-xs font-medium text-[#D6DCEB]">
                 Status:{" "}
                 {reconnectRoom.status === "PLAYING"
-                  ? "Sedang Bermain"
+                  ? "Lagi Main"
                   : reconnectRoom.status === "ASSIGNING"
                     ? "Pilih Kartu"
-                    : "Menunggu di Lobby"}
+                    : "Nunggu di Lobby"}
                 {reconnectRoom.playerCount > 0
                   ? ` · ${reconnectRoom.playerCount} pemain`
                   : ""}
@@ -1474,16 +1480,16 @@ export default function PreviewApp({
               {/* Left 7 Cols: Headline + Unified Play Command Bar */}
               <div className="relative z-10 space-y-5 lg:col-span-7">
                 <div>
-                  <h1 className="font-display text-4xl font-extrabold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
+                  <h1 className="font-almendra text-4xl font-bold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
                     Isekai <span className="text-[#F0C457]">University</span>
                   </h1>
                   <p className="mt-1.5 font-display text-xl font-bold text-[#41DFB3]">
                     Who is this kids??
                   </p>
                   <p className="mt-2.5 max-w-[48ch] text-sm leading-relaxed text-[#C4CADB]">
-                    Duduk melingkar di meja kartu, biarkan lawan menyegel
-                    karakter rahasia untukmu, lalu tebak identitasmu lewat
-                    tanya-jawab cepat.
+                    Game tebak karakter rame-rame. Lawan nyegel karakter rahasia
+                    buat kamu, terus kamu tebak lewat tanya-jawab cepat. Seru
+                    buat mabar bareng temen!
                   </p>
                 </div>
 
@@ -1591,6 +1597,95 @@ export default function PreviewApp({
               </div>
             </section>
 
+            <OrnamentDivider label="Papan Pengumuman" />
+
+            {/* Papan Pengumuman: stats strip */}
+            <section
+              aria-label="Statistik akademi"
+              className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-[#F0C457]/25 ring-1 ring-[#F0C457]/35 sm:grid-cols-4"
+            >
+              {[
+                { value: "2–8", label: "Mahasiswa per room" },
+                { value: "3", label: "Nyawa tiap ronde" },
+                {
+                  value:
+                    initialTotalCharacters > 0
+                      ? `${initialTotalCharacters.toLocaleString("id-ID")}+`
+                      : `${fullCatalog.length}+`,
+                  label: "Karakter terdaftar",
+                },
+                { value: "Anime · Game · VTuber", label: "Fakultas" },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="bg-[#141A2B] px-3 py-4 text-center"
+                >
+                  <p className="font-display text-base font-extrabold tabular-nums text-[#F0C457] sm:text-lg">
+                    {stat.value}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-[#F4EFE6]/70">
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </section>
+
+            <OrnamentDivider label="Kurikulum" />
+
+            {/* Kurikulum: how to play roadmap */}
+            <section aria-label="Cara main">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-extrabold text-[#F4EFE6]">
+                  Cara main, gampang kok
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTutorialOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#41DFB3] underline-offset-4 hover:underline"
+                >
+                  <HelpGuideIcon className="h-3.5 w-3.5" />
+                  Panduan lengkap
+                </button>
+              </div>
+              <ol className="relative grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    title: "Pendaftaran",
+                    desc: "Buat room privat atau masuk pakai kode dari temen.",
+                  },
+                  {
+                    title: "Segel Kartu",
+                    desc: "Pilih karakter rahasia buat lawanmu, kamu dapat dari lawan.",
+                  },
+                  {
+                    title: "Sidang Tanya Jawab",
+                    desc: "Tanya pertanyaan Ya/Tidak buat nebak identitas kartumu.",
+                  },
+                  {
+                    title: "Wisuda",
+                    desc: "Tebakan benar naik leaderboard, salah nyawa berkurang.",
+                  },
+                ].map((step, i) => (
+                  <li
+                    key={step.title}
+                    className="relative rounded-2xl border border-dashed border-[#F0C457]/40 bg-[#141A2B]/80 p-4"
+                  >
+                    <span className="absolute -top-3 left-4 flex h-6 w-6 items-center justify-center rounded-full bg-[#F0C457] font-display text-xs font-extrabold text-[#0D111C]">
+                      {i + 1}
+                    </span>
+                    <p className="mt-1 font-display text-sm font-extrabold text-[#F4EFE6]">
+                      {step.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#C4CADB]">
+                      {step.desc}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <OrnamentDivider label="Ruang Dosen" />
+
             {/* Second Band: Cleanly Separated osu! Player Card (4 cols) + Centered Podium & Column Leaderboard (8 cols) */}
             <section className="grid items-stretch gap-5 lg:grid-cols-12">
               <div className="lg:col-span-4">
@@ -1618,45 +1713,45 @@ export default function PreviewApp({
                   const displayRows =
                     backendMode === "live"
                       ? liveLeaderboard.map((row) => {
-                          const rowSigil =
-                            HOUSE_SIGILS.find((s) => s.id === row.sigilId) ??
-                            HOUSE_SIGILS[0];
-                          return {
-                            key: row.slug,
-                            rank: row.rank,
-                            slug: row.slug,
-                            name: row.nickname,
-                            kanji: rowSigil.kanji,
-                            avatarUrl: sanitizeBannerUrl(row.avatarImageUrl ?? ""),
-                            bannerUrl: sanitizeBannerUrl(row.bannerImageUrl ?? ""),
-                            bannerId: row.bannerId ?? "",
-                            wins: row.wins,
-                            points: row.points,
-                            isMe: liveUser?.usernameSlug === row.slug,
-                          };
-                        })
+                        const rowSigil =
+                          HOUSE_SIGILS.find((s) => s.id === row.sigilId) ??
+                          HOUSE_SIGILS[0];
+                        return {
+                          key: row.slug,
+                          rank: row.rank,
+                          slug: row.slug,
+                          name: row.nickname,
+                          kanji: rowSigil.kanji,
+                          avatarUrl: sanitizeBannerUrl(row.avatarImageUrl ?? ""),
+                          bannerUrl: sanitizeBannerUrl(row.bannerImageUrl ?? ""),
+                          bannerId: row.bannerId ?? "",
+                          wins: row.wins,
+                          points: row.points,
+                          isMe: liveUser?.usernameSlug === row.slug,
+                        };
+                      })
                       : rankedLeaderboard
-                          .filter((r) => r.rank > 0)
-                          .map((row) => ({
-                            key: `${row.slug}-${row.isCurrentUser ? "me" : "s"}`,
-                            rank: row.rank,
-                            slug: row.slug,
-                            name: row.name,
-                            kanji: row.kanji,
-                            avatarUrl:
-                              row.isCurrentUser && safeNavAvatarUrl
-                                ? safeNavAvatarUrl
-                                : "",
-                            bannerUrl: row.isCurrentUser
-                              ? sanitizeBannerUrl(profileConfig.bannerImageUrl)
+                        .filter((r) => r.rank > 0)
+                        .map((row) => ({
+                          key: `${row.slug}-${row.isCurrentUser ? "me" : "s"}`,
+                          rank: row.rank,
+                          slug: row.slug,
+                          name: row.name,
+                          kanji: row.kanji,
+                          avatarUrl:
+                            row.isCurrentUser && safeNavAvatarUrl
+                              ? safeNavAvatarUrl
                               : "",
-                            bannerId: row.isCurrentUser
-                              ? profileConfig.bannerId
-                              : "",
-                            wins: row.wins,
-                            points: row.points,
-                            isMe: row.isCurrentUser,
-                          }));
+                          bannerUrl: row.isCurrentUser
+                            ? sanitizeBannerUrl(profileConfig.bannerImageUrl)
+                            : "",
+                          bannerId: row.isCurrentUser
+                            ? profileConfig.bannerId
+                            : "",
+                          wins: row.wins,
+                          points: row.points,
+                          isMe: row.isCurrentUser,
+                        }));
 
                   const top1 = displayRows[0] ?? null;
                   const top2 = displayRows[1] ?? null;
@@ -1689,13 +1784,12 @@ export default function PreviewApp({
                         <>
                           {/* Top 3 Centered Podium */}
                           <div
-                            className={`grid items-end gap-2.5 sm:gap-3 ${
-                              podiumSlots.length === 1
-                                ? "mx-auto max-w-xs grid-cols-1"
-                                : podiumSlots.length === 2
-                                  ? "grid-cols-2"
-                                  : "grid-cols-3"
-                            }`}
+                            className={`grid items-end gap-2.5 sm:gap-3 ${podiumSlots.length === 1
+                              ? "mx-auto max-w-xs grid-cols-1"
+                              : podiumSlots.length === 2
+                                ? "grid-cols-2"
+                                : "grid-cols-3"
+                              }`}
                           >
                             {podiumSlots.map((slot) => {
                               const isFirst = slot.rank === 1;
@@ -1704,7 +1798,7 @@ export default function PreviewApp({
                                   (b) => b.id === slot.bannerId
                                 ) ??
                                 PROFILE_BANNERS[
-                                  (slot.rank - 1) % PROFILE_BANNERS.length
+                                (slot.rank - 1) % PROFILE_BANNERS.length
                                 ];
                               return (
                                 <Link
@@ -1713,11 +1807,10 @@ export default function PreviewApp({
                                   style={{
                                     background: presetBanner.background,
                                   }}
-                                  className={`group relative flex flex-col items-center overflow-hidden rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${
-                                    isFirst
-                                      ? "py-5 ring-1 ring-[#F0C457]/75 shadow-[0_14px_30px_rgba(240,196,87,0.16)]"
-                                      : "py-4 ring-1 ring-white/14 hover:ring-white/35"
-                                  }`}
+                                  className={`group relative flex flex-col items-center overflow-hidden rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${isFirst
+                                    ? "py-5 ring-1 ring-[#F0C457]/75 shadow-[0_14px_30px_rgba(240,196,87,0.16)]"
+                                    : "py-4 ring-1 ring-white/14 hover:ring-white/35"
+                                    }`}
                                 >
                                   {/* Player's Profile Banner Background */}
                                   {slot.bannerUrl ? (
@@ -1733,31 +1826,28 @@ export default function PreviewApp({
                                   {/* Smooth Dark Readability Scrim */}
                                   <span
                                     aria-hidden="true"
-                                    className={`pointer-events-none absolute inset-0 ${
-                                      isFirst
-                                        ? "bg-gradient-to-t from-[#090D18]/92 via-[#090D18]/62 to-[#1C160A]/45"
-                                        : "bg-gradient-to-t from-[#090D18]/94 via-[#090D18]/68 to-[#090D18]/45"
-                                    }`}
+                                    className={`pointer-events-none absolute inset-0 ${isFirst
+                                      ? "bg-gradient-to-t from-[#090D18]/92 via-[#090D18]/62 to-[#1C160A]/45"
+                                      : "bg-gradient-to-t from-[#090D18]/94 via-[#090D18]/68 to-[#090D18]/45"
+                                      }`}
                                   />
 
                                   <span
-                                    className={`relative z-10 rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums shadow-sm ${
-                                      isFirst
-                                        ? "bg-[#F0C457] text-[#0D111C]"
-                                        : slot.rank === 2
-                                          ? "bg-black/55 text-[#E2E8F0] ring-1 ring-white/15 backdrop-blur-sm"
-                                          : "bg-black/55 text-[#E8B88A] ring-1 ring-white/15 backdrop-blur-sm"
-                                    }`}
+                                    className={`relative z-10 rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums shadow-sm ${isFirst
+                                      ? "bg-[#F0C457] text-[#0D111C]"
+                                      : slot.rank === 2
+                                        ? "bg-black/55 text-[#E2E8F0] ring-1 ring-white/15 backdrop-blur-sm"
+                                        : "bg-black/55 text-[#E8B88A] ring-1 ring-white/15 backdrop-blur-sm"
+                                      }`}
                                   >
                                     #{slot.rank}
                                   </span>
 
                                   <span
-                                    className={`relative z-10 mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[#0B0F1A]/90 font-display font-extrabold shadow-lg ${
-                                      isFirst
-                                        ? "h-12 w-12 text-base text-[#F0C457] ring-2 ring-[#F0C457]/75"
-                                        : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/25"
-                                    }`}
+                                    className={`relative z-10 mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[#0B0F1A]/90 font-display font-extrabold shadow-lg ${isFirst
+                                      ? "h-12 w-12 text-base text-[#F0C457] ring-2 ring-[#F0C457]/75"
+                                      : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/25"
+                                      }`}
                                   >
                                     {slot.avatarUrl ? (
                                       <img
@@ -1774,9 +1864,8 @@ export default function PreviewApp({
                                   </span>
 
                                   <p
-                                    className={`relative z-10 mt-2 w-full truncate font-display font-extrabold text-[#FFFFFF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] group-hover:text-[#F0C457] ${
-                                      isFirst ? "text-base" : "text-sm"
-                                    }`}
+                                    className={`relative z-10 mt-2 w-full truncate font-display font-extrabold text-[#FFFFFF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] group-hover:text-[#F0C457] ${isFirst ? "text-base" : "text-sm"
+                                      }`}
                                   >
                                     {slot.name}
                                   </p>
@@ -1784,9 +1873,8 @@ export default function PreviewApp({
                                     {slot.wins} menang
                                   </p>
                                   <p
-                                    className={`relative z-10 mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${
-                                      isFirst ? "text-base" : "text-sm"
-                                    }`}
+                                    className={`relative z-10 mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${isFirst ? "text-base" : "text-sm"
+                                      }`}
                                   >
                                     {slot.points.toLocaleString("id-ID")} pt
                                   </p>
@@ -1808,9 +1896,8 @@ export default function PreviewApp({
                                 {restRows.map((row) => (
                                   <div
                                     key={row.key}
-                                    className={`grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center py-2.5 ${
-                                      row.isMe ? "text-[#F0C457]" : ""
-                                    }`}
+                                    className={`grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center py-2.5 ${row.isMe ? "text-[#F0C457]" : ""
+                                      }`}
                                   >
                                     <span className="font-bold tabular-nums text-[#9CA8C2]">
                                       #{row.rank}
@@ -1872,7 +1959,7 @@ export default function PreviewApp({
                 </h1>
                 <p className="mt-1 text-sm text-[#C4CADB]">
                   Atur jumlah pemain, ritme tanya-jawab, dan batas nyawa sebelum
-                  memilih kartu.
+                  pilih kartu.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1918,11 +2005,10 @@ export default function PreviewApp({
                         type="button"
                         onClick={() => setPlayerMode(opt.id)}
                         aria-pressed={playerMode === opt.id}
-                        className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${
-                          playerMode === opt.id
-                            ? "bg-[#F0C457] text-[#0D111C]"
-                            : "text-[#C4CADB] hover:text-[#F6F3EC]"
-                        }`}
+                        className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${playerMode === opt.id
+                          ? "bg-[#F0C457] text-[#0D111C]"
+                          : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                          }`}
                       >
                         {opt.label}
                       </button>
@@ -1970,11 +2056,10 @@ export default function PreviewApp({
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                            player.ready
-                              ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                              : "bg-white/10 text-[#C4CADB]"
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${player.ready
+                            ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                            : "bg-white/10 text-[#C4CADB]"
+                            }`}
                         >
                           {player.ready ? (
                             <CheckSealIcon className="h-3 w-3" />
@@ -2047,11 +2132,10 @@ export default function PreviewApp({
                             type="button"
                             onClick={() => setRhythm(opt.id)}
                             aria-pressed={active}
-                            className={`min-h-[64px] rounded-2xl p-3.5 text-left transition-all ${
-                              active
-                                ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                                : "bg-[var(--bg-canvas)]/75 ring-1 ring-white/10 hover:ring-white/25"
-                            }`}
+                            className={`min-h-[64px] rounded-2xl p-3.5 text-left transition-all ${active
+                              ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
+                              : "bg-[var(--bg-canvas)]/75 ring-1 ring-white/10 hover:ring-white/25"
+                              }`}
                           >
                             <span className="block text-sm font-bold text-[#F6F3EC]">
                               {opt.title}
@@ -2083,11 +2167,10 @@ export default function PreviewApp({
                             type="button"
                             onClick={() => setMaxLives(opt.val)}
                             aria-pressed={active}
-                            className={`min-h-[44px] rounded-full px-2 py-2 text-xs font-bold transition-all ${
-                              active
-                                ? "bg-[#F0C457] text-[#0D111C]"
-                                : "bg-[var(--bg-canvas)]/75 text-[#F6F3EC] ring-1 ring-white/12 hover:ring-[#F0C457]/60"
-                            }`}
+                            className={`min-h-[44px] rounded-full px-2 py-2 text-xs font-bold transition-all ${active
+                              ? "bg-[#F0C457] text-[#0D111C]"
+                              : "bg-[var(--bg-canvas)]/75 text-[#F6F3EC] ring-1 ring-white/12 hover:ring-[#F0C457]/60"
+                              }`}
                           >
                             {opt.label}
                           </button>
@@ -2113,11 +2196,10 @@ export default function PreviewApp({
                               type="button"
                               onClick={() => setTurnTimer(opt.val)}
                               aria-pressed={turnTimer === opt.val}
-                              className={`min-h-[42px] rounded-full px-3 py-2 text-xs font-bold transition-all ${
-                                turnTimer === opt.val
-                                  ? "bg-[#F0C457] text-[#0D111C]"
-                                  : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
-                              }`}
+                              className={`min-h-[42px] rounded-full px-3 py-2 text-xs font-bold transition-all ${turnTimer === opt.val
+                                ? "bg-[#F0C457] text-[#0D111C]"
+                                : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
+                                }`}
                             >
                               {opt.label}
                             </button>
@@ -2147,11 +2229,10 @@ export default function PreviewApp({
                                 type="button"
                                 onClick={() => setPartyFinish(opt.id)}
                                 aria-pressed={active}
-                                className={`min-h-[44px] rounded-full px-3 py-2 text-xs font-bold transition-all ${
-                                  active
-                                    ? "bg-[#41DFB3]/18 text-[#41DFB3] ring-1 ring-[#41DFB3]"
-                                    : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
-                                }`}
+                                className={`min-h-[44px] rounded-full px-3 py-2 text-xs font-bold transition-all ${active
+                                  ? "bg-[#41DFB3]/18 text-[#41DFB3] ring-1 ring-[#41DFB3]"
+                                  : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/12"
+                                  }`}
                               >
                                 {opt.label}
                               </button>
@@ -2287,11 +2368,10 @@ export default function PreviewApp({
                           type="button"
                           onClick={() => setSeriesQuery(active ? "" : series)}
                           aria-pressed={active}
-                          className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition-all ${
-                            active
-                              ? "bg-[#F0C457] text-[#0D111C]"
-                              : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/10 hover:text-[#F6F3EC] hover:ring-[#F0C457]/60"
-                          }`}
+                          className={`min-h-[36px] rounded-full px-3 text-xs font-bold transition-all ${active
+                            ? "bg-[#F0C457] text-[#0D111C]"
+                            : "bg-[var(--bg-canvas)]/75 text-[#C4CADB] ring-1 ring-white/10 hover:text-[#F6F3EC] hover:ring-[#F0C457]/60"
+                            }`}
                         >
                           {series}
                         </button>
@@ -2305,11 +2385,10 @@ export default function PreviewApp({
                       type="button"
                       onClick={() => setFilterCategory("all")}
                       aria-pressed={filterCategory === "all"}
-                      className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all ${
-                        filterCategory === "all"
-                          ? "bg-[#41DFB3] text-[#0B1512]"
-                          : "bg-white/8 text-[#C4CADB] hover:bg-white/14 hover:text-[#F6F3EC]"
-                      }`}
+                      className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all ${filterCategory === "all"
+                        ? "bg-[#41DFB3] text-[#0B1512]"
+                        : "bg-white/8 text-[#C4CADB] hover:bg-white/14 hover:text-[#F6F3EC]"
+                        }`}
                     >
                       Top {TOP_DEFAULT_LIMIT}
                     </button>
@@ -2319,11 +2398,10 @@ export default function PreviewApp({
                         type="button"
                         onClick={() => setFilterCategory(cat.id)}
                         aria-pressed={filterCategory === cat.id}
-                        className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all ${
-                          filterCategory === cat.id
-                            ? "bg-[#41DFB3] text-[#0B1512]"
-                            : "bg-white/8 text-[#C4CADB] hover:bg-white/14 hover:text-[#F6F3EC]"
-                        }`}
+                        className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all ${filterCategory === cat.id
+                          ? "bg-[#41DFB3] text-[#0B1512]"
+                          : "bg-white/8 text-[#C4CADB] hover:bg-white/14 hover:text-[#F6F3EC]"
+                          }`}
                       >
                         {cat.label}
                       </button>
@@ -2439,7 +2517,7 @@ export default function PreviewApp({
 
         {/* ==================== STAGE 4: ROUNDED POKER TABLE (GUESSING) ==================== */}
         {stage === "play" ? (
-          <section className="space-y-6 pb-20 lg:pb-0">
+          <section className="space-y-4 pb-20 lg:flex lg:h-[calc(100dvh-104px)] lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-extrabold text-[#F6F3EC] sm:text-3xl">
@@ -2469,11 +2547,10 @@ export default function PreviewApp({
                       type="button"
                       onClick={() => setPlayerMode(opt.id)}
                       aria-pressed={playerMode === opt.id}
-                      className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${
-                        playerMode === opt.id
-                          ? "bg-[#F0C457] text-[#0D111C]"
-                          : "text-[#C4CADB] hover:text-[#F6F3EC]"
-                      }`}
+                      className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${playerMode === opt.id
+                        ? "bg-[#F0C457] text-[#0D111C]"
+                        : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                        }`}
                     >
                       {opt.label}
                     </button>
@@ -2530,288 +2607,233 @@ export default function PreviewApp({
               </div>
             ) : null}
 
-            {/* ROUNDED POKER TABLE ARENA (Adaptive 1v1 / 4-Seat / 8-Seat Ring) */}
-            <div className={mobileTab === "table" ? "block" : "hidden lg:block"}>
-              <div className="rounded-[48px] border-[10px] border-[var(--bg-rail)] p-2 shadow-[0_22px_54px_rgba(0,0,0,0.55)] lg:rounded-[160px] lg:border-[14px]">
-                <div className="poker-table-felt flex flex-col justify-between gap-6 rounded-[38px] px-4 py-6 sm:px-7 sm:py-8 lg:rounded-[144px] lg:px-10 lg:py-9">
-                  {playerMode === "party8" ? (
-                    <>
-                      {/* 8-PLAYER MOBILE COMPACT 2-COL GRID */}
-                      <div className="grid grid-cols-2 justify-items-center gap-3 lg:hidden">
-                        {partyOpponents.map((opp) => (
-                          <RevealedIdentityCard
-                            key={opp.name}
-                            ownerName={opp.name}
-                            assignedBy={opp.assignedBy}
-                            character={opp.character}
-                            isActiveTurn={opp.isActiveTurn}
-                            finishedRank={opp.finishedRank}
-                            onInspectFacts={() =>
-                              setFactSheetTarget(opp.character)
-                            }
-                            size="xs"
-                          />
-                        ))}
-                      </div>
+            {/* BLACKJACK 16:9 SINGLE-SCREEN ARENA */}
+            <div className="space-y-4 rounded-3xl border border-[#C9A86A]/20 bg-[#0D1411] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-4 lg:space-y-0 lg:overflow-hidden lg:p-4">
+              {/* LEFT 9 COLS: DEALER (YOUR POSITION) + COMPACT BLACKJACK TABLE + 8-SEAT OPPONENT ARC */}
+              <div
+                className={`${mobileTab === "table" ? "flex" : "hidden lg:flex"} flex-col items-center justify-between gap-2 lg:col-span-9 lg:h-full lg:min-h-0`}
+              >
+                {/* Top Dealer Position: YOU as Player */}
+                <div className="flex shrink-0 flex-col items-center">
+                  <div className="flex items-center gap-3 rounded-xl border border-[#C9A86A]/45 bg-[#16221D] px-3.5 py-1.5 shadow-md">
+                    <div className="text-left">
+                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#C9A86A]">
+                        ◆ Posisi Kamu · Dealer
+                      </p>
+                      <p className="font-display text-xs font-bold text-[#F4EFE6]">
+                        {activePlayerName}
+                      </p>
+                    </div>
+                    <div className="h-6 w-px bg-[#C9A86A]/25" />
+                    <div className="flex items-center gap-2 text-[10px]">
+                      <span className="rounded-md border border-[#C9A86A]/35 bg-[#0D1411] px-2 py-0.5 font-bold text-[#F0C457]">
+                        ? Kartu Rahasia
+                      </span>
+                      <span className="font-bold text-[#F47C87] tabular-nums">
+                        {"♥".repeat(Math.max(0, livesLeft))}
+                        {"♡".repeat(Math.max(0, maxLives - livesLeft))}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-1 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#C9A86A]" />
+                </div>
 
-                      {/* 8-PLAYER DESKTOP RING: Top 3 Seats */}
-                      <div className="hidden grid-cols-3 items-start justify-items-center gap-4 px-12 lg:grid">
-                        {partyOpponents.slice(0, 3).map((opp) => (
-                          <RevealedIdentityCard
-                            key={opp.name}
-                            ownerName={opp.name}
-                            assignedBy={opp.assignedBy}
-                            character={opp.character}
-                            isActiveTurn={opp.isActiveTurn}
-                            finishedRank={opp.finishedRank}
-                            onInspectFacts={() =>
-                              setFactSheetTarget(opp.character)
-                            }
-                            size="xs"
-                          />
-                        ))}
-                      </div>
-
-                      {/* 8-PLAYER MIDDLE BAND: Left 2 Seats + Center Live Vote Felt + Right 2 Seats */}
-                      <div className="grid items-center gap-5 lg:grid-cols-12">
-                        {/* Left Rail (2 seats on desktop) */}
-                        <div className="hidden flex-col items-center gap-4 lg:col-span-3 lg:flex">
-                          {partyOpponents.slice(3, 5).map((opp) => (
-                            <RevealedIdentityCard
-                              key={opp.name}
-                              ownerName={opp.name}
-                              assignedBy={opp.assignedBy}
-                              character={opp.character}
-                              isActiveTurn={opp.isActiveTurn}
-                              finishedRank={opp.finishedRank}
-                              onInspectFacts={() =>
-                                setFactSheetTarget(opp.character)
-                              }
-                              size="xs"
-                            />
-                          ))}
-                        </div>
-
-                        {/* Center Felt: Active Question + Live 8-Player Vote Tally */}
-                        <div className="mx-auto w-full max-w-xl rounded-3xl bg-[#0B0F1A]/85 p-5 text-center shadow-[0_14px_30px_rgba(0,0,0,0.42)] ring-1 ring-[#F0C457]/45 lg:col-span-6">
-                          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-extrabold uppercase tracking-wider">
-                            <span className="text-[#F0C457]">
-                              Tengah Meja · 8 Pemain
-                            </span>
-                            {turnTimer > 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => setTimerPaused((p) => !p)}
-                                className="rounded-full bg-white/10 px-2.5 py-0.5 text-[#41DFB3] tabular-nums hover:bg-white/20"
-                                title="Klik untuk pause / lanjutkan timer giliran"
-                              >
-                                {timerPaused
-                                  ? `Timer Dijeda · ${secondsLeft}s`
-                                  : `Timer ${secondsLeft}s · Jeda`}
-                              </button>
-                            ) : null}
-                          </div>
-
-                          {activeOpponentQuestion ? (
-                            <>
-                              <p className="mt-2 text-sm font-bold text-[#F6F3EC]">
-                                {activeOpponentQuestion.sender}: &ldquo;
-                                {activeOpponentQuestion.text}&rdquo;
-                              </p>
-
-                              {/* Live Vote Tally Bar */}
-                              <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold tabular-nums">
-                                <span className="rounded-full bg-[#41DFB3]/16 px-2.5 py-0.5 text-[#41DFB3]">
-                                  Ya ({tableVoteTally.Ya})
-                                </span>
-                                <span className="rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[#F0C457]">
-                                  Mendekati ({tableVoteTally.Mendekati})
-                                </span>
-                                <span className="rounded-full bg-[#F47C87]/16 px-2.5 py-0.5 text-[#F47C87]">
-                                  Tidak ({tableVoteTally.Tidak})
-                                </span>
-                              </div>
-
-                              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-                                {(
-                                  [
-                                    "Ya",
-                                    "Tidak",
-                                    "Mendekati",
-                                    "Tidak Tahu",
-                                  ] as QuickAnswer[]
-                                ).map((choice) => {
-                                  const picked =
-                                    activeOpponentQuestion.answer === choice;
-                                  return (
-                                    <button
-                                      key={choice}
-                                      type="button"
-                                      onClick={() =>
-                                        handleQuickAnswer(
-                                          activeOpponentQuestion.id,
-                                          choice
-                                        )
-                                      }
-                                      aria-pressed={picked}
-                                      className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all ${
-                                        picked
-                                          ? "bg-[#F0C457] text-[#0D111C]"
-                                          : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
-                                      }`}
-                                    >
-                                      {choice}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </>
-                          ) : null}
-                        </div>
-
-                        {/* Right Rail (2 seats on desktop) */}
-                        <div className="hidden flex-col items-center gap-4 lg:col-span-3 lg:flex">
-                          {partyOpponents.slice(5, 7).map((opp) => (
-                            <RevealedIdentityCard
-                              key={opp.name}
-                              ownerName={opp.name}
-                              assignedBy={opp.assignedBy}
-                              character={opp.character}
-                              isActiveTurn={opp.isActiveTurn}
-                              finishedRank={opp.finishedRank}
-                              onInspectFacts={() =>
-                                setFactSheetTarget(opp.character)
-                              }
-                              size="xs"
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {/* 1v1 & 4-PLAYER TOP SEATS */}
-                      <div
-                        className={`grid items-start justify-items-center gap-6 ${
-                          partyOpponents.length === 1
-                            ? "grid-cols-1"
-                            : "grid-cols-1 sm:grid-cols-3"
-                        }`}
-                      >
-                        {partyOpponents.map((opp, idx) => (
-                          <div
-                            key={opp.name}
-                            className={`transition-transform duration-300 ${
-                              partyOpponents.length === 3 && idx === 0
-                                ? "sm:mt-6 sm:-rotate-2 sm:hover:rotate-0"
-                                : partyOpponents.length === 3 && idx === 2
-                                  ? "sm:mt-6 sm:rotate-2 sm:hover:rotate-0"
-                                  : ""
-                            }`}
-                          >
-                            <RevealedIdentityCard
-                              ownerName={`${opp.name} (Contoh)`}
-                              assignedBy={opp.assignedBy}
-                              character={opp.character}
-                              isActiveTurn={opp.isActiveTurn}
-                              onInspectFacts={() =>
-                                setFactSheetTarget(opp.character)
-                              }
-                              size="sm"
-                            />
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Poker Table Center: Active Question Pill */}
-                      <div className="mx-auto w-full max-w-xl rounded-3xl bg-[#0B0F1A]/82 p-5 text-center shadow-[0_14px_30px_rgba(0,0,0,0.38)] ring-1 ring-[#F0C457]/40">
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#F0C457]">
-                          Tengah Meja · Pertanyaan Aktif
-                        </p>
-                        {activeOpponentQuestion ? (
-                          <>
-                            <p className="mt-1.5 text-sm font-bold text-[#F6F3EC]">
-                              {activeOpponentQuestion.sender}: &ldquo;
-                              {activeOpponentQuestion.text}&rdquo;
-                            </p>
-                            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-                              {(
-                                [
-                                  "Ya",
-                                  "Tidak",
-                                  "Mendekati",
-                                  "Tidak Tahu",
-                                ] as QuickAnswer[]
-                              ).map((choice) => {
-                                const picked =
-                                  activeOpponentQuestion.answer === choice;
-                                return (
-                                  <button
-                                    key={choice}
-                                    type="button"
-                                    onClick={() =>
-                                      handleQuickAnswer(
-                                        activeOpponentQuestion.id,
-                                        choice
-                                      )
-                                    }
-                                    aria-pressed={picked}
-                                    className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-all ${
-                                      picked
-                                        ? "bg-[#F0C457] text-[#0D111C]"
-                                        : "bg-white/10 text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
-                                    }`}
-                                  >
-                                    {choice}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            {activeOpponentQuestion.answer ? (
-                              <p className="mt-2.5 text-xs font-bold text-[#41DFB3]">
-                                Respon meja: {activeOpponentQuestion.answer}
-                              </p>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </div>
-                    </>
-                  )}
-
-                  {/* Bottom Seat: Your Sealed TCG Card */}
-                  <div className="flex flex-col items-center">
-                    <p className="mb-2 text-xs font-extrabold text-[#F0C457]">
-                      Kursi Kamu ({activePlayerName})
+                {/* Wide Semicircular Blackjack Felt Table */}
+                <div className="w-[96%] max-w-[1080px] shrink-0 rounded-t-3xl rounded-b-[140px] border-[3px] border-[#C9A86A]/55 bg-[#2A2218] p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.6)] lg:rounded-b-[240px]">
+                  <div className="rounded-t-[18px] rounded-b-[132px] border border-[#C9A86A]/35 bg-gradient-to-b from-[#164A3B] via-[#113B2F] to-[#0C2B22] px-6 pt-2.5 pb-4 text-center lg:rounded-b-[232px] lg:px-12">
+                    <p className="text-[8.5px] font-bold uppercase tracking-[0.26em] text-[#C9A86A]/85">
+                      Sisi Dealer · Tata Letak Blackjack
                     </p>
-                    <SealedIdentityCard
-                      ownerName={activePlayerName}
-                      livesRemaining={livesLeft}
-                      maxLives={maxLives}
-                      size="sm"
-                    />
+                    <h2 className="mt-0.5 font-display text-xl font-bold tracking-tight text-[#F4EFE6] sm:text-2xl">
+                      Meja Isekai
+                    </h2>
+
+                    {/* Inset Active Question Box */}
+                    <div className="mx-auto mt-1.5 max-w-sm rounded-xl border border-[#C9A86A]/25 bg-[#0B231C]/90 px-3 py-2 shadow-inner">
+                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#C9A86A]">
+                        Pertanyaan Meja
+                      </p>
+                      {activeOpponentQuestion ? (
+                        <>
+                          <p className="mt-0.5 text-xs font-semibold text-[#F4EFE6]">
+                            {activeOpponentQuestion.sender}: &ldquo;
+                            {activeOpponentQuestion.text}&rdquo;
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                            {(
+                              [
+                                "Ya",
+                                "Tidak",
+                                "Mendekati",
+                                "Tidak Tahu",
+                              ] as QuickAnswer[]
+                            ).map((choice) => {
+                              const picked =
+                                activeOpponentQuestion.answer === choice;
+                              return (
+                                <button
+                                  key={choice}
+                                  type="button"
+                                  onClick={() =>
+                                    handleQuickAnswer(
+                                      activeOpponentQuestion.id,
+                                      choice
+                                    )
+                                  }
+                                  aria-pressed={picked}
+                                  className={`min-h-[24px] rounded-full px-2.5 text-[10px] font-bold transition-all ${picked
+                                    ? "bg-[#F0C457] text-[#0D1411]"
+                                    : "bg-white/10 text-[#F4EFE6] ring-1 ring-[#C9A86A]/25 hover:bg-white/18"
+                                    }`}
+                                >
+                                  {choice}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {activeOpponentQuestion.answer ? (
+                            <p className="mt-1 text-[10px] font-bold text-[#41DFB3]">
+                              Respon meja: {activeOpponentQuestion.answer}
+                            </p>
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-[#9AB8AE]">
+                          Belum ada pertanyaan di meja ini.
+                        </p>
+                      )}
+                    </div>
+
+                    <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#8BB3A5]">
+                      Sisi Lawan · {partyOpponents.length} lawan aktif
+                    </p>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* Action Dock Below Table */}
-            <div className="grid items-start gap-5 lg:grid-cols-12">
-              <div className="space-y-5 lg:col-span-5">
-                <div className="panel-soft rounded-3xl p-5 ring-2 ring-[#F0C457]/75">
-                  <form onSubmit={handleSubmitGuess} className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Dynamic Curved Opponent Arc (Only Active Opponents, No Empty Seats) */}
+                {(() => {
+                  const count = partyOpponents.length;
+                  const mid = (count - 1) / 2;
+                  const cardScale =
+                    count <= 1
+                      ? "lg:scale-100"
+                      : count <= 3
+                        ? "lg:scale-[0.92]"
+                        : count <= 5
+                          ? "lg:scale-[0.84]"
+                          : "lg:scale-[0.76]";
+
+                  const cardGap =
+                    count <= 3
+                      ? "lg:gap-14"
+                      : count <= 5
+                        ? "lg:gap-8"
+                        : "lg:gap-3";
+
+                  return (
+                    <div
+                      className={`flex w-full flex-wrap items-start justify-center gap-3 lg:flex-nowrap ${cardGap}`}
+                    >
+                      {partyOpponents.map((opp, idx) => {
+                        const dist = count <= 1 ? 0 : Math.abs(idx - mid) / Math.max(1, mid);
+                        const arcLiftPx = count <= 1 ? 0 : Math.round(dist * dist * 42);
+                        return (
+                          <div
+                            key={opp.name}
+                            style={{ marginTop: `-${arcLiftPx}px` }}
+                            className="flex flex-col items-center transition-all"
+                          >
+                            <span className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[#8BB3A5]">
+                              Kursi {idx + 1}
+                            </span>
+                            <div className={`origin-top ${cardScale}`}>
+                              <RevealedIdentityCard
+                                ownerName={opp.name}
+                                assignedBy={opp.assignedBy}
+                                character={opp.character}
+                                isActiveTurn={opp.isActiveTurn}
+                                finishedRank={opp.finishedRank}
+                                onInspectFacts={() =>
+                                  setFactSheetTarget(opp.character)
+                                }
+                                size="xs"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* RIGHT 3 COLS: LOG TANYA-JAWAB + COMPACT GUESS & ASK DOCK */}
+              <aside
+                className={`${mobileTab === "qa" || mobileTab === "notes" ? "flex" : "hidden lg:flex"} flex-col rounded-2xl border border-[#C9A86A]/20 bg-[#121C18] p-3.5 lg:col-span-3 lg:h-full lg:min-h-0`}
+              >
+                <div className="flex shrink-0 items-baseline justify-between gap-2 pb-1">
+                  <h2 className="font-display text-lg font-bold text-[#F4EFE6]">
+                    Log tanya-jawab
+                  </h2>
+                  <span className="text-[11px] font-semibold text-[#8BB3A5]">
+                    {qaList.length} aktivitas
+                  </span>
+                </div>
+                <p className="shrink-0 pb-3 text-[11px] text-[#7D9E92]">
+                  Semua tebakan dan identitas yang terungkap.
+                </p>
+
+                {/* Scrollable Activity List */}
+                <ul className="max-h-[260px] space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1">
+                  {qaList.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="rounded-xl border border-[#C9A86A]/18 bg-[#182620] p-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#F4EFE6]">
+                          {entry.sender}
+                        </span>
+                        {entry.answer ? (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${entry.answer === "Ya"
+                              ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                              : entry.answer === "Tidak"
+                                ? "bg-[#F47C87]/16 text-[#F47C87]"
+                                : "bg-[#F0C457]/16 text-[#F0C457]"
+                              }`}
+                          >
+                            {entry.answer === "Ya" ? (
+                              <CheckSealIcon className="h-3 w-3" />
+                            ) : entry.answer === "Tidak" ? (
+                              <CrossSealIcon className="h-3 w-3" />
+                            ) : null}
+                            {entry.answer}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-xs leading-snug text-[#C7DDD4]">
+                        {entry.text}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Compact Guess & Question Controls */}
+                <div className="mt-3 shrink-0 space-y-2 border-t border-[#C9A86A]/15 pt-3">
+                  <form onSubmit={handleSubmitGuess} className="space-y-1.5">
+                    <div className="flex items-center justify-between">
                       <label
                         htmlFor="guess-character-input"
-                        className="font-display text-lg font-extrabold text-[#F6F3EC]"
+                        className="text-[11px] font-bold text-[#F0C457]"
                       >
                         Tebak Karaktermu
                       </label>
-                      <span className="rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[11px] font-bold text-[#F0C457]">
+                      <span className="text-[10px] text-[#8BB3A5]">
                         Fuzzy Match
                       </span>
                     </div>
-
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex gap-1.5">
                       <input
                         id="guess-character-input"
                         type="text"
@@ -2821,142 +2843,56 @@ export default function PreviewApp({
                           if (guessFeedback) setGuessFeedback(null);
                         }}
                         placeholder="Ketik nama karakter..."
-                        className="min-h-[48px] flex-1 rounded-full bg-[var(--bg-canvas)]/90 px-4 text-sm text-[#F6F3EC] ring-1 ring-white/18 placeholder:text-[#C4CADB]/65"
+                        className="min-h-[34px] flex-1 rounded-lg border border-[#C9A86A]/25 bg-[#0D1411] px-3 text-xs text-[#F4EFE6] placeholder:text-[#6B8B80]"
                       />
                       <button
                         type="submit"
-                        className="min-h-[48px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] transition-all hover:bg-[#f7d57b] active:translate-y-[1px]"
+                        className="min-h-[34px] rounded-lg bg-[#F0C457] px-3.5 text-xs font-extrabold text-[#0D1411] transition-colors hover:bg-[#f7d57b]"
                       >
                         Tebak
                       </button>
                     </div>
-
                     {guessFeedback ? (
                       <p
                         role="status"
-                        className={`rounded-2xl px-3.5 py-2 text-xs font-bold ${
-                          guessFeedback.tone === "success"
-                            ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                            : "bg-[#F47C87]/16 text-[#F47C87]"
-                        }`}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${guessFeedback.tone === "success"
+                          ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                          : "bg-[#F47C87]/16 text-[#F47C87]"
+                          }`}
                       >
                         {guessFeedback.text}
                       </p>
                     ) : null}
                   </form>
-                </div>
 
-                <div
-                  className={`panel-soft rounded-3xl p-5 ${
-                    mobileTab === "notes" ? "block" : "hidden lg:block"
-                  }`}
-                >
-                  <label
-                    htmlFor="grimoire-notes"
-                    className="flex items-center gap-2 font-display text-base font-extrabold text-[#F6F3EC]"
-                  >
-                    <QuillNoteIcon className="h-4 w-4 text-[#F0C457]" />
-                    Catatan Pribadi
-                  </label>
-                  <textarea
-                    id="grimoire-notes"
-                    rows={4}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Catat petunjuk yang sudah kamu temukan..."
-                    className="mt-2.5 w-full rounded-2xl bg-[var(--bg-canvas)]/85 p-3.5 text-sm leading-relaxed text-[#F6F3EC] ring-1 ring-white/14 placeholder:text-[#C4CADB]/65"
-                  />
-                </div>
-              </div>
-
-              {/* Q&A Log */}
-              <div
-                className={`panel-soft rounded-3xl p-5 lg:col-span-7 ${
-                  mobileTab === "qa" ? "block" : "hidden lg:block"
-                }`}
-              >
-                <div className="flex items-center justify-between pb-3">
-                  <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
-                    Log Tanya-Jawab Meja
-                  </h2>
-                  <span className="text-xs font-medium text-[#C4CADB]">
-                    Riwayat pertanyaan ronde ini
-                  </span>
-                </div>
-
-                <ul className="max-h-[280px] space-y-2.5 overflow-y-auto pr-1">
-                  {qaList.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className={`rounded-2xl p-3.5 ${
-                        entry.isOpponent
-                          ? "bg-[var(--bg-card)]/90 ring-1 ring-white/12"
-                          : "bg-[var(--bg-canvas)]/75"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-[#F0C457]">
-                          {entry.sender}
-                        </span>
-                        {entry.answer ? (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${
-                              entry.answer === "Ya"
-                                ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                                : entry.answer === "Tidak"
-                                  ? "bg-[#F47C87]/16 text-[#F47C87]"
-                                  : "bg-[#F0C457]/16 text-[#F0C457]"
-                            }`}
-                          >
-                            {entry.answer === "Ya" ? (
-                              <CheckSealIcon className="h-3.5 w-3.5" />
-                            ) : entry.answer === "Tidak" ? (
-                              <CrossSealIcon className="h-3.5 w-3.5" />
-                            ) : null}
-                            {entry.answer}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="mt-1 text-sm text-[#F6F3EC]">
-                        {entry.text}
+                  <form onSubmit={handleSendQuestion} className="space-y-1">
+                    <div className="flex gap-1.5">
+                      <input
+                        id="ask-question-input"
+                        type="text"
+                        value={questionInput}
+                        onChange={(e) => {
+                          setQuestionInput(e.target.value);
+                          if (questionError) setQuestionError("");
+                        }}
+                        placeholder="Tanya ke meja (Ya/Tidak)..."
+                        className="min-h-[34px] flex-1 rounded-lg border border-[#C9A86A]/20 bg-[#0D1411] px-3 text-xs text-[#F4EFE6] placeholder:text-[#6B8B80]"
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-[34px] rounded-lg border border-[#C9A86A]/35 bg-[#1B2E27] px-3 text-xs font-bold text-[#F4EFE6] transition-colors hover:bg-[#F0C457] hover:text-[#0D1411]"
+                      >
+                        Tanya
+                      </button>
+                    </div>
+                    {questionError ? (
+                      <p role="alert" className="text-[11px] font-bold text-[#F47C87]">
+                        {questionError}
                       </p>
-                    </li>
-                  ))}
-                </ul>
-
-                <form onSubmit={handleSendQuestion} className="mt-4 space-y-2">
-                  <label
-                    htmlFor="ask-question-input"
-                    className="block text-xs font-bold text-[#C4CADB]"
-                  >
-                    Ajukan pertanyaan baru ke meja
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      id="ask-question-input"
-                      type="text"
-                      value={questionInput}
-                      onChange={(e) => {
-                        setQuestionInput(e.target.value);
-                        if (questionError) setQuestionError("");
-                      }}
-                      placeholder="Contoh: Apakah karakterku dari Hololive?"
-                      className="min-h-[46px] flex-1 rounded-full bg-[var(--bg-canvas)]/90 px-4 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/65"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[46px] rounded-full bg-white/12 px-5 text-sm font-bold text-[#F6F3EC] ring-1 ring-white/18 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
-                    >
-                      Kirim Tanya
-                    </button>
-                  </div>
-                  {questionError ? (
-                    <p role="alert" className="text-xs font-bold text-[#F47C87]">
-                      {questionError}
-                    </p>
-                  ) : null}
-                </form>
-              </div>
+                    ) : null}
+                  </form>
+                </div>
+              </aside>
             </div>
 
             {/* Mobile Bottom Tab Bar */}
@@ -2988,11 +2924,10 @@ export default function PreviewApp({
                     type="button"
                     onClick={() => setMobileTab(tab.id)}
                     aria-pressed={active}
-                    className={`flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-bold ${
-                      active
-                        ? "border-t-2 border-[#F0C457] bg-[var(--bg-surface)] text-[#F0C457]"
-                        : "text-[#C4CADB]"
-                    }`}
+                    className={`flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-bold ${active
+                      ? "border-t-2 border-[#F0C457] bg-[var(--bg-surface)] text-[#F0C457]"
+                      : "text-[#C4CADB]"
+                      }`}
                   >
                     {tab.icon}
                     {tab.label}
@@ -3011,7 +2946,7 @@ export default function PreviewApp({
                 {matchOutcome === "won" ? (
                   <>
                     Segel Terbuka!{" "}
-                    <span className="text-[#41DFB3]">Berhasil Ditebak</span>
+                    <span className="text-[#41DFB3]">Ketebak!</span>
                   </>
                 ) : (
                   <>
@@ -3023,9 +2958,9 @@ export default function PreviewApp({
               <p className="mt-2 text-sm text-[#C4CADB]">
                 {matchOutcome === "won"
                   ? `${activePlayerName} menebak dengan tepat dalam ${Math.max(
-                      1,
-                      guessesUsed
-                    )} percobaan.`
+                    1,
+                    guessesUsed
+                  )} percobaan.`
                   : "Semua nyawa tebakan terpakai. Lihat kartu Full-Art yang dipilihkan lawan."}
               </p>
 
@@ -3064,14 +2999,12 @@ export default function PreviewApp({
             <div className="mx-auto flex max-w-sm flex-col items-center space-y-5">
               <div className="card-flip-scene">
                 <div
-                  className={`card-flip-inner grid ${
-                    isCardFlipped ? "is-revealed" : ""
-                  }`}
+                  className={`card-flip-inner grid ${isCardFlipped ? "is-revealed" : ""
+                    }`}
                 >
                   <div
-                    className={`card-flip-face col-start-1 row-start-1 flex items-center justify-center ${
-                      isCardFlipped ? "pointer-events-none" : ""
-                    }`}
+                    className={`card-flip-face col-start-1 row-start-1 flex items-center justify-center ${isCardFlipped ? "pointer-events-none" : ""
+                      }`}
                   >
                     <SealedIdentityCard
                       ownerName={`${activePlayerName} (Tersegel)`}
@@ -3079,9 +3012,8 @@ export default function PreviewApp({
                     />
                   </div>
                   <div
-                    className={`card-flip-face card-flip-back col-start-1 row-start-1 flex items-center justify-center ${
-                      !isCardFlipped ? "pointer-events-none" : ""
-                    }`}
+                    className={`card-flip-face card-flip-back col-start-1 row-start-1 flex items-center justify-center ${!isCardFlipped ? "pointer-events-none" : ""
+                      }`}
                   >
                     <RevealedIdentityCard
                       ownerName={`${activePlayerName} (Identitasmu)`}
@@ -3323,6 +3255,24 @@ export default function PreviewApp({
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function OrnamentDivider({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-3" role="separator" aria-label={label}>
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#F0C457]/50" />
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="text-[#F0C457]">
+        <path d="M7 0 14 7 7 14 0 7Z" fill="currentColor" />
+      </svg>
+      <span className="font-display text-xs font-bold uppercase tracking-[0.3em] text-[#F4EFE6]/70">
+        {label}
+      </span>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="text-[#F0C457]">
+        <path d="M7 0 14 7 7 14 0 7Z" fill="currentColor" />
+      </svg>
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#F0C457]/50" />
     </div>
   );
 }

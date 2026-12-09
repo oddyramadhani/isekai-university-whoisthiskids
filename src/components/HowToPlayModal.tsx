@@ -24,22 +24,22 @@ const STEPS: TutorialStepMeta[] = [
     id: "home",
     label: "1. Beranda",
     heading: "Mulai Room & Profil",
-    subtitle: "Buat room privat sendiri, gabung lewat kode teman, atau atur kartu profilmu.",
+    subtitle: "Bikin room privat sendiri, gabung pakai kode teman, atau atur kartu profilmu.",
     callouts: [
       {
         num: 1,
-        title: "Buat Room atau Masuk Kode",
-        desc: "Klik Buat Room Privat untuk jadi Host, atau masukkan kode room teman lalu tekan Masuk.",
+        title: "Bikin Room atau Masuk Pakai Kode",
+        desc: "Klik Buat Room Privat buat jadi Host, atau masukin kode room teman lalu tekan Masuk.",
       },
       {
         num: 2,
         title: "Profil & Login Discord",
-        desc: "Klik PFP mini profile atau ikon kanan atas untuk atur banner, bio, dan 3 Oshi. Login Discord wajib agar poin tercatat.",
+        desc: "Klik PFP mini profile atau ikon kanan atas buat atur banner, bio, dan 3 Oshi. Wajib login Discord biar poinmu tercatat.",
       },
       {
         num: 3,
         title: "Leaderboard Musim Ini",
-        desc: "Setiap menang ronde multiplayer (minimal 2 pemain) memakai akun Discord, kamu mendapat +100 pt ke Podium.",
+        desc: "Tiap menang ronde mabar (minimal 2 pemain) pakai akun Discord, kamu bakal dapet +100 pt ke Podium.",
       },
     ],
   },
@@ -47,22 +47,22 @@ const STEPS: TutorialStepMeta[] = [
     id: "lobby",
     label: "2. Lobby",
     heading: "Party, Aturan, & Siap Main",
-    subtitle: "Ajak 2 sampai 8 pemain ke party Banner Pennant dan tentukan mode permainan.",
+    subtitle: "Ajak 2 sampai 8 teman ke party Banner Pennant dan atur mode mainnya.",
     callouts: [
       {
         num: 1,
         title: "Undang Teman & Kelola Party",
-        desc: "Klik kartu Undang Teman atau ikon salin di samping kode room untuk bagikan link. Host bisa mengeluarkan pemain AFK lewat ikon silang saat hover.",
+        desc: "Klik kartu Undang Teman atau ikon salin di samping kode room buat bagiin link. Host bisa keluarin pemain yang AFK lewat ikon silang pas di-hover.",
       },
       {
         num: 2,
         title: "Tombol Perisai READY",
-        desc: "Klik perisai READY di ujung bawah banner kartumu sendiri agar Host tahu kamu sudah siap mulai.",
+        desc: "Klik perisai READY di ujung bawah banner kartumu sendiri biar Host tahu kamu udah siap main.",
       },
       {
         num: 3,
         title: "Aturan Ronde & Mulai",
-        desc: "Host atur Ritme (Turn-Based gantian atau Free-Flow bebas), Nyawa (1/3/5/Bebas), dan Selesai (Juara 1 langsung tamat atau Full Ranking lanjut semua).",
+        desc: "Host atur Ritme (Turn-Based gantian atau Free-Flow bebas), Nyawa (1/3/5/Bebas), dan Selesai (Juara 1 langsung kelar atau Full Ranking lanjut semua).",
       },
     ],
   },
@@ -70,22 +70,22 @@ const STEPS: TutorialStepMeta[] = [
     id: "assign",
     label: "3. Pilih Kartu",
     heading: "Segel Karakter untuk Lawan",
-    subtitle: "Setiap pemain diam-diam memilihkan karakter rahasia untuk pemain lain di meja.",
+    subtitle: "Tiap pemain diam-diam pilihin karakter rahasia buat pemain lain di meja.",
     callouts: [
       {
         num: 1,
         title: "Cari & Filter Kategori",
-        desc: "Default menampilkan Top Karakter. Ketik nama atau series, atau klik Filter untuk pilih kategori Anime, Game, dan VTuber.",
+        desc: "Awalnya bakal muncul Top Karakter. Ketik nama atau series, atau klik Filter buat pilih kategori Anime, Game, dan VTuber.",
       },
       {
         num: 2,
-        title: "Pilih Kartu untuk Target Lawan",
-        desc: "Klik karakter dari daftar Mappool untuk diberikan ke lawan targetmu (bukan untuk dirimu sendiri).",
+        title: "Pilih Kartu buat Target Lawan",
+        desc: "Klik karakter dari daftar Mappool buat dikasih ke lawan targetmu (bukan buat kamu sendiri, ya!).",
       },
       {
         num: 3,
         title: "Preview, Segel, & Auto-Assign",
-        desc: "Cek Fact Sheet lalu klik Segel Kartu Ini. Jika ada pemain AFK, Host bisa menekan Auto-Assign Acak di pojok kanan atas.",
+        desc: "Cek Fact Sheet dulu, lalu klik Segel Kartu Ini. Kalau ada yang AFK, Host bisa tekan Auto-Assign Acak di pojok kanan atas.",
       },
     ],
   },
@@ -93,22 +93,22 @@ const STEPS: TutorialStepMeta[] = [
     id: "poker",
     label: "4. Meja Poker",
     heading: "Tanya, Vote 4 Jawaban, & Tebak",
-    subtitle: "Kamu melihat semua kartu lawan, tapi kartumu tertutup ???. Gali petunjuk dan tebak dirimu.",
+    subtitle: "Kamu bisa lihat semua kartu lawan, tapi kartumu ketutup ???. Gali petunjuk dan tebak siapa kamu!",
     callouts: [
       {
         num: 1,
         title: "Kartu Lawan & Fact Sheet",
-        desc: "Lihat karakter semua lawan di meja. Klik Fact Sheet di kartu lawan untuk bantu menjawab pertanyaan mereka secara akurat.",
+        desc: "Intip karakter semua lawan di meja. Klik Fact Sheet di kartu lawan buat bantu jawab pertanyaan mereka dengan pas.",
       },
       {
         num: 2,
         title: "Giliran Chat, 4 Vote, & Catatan",
-        desc: "Di Turn-Based, chat hanya terbuka saat giliranmu dan otomatis lanjut setelah semua lawan vote (Ya, Mendekati, Tidak, Tidak Tahu), salah tebak, atau klik Akhiri Giliran (Host bisa Skip). Semua hasil vote tersimpan di Log, dan petunjuk bisa ditulis di Catatan.",
+        desc: "Di Turn-Based, chat cuma kebuka pas giliranmu dan otomatis lanjut setelah semua lawan vote (Ya, Mendekati, Tidak, Tidak Tahu), salah tebak, atau klik Akhiri Giliran (Host bisa Skip). Semua hasil vote kesimpan di Log, dan petunjuk bisa kamu tulis di Catatan.",
       },
       {
         num: 3,
         title: "Tebak Pintar (Alias & Typo)",
-        desc: "Ketik nama atau alias karaktermu (contoh: Hoshino, Gojo, Kobo) di kotak sebelah kartu ??? lalu klik Tebak. Sistem toleran terhadap typo ringan selama nyawamu masih ada.",
+        desc: "Ketik nama atau alias karaktermu (contoh: Hoshino, Gojo, Kobo) di kotak sebelah kartu ??? lalu klik Tebak. Tenang, sistem masih maafin typo ringan selama nyawamu masih ada.",
       },
     ],
   },
@@ -116,22 +116,22 @@ const STEPS: TutorialStepMeta[] = [
     id: "reveal",
     label: "5. Buka Segel",
     heading: "Kartu Terbuka, Poin, & Rematch",
-    subtitle: "Setelah ronde selesai, semua identitas rahasia di meja dibuka bersamaan.",
+    subtitle: "Setelah ronde kelar, semua identitas rahasia di meja bakal kebuka barengan.",
     callouts: [
       {
         num: 1,
         title: "3D Flip Kartu Rahasiamu",
-        desc: "Begitu tebakanmu tepat atau nyawa habis, segel ??? berbalik 3D menampilkan karakter asli serta siapa yang memilihkannya.",
+        desc: "Begitu tebakanmu bener atau nyawa habis, segel ??? bakal kebalik 3D nunjukin karakter asli dan siapa yang milihin buat kamu.",
       },
       {
         num: 2,
         title: "Hasil Meja & Hadiah +100 pt",
-        desc: "Lihat urutan juara dan karakter seluruh pemain. Pemenang yang login Discord otomatis menerima +100 pt ke Leaderboard Musim Ini.",
+        desc: "Lihat urutan juara dan karakter semua pemain. Pemenang yang login Discord otomatis dapet +100 pt ke Leaderboard Musim Ini.",
       },
       {
         num: 3,
         title: "Main Ronde Baru",
-        desc: "Host cukup klik Main Ronde Baru untuk langsung kembali ke Lobby dengan party yang sama tanpa membuat kode room ulang.",
+        desc: "Host tinggal klik Main Ronde Baru buat langsung balik ke Lobby bareng party yang sama tanpa bikin kode room ulang.",
       },
     ],
   },
@@ -874,11 +874,11 @@ export function HowToPlayModal({
               id="tutorial-modal-title"
               className="font-display text-lg font-extrabold text-[#F6F3EC] sm:text-xl"
             >
-              Panduan Bermain{" "}
+              Panduan Main{" "}
               <span className="text-[#F0C457]">Isekai University</span>
             </h2>
             <p className="text-xs text-[#C4CADB]">
-              Klik angka sorotan di gambar atau penjelasan untuk melihat fungsi tiap bagian.
+              Klik angka sorotan di gambar atau penjelasan buat lihat fungsi tiap bagian.
             </p>
           </div>
 
@@ -1050,7 +1050,7 @@ export function HowToPlayModal({
               onClick={onClose}
               className="min-h-[42px] rounded-full bg-[#41DFB3] px-6 text-xs font-black text-[#091512] transition-colors hover:brightness-110"
             >
-              Mengerti, Ayo Main
+              Mengerti, Yuk Main!
             </button>
           )}
         </div>
