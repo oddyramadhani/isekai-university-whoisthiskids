@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUser } from "@/lib/auth";
 import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
+import { extractUserProgression } from "@/lib/progression";
 import { extractRecentMatches } from "@/lib/room-helpers";
 
 export async function GET(
@@ -62,6 +63,24 @@ export async function GET(
       oshiCharacters = charRows.map(mapDbCharacter);
     }
 
+    const progression = extractUserProgression(
+      row.profile_config ?? undefined
+    );
+    let collectionCharacters: PreviewCharacter[] = [];
+    if (progression.collectionIds.length > 0) {
+      const topIds = progression.collectionIds.slice(0, 24);
+      const collRows = (await sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+        FROM characters
+        WHERE id = ANY(${topIds})
+      `) as DbCharacterRow[];
+      const byId = new Map(collRows.map((r) => [r.id, mapDbCharacter(r)]));
+      collectionCharacters = topIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PreviewCharacter => Boolean(c));
+    }
+
     return NextResponse.json({
       mode: "live",
       isOwner: viewer?.id === row.id,
@@ -75,6 +94,8 @@ export async function GET(
         wins: Number(row.wins) || 0,
         points: Number(row.points) || 0,
         oshiCharacters,
+        collectionCharacters,
+        progression,
         recentMatches: extractRecentMatches(row.profile_config),
       },
     });

@@ -9,8 +9,10 @@ import {
 } from "@/lib/db";
 import {
   extractRecentMatches,
+  preserveInternalProfileKeys,
   sanitizeProfileConfigPayload,
 } from "@/lib/room-helpers";
+import { extractUserProgression } from "@/lib/progression";
 
 const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
 
@@ -72,6 +74,26 @@ export async function GET() {
         .filter((c): c is PreviewCharacter => Boolean(c));
     }
 
+    const progression = user
+      ? extractUserProgression(
+          user.profileConfig as Record<string, unknown> | undefined
+        )
+      : null;
+    let collectionCharacters: PreviewCharacter[] = [];
+    if (progression && progression.collectionIds.length > 0) {
+      const topIds = progression.collectionIds.slice(0, 24);
+      const collRows = (await sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+        FROM characters
+        WHERE id = ANY(${topIds})
+      `) as DbCharacterRow[];
+      const byId = new Map(collRows.map((r) => [r.id, mapDbCharacter(r)]));
+      collectionCharacters = topIds
+        .map((id) => byId.get(id))
+        .filter((c): c is PreviewCharacter => Boolean(c));
+    }
+
     return NextResponse.json({
       mode: "live",
       env,
@@ -79,6 +101,8 @@ export async function GET() {
         ? {
             ...user,
             oshiCharacters,
+            collectionCharacters,
+            progression,
             recentMatches: extractRecentMatches(
               user.profileConfig as Record<string, unknown> | undefined
             ),
@@ -151,21 +175,15 @@ export async function PATCH(request: NextRequest) {
     const existingProfileMap = user.profileConfig as
       | Record<string, unknown>
       | undefined;
-    const existingLastAward =
-      typeof existingProfileMap?._lastRankedAwardAt === "number"
-        ? existingProfileMap._lastRankedAwardAt
-        : undefined;
-    const existingRecentMatches = Array.isArray(existingProfileMap?._recentMatches)
-      ? existingProfileMap._recentMatches
-      : undefined;
+    const existingProg = extractUserProgression(existingProfileMap);
     const nextConfig = body.profileConfig
-      ? {
-          ...sanitizeProfileConfigPayload(body.profileConfig),
-          ...(existingLastAward ? { _lastRankedAwardAt: existingLastAward } : {}),
-          ...(existingRecentMatches
-            ? { _recentMatches: existingRecentMatches }
-            : {}),
-        }
+      ? preserveInternalProfileKeys(
+          existingProfileMap,
+          sanitizeProfileConfigPayload(
+            body.profileConfig,
+            existingProg.dailyStreak.bestStreak
+          )
+        )
       : user.profileConfig;
 
     await sql`
@@ -196,11 +214,17 @@ export async function PATCH(request: NextRequest) {
         .map((id) => byId.get(id))
         .filter((c): c is PreviewCharacter => Boolean(c));
     }
+    const updatedProg = updated
+      ? extractUserProgression(
+          updated.profileConfig as Record<string, unknown> | undefined
+        )
+      : null;
     return NextResponse.json({
       user: updated
         ? {
             ...updated,
             oshiCharacters,
+            progression: updatedProg,
             recentMatches: extractRecentMatches(
               updated.profileConfig as Record<string, unknown> | undefined
             ),

@@ -14,6 +14,7 @@ import {
   UserProfileFullPage,
   type UserProfileConfig,
 } from "./ProfileStudio";
+import type { UserProgressionSummary } from "@/lib/progression";
 import {
   getDefaultPersistedState,
   loadPersistedState,
@@ -32,6 +33,8 @@ interface LiveProfilePayload {
   wins: number;
   points: number;
   oshiCharacters: PreviewCharacter[];
+  collectionCharacters?: PreviewCharacter[];
+  progression?: UserProgressionSummary | null;
   recentMatches?: Array<{
     id: string;
     roomCode: string;
@@ -247,6 +250,8 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             canEdit={liveIsOwner}
             catalog={liveCatalog}
             oshiCharactersOverride={liveProfile.oshiCharacters}
+            collectionCharacters={liveProfile.collectionCharacters}
+            progression={liveProfile.progression}
             recentMatches={liveProfile.recentMatches}
             config={draftConfig}
             onOpenStudio={liveIsOwner ? () => setStudioOpen(true) : undefined}
@@ -266,6 +271,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             discordConnected={true}
             catalog={liveCatalog}
             initialOshiCharacters={liveProfile.oshiCharacters}
+            bestDailyStreak={liveProfile.progression?.dailyStreak.bestStreak ?? 0}
             config={draftConfig}
             onChangeConfig={setDraftConfig}
           />

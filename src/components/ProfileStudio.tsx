@@ -9,6 +9,11 @@ import {
 import { SafeBBCodeView } from "@/lib/safe-bbcode";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import {
+  ACHIEVEMENT_DEFS,
+  STREAK_BANNERS,
+  type UserProgressionSummary,
+} from "@/lib/progression";
+import {
   CheckSealIcon,
   ChevronLeftIcon,
   CopyDocIcon,
@@ -45,6 +50,7 @@ export const PROFILE_BANNERS: {
   id: string;
   label: string;
   background: string;
+  reqStreak?: number;
 }[] = [
   {
     id: "midnight-torii",
@@ -76,6 +82,7 @@ export const PROFILE_BANNERS: {
     background:
       "radial-gradient(circle at 80% 28%, rgba(240,196,87,0.4), transparent 54%), linear-gradient(135deg, #2F2411 0%, #523D1B 55%, #1B150C 100%)",
   },
+  ...STREAK_BANNERS,
 ];
 
 export const PROFILE_ACCENTS: { label: string; hex: string }[] = [
@@ -464,6 +471,7 @@ interface ProfileStudioModalProps {
   discordConnected: boolean;
   catalog?: PreviewCharacter[];
   initialOshiCharacters?: PreviewCharacter[];
+  bestDailyStreak?: number;
   config: UserProfileConfig;
   onChangeConfig: (next: UserProfileConfig) => void;
 }
@@ -478,6 +486,7 @@ export function ProfileStudioModal({
   discordConnected,
   catalog,
   initialOshiCharacters,
+  bestDailyStreak = 0,
   config,
   onChangeConfig,
 }: ProfileStudioModalProps) {
@@ -516,7 +525,7 @@ export function ProfileStudioModal({
       setOshiSearching(true);
       const params = new URLSearchParams();
       if (q) params.set("search", q);
-      params.set("limit", "24");
+      params.set("limit", q ? "100" : "36");
       fetch(`/api/characters?${params.toString()}`)
         .then((r) => r.json())
         .then(
@@ -896,27 +905,44 @@ export function ProfileStudioModal({
 
                 <fieldset>
                   <legend className="text-xs font-bold text-[#C4CADB]">
-                    Banner Preset (Fallback)
+                    Banner Preset dan Hadiah Daily Streak
                   </legend>
                   <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {PROFILE_BANNERS.map((banner) => (
-                      <button
-                        key={banner.id}
-                        type="button"
-                        onClick={() =>
-                          onChangeConfig({ ...config, bannerId: banner.id })
-                        }
-                        aria-pressed={config.bannerId === banner.id}
-                        style={{ background: banner.background }}
-                        className={`min-h-[44px] rounded-2xl px-3 text-xs font-extrabold text-white ${
-                          config.bannerId === banner.id
-                            ? "ring-2 ring-[#F0C457]"
-                            : "ring-1 ring-white/15"
-                        }`}
-                      >
-                        {banner.label}
-                      </button>
-                    ))}
+                    {PROFILE_BANNERS.map((banner) => {
+                      const locked =
+                        Boolean(banner.reqStreak) &&
+                        bestDailyStreak < (banner.reqStreak ?? 0);
+                      return (
+                        <button
+                          key={banner.id}
+                          type="button"
+                          disabled={locked}
+                          onClick={() => {
+                            if (!locked) {
+                              onChangeConfig({ ...config, bannerId: banner.id });
+                            }
+                          }}
+                          aria-pressed={config.bannerId === banner.id}
+                          style={{ background: banner.background }}
+                          className={`min-h-[46px] rounded-2xl px-3 py-1.5 text-xs font-extrabold text-white transition-opacity ${
+                            locked
+                              ? "cursor-not-allowed opacity-55 ring-1 ring-white/10"
+                              : config.bannerId === banner.id
+                                ? "ring-2 ring-[#F0C457]"
+                                : "ring-1 ring-white/15"
+                          }`}
+                        >
+                          <span className="block truncate">{banner.label}</span>
+                          {banner.reqStreak ? (
+                            <span className="block text-[10px] font-semibold text-[#F0C457]">
+                              {locked
+                                ? `Terkunci · Streak ${banner.reqStreak}`
+                                : `Hadiah Streak ${banner.reqStreak}`}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 </fieldset>
 
@@ -1202,6 +1228,8 @@ interface UserProfileFullPageProps {
   canEdit?: boolean;
   catalog?: PreviewCharacter[];
   oshiCharactersOverride?: PreviewCharacter[];
+  collectionCharacters?: PreviewCharacter[];
+  progression?: UserProgressionSummary | null;
   recentMatches?: Array<{
     id: string;
     roomCode: string;
@@ -1235,6 +1263,8 @@ export function UserProfileFullPage({
   canEdit = true,
   catalog,
   oshiCharactersOverride,
+  collectionCharacters = [],
+  progression = null,
   recentMatches = [],
   config,
   onOpenStudio,
@@ -1462,6 +1492,85 @@ export function UserProfileFullPage({
                 </div>
               )}
             </div>
+
+            {/* Koleksi Kartu Terbuka */}
+            <div className="px-5 py-5 sm:px-7">
+              <div className="flex items-center justify-between gap-2 pb-3">
+                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                  Koleksi Kartu Terbuka
+                </h2>
+                <span className="rounded-full bg-[#41DFB3]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#41DFB3]">
+                  {progression?.collectionTotal ?? collectionCharacters.length} Kartu
+                </span>
+              </div>
+              {collectionCharacters.length === 0 ? (
+                <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-4 text-center text-xs text-[#9CA8C2]">
+                  Belum ada kartu yang terpecahkan. Mainkan Room Multiplayer atau
+                  Daily Challenge untuk membuka koleksi kartu.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {collectionCharacters.slice(0, 12).map((char) => (
+                    <div
+                      key={char.id}
+                      className="flex items-center gap-2.5 rounded-xl bg-[var(--bg-canvas)]/75 p-2.5 ring-1 ring-white/8"
+                    >
+                      <CharacterThumb character={char} size="sm" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-extrabold text-[#F6F3EC]">
+                          {char.name}
+                        </div>
+                        <div className="truncate text-[10.5px] text-[#9CA8C2]">
+                          {char.origin}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Achievement & Badge Akademi */}
+            <div className="px-5 py-5 sm:px-7">
+              <div className="flex items-center justify-between gap-2 pb-3">
+                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                  Achievement dan Badge
+                </h2>
+                <span className="text-[11px] font-bold text-[#F0C457]">
+                  {(progression?.badges ?? []).length}/{ACHIEVEMENT_DEFS.length} Terbuka
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {ACHIEVEMENT_DEFS.map((badge) => {
+                  const unlocked = (progression?.badges ?? []).includes(badge.id);
+                  const toneStyle = unlocked
+                    ? badge.tone === "mint"
+                      ? "bg-[#41DFB3]/14 text-[#41DFB3] ring-[#41DFB3]/35"
+                      : badge.tone === "rose"
+                        ? "bg-[#F47C87]/14 text-[#F47C87] ring-[#F47C87]/35"
+                        : "bg-[#F0C457]/14 text-[#F0C457] ring-[#F0C457]/35"
+                    : "bg-[var(--bg-canvas)]/55 text-[#8A96B2] ring-white/8 opacity-75";
+                  return (
+                    <div
+                      key={badge.id}
+                      className={`rounded-xl p-3 ring-1 ${toneStyle}`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-extrabold">
+                          {badge.title}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase">
+                          {unlocked ? "Aktif" : "Terkunci"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-[#C4CADB]">
+                        {badge.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Right 4 Cols: Minat & Statistik */}
@@ -1505,6 +1614,58 @@ export function UserProfileFullPage({
                   {points} pt
                 </p>
                 <p className="text-xs text-[#C4CADB]">Poin</p>
+              </div>
+            </div>
+
+            {/* Daily Streak & Series Mastery */}
+            <div className="space-y-3 border-t border-white/8 pt-4">
+              <div className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)]/80 px-3.5 py-2.5 ring-1 ring-white/8">
+                <div>
+                  <p className="text-xs font-extrabold text-[#F6F3EC]">
+                    Daily Challenge Streak
+                  </p>
+                  <p className="text-[11px] text-[#9CA8C2]">
+                    Rekor Terbaik: {progression?.dailyStreak.bestStreak ?? 0} Hari
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1 text-xs font-extrabold text-[#41DFB3]">
+                  {progression?.dailyStreak.currentStreak ?? 0} Hari
+                </span>
+              </div>
+
+              <div>
+                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                  Mastery per Series
+                </h2>
+                {!progression || progression.seriesMastery.length === 0 ? (
+                  <p className="mt-2 rounded-2xl bg-[var(--bg-canvas)]/70 px-3.5 py-3 text-center text-xs text-[#9CA8C2]">
+                    Mastery terbuka otomatis saat menebak karakter dari suatu series.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5">
+                    {progression.seriesMastery.slice(0, 6).map((m) => (
+                      <li
+                        key={m.series}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-canvas)]/80 px-3 py-2 text-xs ring-1 ring-white/8"
+                      >
+                        <span className="truncate font-bold text-[#F6F3EC]">
+                          {m.series}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            m.tier === "Emas"
+                              ? "bg-[#F0C457]/18 text-[#F0C457]"
+                              : m.tier === "Perak"
+                                ? "bg-[#41DFB3]/18 text-[#41DFB3]"
+                                : "bg-white/10 text-[#C4CADB]"
+                          }`}
+                        >
+                          {m.tier} · {m.count}x
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
 

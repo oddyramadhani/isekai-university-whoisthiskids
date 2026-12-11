@@ -435,9 +435,24 @@ export default function CharacterCatalogClient({
 
               <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <span className="inline-block rounded-full bg-[#F0C457]/15 px-3 py-1 text-[11px] font-bold text-[#F0C457] ring-1 ring-[#F0C457]/35">
-                    {inspected.categoryLabel}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-block rounded-full bg-[#F0C457]/15 px-3 py-1 text-[11px] font-bold text-[#F0C457] ring-1 ring-[#F0C457]/35">
+                      {inspected.categoryLabel}
+                    </span>
+                    {inspected.difficulty && inspected.difficulty.attempts >= 3 ? (
+                      <span
+                        className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold ring-1 ${
+                          inspected.difficulty.tier === "Mudah"
+                            ? "bg-[#41DFB3]/15 text-[#41DFB3] ring-[#41DFB3]/35"
+                            : inspected.difficulty.tier === "Sedang"
+                              ? "bg-[#F0C457]/15 text-[#F0C457] ring-[#F0C457]/35"
+                              : "bg-[#F47C87]/15 text-[#F47C87] ring-[#F47C87]/35"
+                        }`}
+                      >
+                        Kesulitan {inspected.difficulty.tier} · {inspected.difficulty.solveRate}% Terpecahkan
+                      </span>
+                    ) : null}
+                  </div>
                   <h2 className="mt-2 font-display text-2xl font-extrabold leading-tight text-[#F6F3EC]">
                     {inspected.name}
                   </h2>

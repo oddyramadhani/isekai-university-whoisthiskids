@@ -28,7 +28,10 @@ export function CustomPackModal({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CategoryId | "all">("all");
   const [results, setResults] = useState<PreviewCharacter[]>([]);
+  const [totalMatched, setTotalMatched] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [randomizing, setRandomizing] = useState(false);
 
   useEffect(() => {
@@ -46,15 +49,25 @@ export function CustomPackModal({
     const delay = search.trim() ? 200 : 0;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      const params = new URLSearchParams({ limit: "36" });
+      const params = new URLSearchParams({ limit: "120", offset: "0" });
       if (search.trim()) params.set("search", search.trim());
       if (category !== "all") params.set("category", category);
 
       fetch(`/api/characters?${params.toString()}`)
         .then((r) => r.json())
-        .then((data: { characters?: PreviewCharacter[] }) => {
-          if (!cancelled) setResults(data.characters ?? []);
-        })
+        .then(
+          (data: {
+            characters?: PreviewCharacter[];
+            totalMatched?: number;
+            hasMore?: boolean;
+          }) => {
+            if (!cancelled) {
+              setResults(data.characters ?? []);
+              setTotalMatched(data.totalMatched ?? 0);
+              setHasMore(Boolean(data.hasMore));
+            }
+          }
+        )
         .catch(() => {})
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -66,6 +79,39 @@ export function CustomPackModal({
       window.clearTimeout(timer);
     };
   }, [open, search, category]);
+
+  async function handleLoadMore() {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        limit: "120",
+        offset: String(results.length),
+      });
+      if (search.trim()) params.set("search", search.trim());
+      if (category !== "all") params.set("category", category);
+      const res = await fetch(`/api/characters?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        characters?: PreviewCharacter[];
+        totalMatched?: number;
+        hasMore?: boolean;
+      };
+      const next = data.characters ?? [];
+      setResults((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...next.filter((c) => !seen.has(c.id))];
+      });
+      if (typeof data.totalMatched === "number") {
+        setTotalMatched(data.totalMatched);
+      }
+      setHasMore(Boolean(data.hasMore));
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   if (!open) return null;
 
@@ -239,6 +285,22 @@ export function CustomPackModal({
               ))}
             </div>
           )}
+
+          {hasMore ? (
+            <div className="mt-4 flex flex-col items-center gap-1.5">
+              <p className="text-[11px] text-[#9CA8C2] tabular-nums">
+                Menampilkan {results.length} dari {totalMatched} karakter cocok
+              </p>
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={handleLoadMore}
+                className="min-h-[40px] rounded-full bg-white/10 px-5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-50"
+              >
+                {loadingMore ? "Memuat..." : "Muat Lebih Banyak"}
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {/* Footer */}

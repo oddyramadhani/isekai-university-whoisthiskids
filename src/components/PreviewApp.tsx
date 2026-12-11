@@ -14,6 +14,8 @@ import {
   type PreviewCharacter,
 } from "@/data/preview-data";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
+import { matchesCharacterSearch } from "@/lib/character-search";
+import type { UserProgressionSummary } from "@/lib/progression";
 import {
   clearActiveRoomCode,
   readActiveRoomCode,
@@ -119,6 +121,8 @@ export interface LiveUserDTO {
   wins: number;
   points: number;
   oshiCharacters?: PreviewCharacter[];
+  collectionCharacters?: PreviewCharacter[];
+  progression?: UserProgressionSummary | null;
   recentMatches?: Array<{
     id: string;
     roomCode: string;
@@ -647,23 +651,11 @@ export default function PreviewApp({
     !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
 
   const filteredCatalog = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const sq = seriesQuery.trim().toLowerCase();
-
     const matched = sortedByRating.filter((item) => {
       const catMatch =
         filterCategory === "all" || item.category === filterCategory;
       if (!catMatch) return false;
-      if (sq && !item.origin.toLowerCase().includes(sq)) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.origin.toLowerCase().includes(q) ||
-        item.mediaType.toLowerCase().includes(q) ||
-        item.aliases.some((alias) => alias.toLowerCase().includes(q))
-      );
+      return matchesCharacterSearch(item, searchQuery, seriesQuery);
     });
 
     return isDefaultTop20View ? matched.slice(0, TOP_DEFAULT_LIMIT) : matched;
@@ -1233,8 +1225,20 @@ export default function PreviewApp({
             </nav>
           ) : null}
 
-          {/* Zone 3: Far-Right Tutorial + Theme Toggle + User PFP */}
+          {/* Zone 3: Far-Right Daily + Tournament + Tutorial + Theme Toggle + User PFP */}
           <div className="order-2 flex items-center gap-2 lg:order-3">
+            <Link
+              href="/daily"
+              className="hidden min-h-[40px] items-center rounded-full bg-[#41DFB3]/14 px-3.5 text-xs font-extrabold text-[#41DFB3] ring-1 ring-[#41DFB3]/35 transition-colors hover:bg-[#41DFB3] hover:text-[#091512] sm:inline-flex"
+            >
+              Daily Challenge
+            </Link>
+            <Link
+              href="/tournaments"
+              className="hidden min-h-[40px] items-center rounded-full bg-[#F0C457]/14 px-3.5 text-xs font-extrabold text-[#F0C457] ring-1 ring-[#F0C457]/35 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] md:inline-flex"
+            >
+              Turnamen
+            </Link>
             <button
               type="button"
               onClick={() => setTutorialOpen(true)}
@@ -1334,6 +1338,22 @@ export default function PreviewApp({
                     >
                       Edit Profil
                     </button>
+                    <Link
+                      href="/daily"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#41DFB3] transition-colors hover:bg-white/10"
+                    >
+                      Daily Challenge
+                    </Link>
+                    <Link
+                      href="/tournaments"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F0C457] transition-colors hover:bg-white/10"
+                    >
+                      Turnamen Mingguan
+                    </Link>
                     <Link
                       href="/characters"
                       role="menuitem"
@@ -1552,8 +1572,19 @@ export default function PreviewApp({
                     </strong>{" "}
                     Daftar Karakter
                   </Link>
-                  <span>2–8 Pemain</span>
-                  <span>Anime · Game · VTuber</span>
+                  <Link
+                    href="/daily"
+                    className="font-bold text-[#41DFB3] underline-offset-4 hover:underline"
+                  >
+                    Daily Challenge
+                  </Link>
+                  <Link
+                    href="/tournaments"
+                    className="font-bold text-[#F0C457] underline-offset-4 hover:underline"
+                  >
+                    Bracket Turnamen
+                  </Link>
+                  <span>Mode Klasik · Reverse · Draft Battle</span>
                   <button
                     type="button"
                     onClick={() => setTutorialOpen(true)}
@@ -1941,6 +1972,8 @@ export default function PreviewApp({
             points={userPoints}
             catalog={fullCatalog}
             oshiCharactersOverride={liveUser?.oshiCharacters}
+            collectionCharacters={liveUser?.collectionCharacters}
+            progression={liveUser?.progression}
             recentMatches={liveUser?.recentMatches}
             config={effectiveProfileConfig}
             onOpenStudio={() => setStudioOpen(true)}
@@ -3198,6 +3231,7 @@ export default function PreviewApp({
         discordConnected={discordConnected}
         catalog={fullCatalog}
         initialOshiCharacters={liveUser?.oshiCharacters}
+        bestDailyStreak={liveUser?.progression?.dailyStreak.bestStreak ?? 0}
         config={effectiveProfileConfig}
         onChangeConfig={setProfileConfig}
       />
@@ -3227,6 +3261,20 @@ export default function PreviewApp({
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span>Tema {currentTheme.name}</span>
+            <span className="text-white/25">|</span>
+            <Link
+              href="/daily"
+              className="font-bold text-[#41DFB3] hover:underline"
+            >
+              Daily Challenge
+            </Link>
+            <span className="text-white/25">|</span>
+            <Link
+              href="/tournaments"
+              className="font-bold text-[#F0C457] hover:underline"
+            >
+              Turnamen
+            </Link>
             <span className="text-white/25">|</span>
             <Link
               href="/characters"

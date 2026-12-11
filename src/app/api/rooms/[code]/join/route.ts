@@ -107,6 +107,25 @@ export async function POST(
       );
     }
 
+    const tournamentAllowedUserIds = Array.isArray(
+      room.settings?.tournamentAllowedUserIds
+    )
+      ? (room.settings?.tournamentAllowedUserIds as unknown[]).filter(
+          (id): id is string => typeof id === "string"
+        )
+      : [];
+    if (tournamentAllowedUserIds.length > 0) {
+      if (!user?.id || !tournamentAllowedUserIds.includes(user.id)) {
+        return NextResponse.json(
+          {
+            error:
+              "Room ini khusus 2 peserta match turnamen. Buka halaman Turnamen dan pilih Tonton Live untuk menonton.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     if (activePlayers.length >= 8) {
       return NextResponse.json(
         { error: "Room sudah penuh (maksimal 8 pemain)." },
@@ -147,7 +166,8 @@ export async function POST(
     if (ipHash) {
       await sql`
         UPDATE rooms
-        SET settings = jsonb_set(
+        SET host_player_id = CASE WHEN host_player_id = '' OR host_player_id IS NULL THEN ${playerId} ELSE host_player_id END,
+            settings = jsonb_set(
               jsonb_set(
                 COALESCE(settings, '{}'::jsonb),
                 '{playerIpHashes}',
@@ -165,7 +185,8 @@ export async function POST(
     } else {
       await sql`
         UPDATE rooms
-        SET state_version = state_version + 1,
+        SET host_player_id = CASE WHEN host_player_id = '' OR host_player_id IS NULL THEN ${playerId} ELSE host_player_id END,
+            state_version = state_version + 1,
             updated_at = NOW()
         WHERE code = ${code}
       `;

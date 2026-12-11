@@ -12,7 +12,8 @@ export type GameSourceId =
   | "blue-archive"
   | "fgo"
   | "wuwa"
-  | "pjsk";
+  | "pjsk"
+  | "pokemon";
 
 export interface GameCandidate extends PreviewCharacter {
   externalId: string;
@@ -114,6 +115,14 @@ export const GAME_SOURCES: Array<{
     group: "Anime-Adapted & Gacha",
     provider: "Sekai Master DB",
     description: "26 karakter Virtual Singer & seluruh 5 unit Colorful Stage + Portrait.",
+  },
+  {
+    id: "pokemon",
+    label: "Pokémon Pokédex",
+    group: "Anime-Adapted & Gacha",
+    provider: "PokéAPI",
+    description: "National Pokédex lengkap dengan Official Artwork HD & Region Gen 1–9.",
+    variantLabel: "Sertakan seluruh Gen 1 sampai Gen 9 (1.025 Pokémon)",
   },
 ];
 
@@ -1390,6 +1399,113 @@ async function fetchProjectSekai(): Promise<{
   return { label: "Project SEKAI (Sekai Master DB)", characters: list };
 }
 
+const POKEMON_GENS: Array<{ maxId: number; gen: string; region: string; tone: string }> = [
+  { maxId: 151, gen: "Gen 1", region: "Kanto", tone: "#F0C457" },
+  { maxId: 251, gen: "Gen 2", region: "Johto", tone: "#41DFB3" },
+  { maxId: 386, gen: "Gen 3", region: "Hoenn", tone: "#68B5F0" },
+  { maxId: 493, gen: "Gen 4", region: "Sinnoh", tone: "#B39DF2" },
+  { maxId: 649, gen: "Gen 5", region: "Unova", tone: "#D6DCEB" },
+  { maxId: 721, gen: "Gen 6", region: "Kalos", tone: "#F28FB0" },
+  { maxId: 809, gen: "Gen 7", region: "Alola", tone: "#F0C457" },
+  { maxId: 905, gen: "Gen 8", region: "Galar", tone: "#F26D7D" },
+  { maxId: 1025, gen: "Gen 9", region: "Paldea", tone: "#41DFB3" },
+];
+
+const POKEMON_SPECIAL_NAMES: Record<string, string> = {
+  "nidoran-f": "Nidoran♀",
+  "nidoran-m": "Nidoran♂",
+  "mr-mime": "Mr. Mime",
+  "mr-rime": "Mr. Rime",
+  "mime-jr": "Mime Jr.",
+  "ho-oh": "Ho-Oh",
+  "porygon-z": "Porygon-Z",
+  "farfetchd": "Farfetch'd",
+  "sirfetchd": "Sirfetch'd",
+  "flabebe": "Flabébé",
+  "type-null": "Type: Null",
+  "jangmo-o": "Jangmo-o",
+  "hakamo-o": "Hakamo-o",
+  "kommo-o": "Kommo-o",
+  "tapu-koko": "Tapu Koko",
+  "tapu-lele": "Tapu Lele",
+  "tapu-bulu": "Tapu Bulu",
+  "tapu-fini": "Tapu Fini",
+  "wo-chien": "Wo-Chien",
+  "chien-pao": "Chien-Pao",
+  "ting-lu": "Ting-Lu",
+  "chi-yu": "Chi-Yu",
+};
+
+function formatPokemonName(slug: string): string {
+  const lower = slug.toLowerCase().trim();
+  if (POKEMON_SPECIAL_NAMES[lower]) return POKEMON_SPECIAL_NAMES[lower];
+  return lower
+    .split("-")
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+async function fetchPokedex(includeAllGens: boolean): Promise<{
+  label: string;
+  characters: GameCandidate[];
+}> {
+  const limit = includeAllGens ? 1025 : 251;
+  const res = await fetch(
+    `https://pokeapi.co/api/v2/pokemon?limit=${limit}&offset=0`,
+    { headers: { "User-Agent": "IsekaiUniversity/1.0" } }
+  );
+  if (!res.ok) throw new Error(`PokéAPI HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    results?: Array<{ name?: string; url?: string }>;
+  };
+
+  const ICONIC_DEX = new Set([
+    1, 4, 6, 7, 9, 25, 39, 52, 54, 94, 131, 133, 143, 149, 150, 151,
+    196, 197, 249, 250, 257, 282, 384, 445, 448, 658, 700, 778, 887,
+  ]);
+
+  const list: GameCandidate[] = [];
+  for (const row of json.results ?? []) {
+    if (!row.name || !row.url) continue;
+    const match = row.url.match(/\/pokemon\/(\d+)\/?$/);
+    if (!match) continue;
+    const dexId = Number.parseInt(match[1], 10);
+    if (!Number.isFinite(dexId) || dexId <= 0) continue;
+
+    const displayName = formatPokemonName(row.name);
+    const genInfo =
+      POKEMON_GENS.find((g) => dexId <= g.maxId) ??
+      POKEMON_GENS[POKEMON_GENS.length - 1];
+    const dexTag = `#${String(dexId).padStart(3, "0")}`;
+    const isIconic = ICONIC_DEX.has(dexId);
+
+    list.push({
+      id: `poke-${dexId}`,
+      externalId: String(dexId),
+      name: displayName,
+      aliases: buildNameAliases(displayName, [dexTag, row.name]),
+      origin: "Pokémon",
+      mediaType: "Game",
+      category: "game-anime",
+      categoryLabel: "Game Anime Style",
+      kanjiMark: displayName.charAt(0).toUpperCase(),
+      traits: ["Pokémon", genInfo.gen, genInfo.region],
+      factSheet: `${displayName} (${dexTag}) adalah Pokémon dari ${genInfo.gen} wilayah ${genInfo.region} di National Pokédex.`,
+      crestTone: genInfo.tone,
+      previewRating: isIconic ? 94 : dexId <= 151 ? 88 : dexId <= 251 ? 85 : 81,
+      imageUrl: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${dexId}.png`,
+      role: genInfo.gen.toUpperCase(),
+    });
+  }
+
+  return {
+    label: includeAllGens
+      ? "Pokémon Pokédex Gen 1–9 (PokéAPI)"
+      : "Pokémon Pokédex Gen 1–2 (PokéAPI)",
+    characters: list,
+  };
+}
+
 export async function fetchDedicatedGameCharacters(
   gameId: GameSourceId,
   includeExtraVariants = false,
@@ -1420,5 +1536,7 @@ export async function fetchDedicatedGameCharacters(
       return fetchWutheringWaves(includeNpcs);
     case "pjsk":
       return fetchProjectSekai();
+    case "pokemon":
+      return fetchPokedex(includeExtraVariants);
   }
 }

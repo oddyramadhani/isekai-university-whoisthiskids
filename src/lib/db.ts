@@ -2,17 +2,113 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import {
   PREVIEW_CHARACTERS,
   type CategoryId,
+  type CharacterDifficultyInfo,
+  type CharacterDifficultyTier,
   type MediaType,
   type PreviewCharacter,
-} from "@/data/preview-data";
+} from "../data/preview-data.ts";
 
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let seededChecked = false;
+let extraTablesChecked = false;
 let characterCache: { data: PreviewCharacter[]; expiresAt: number } | null = null;
 const CHARACTER_CACHE_TTL_MS = 60_000;
 
 export function invalidateCharacterCache(): void {
   characterCache = null;
+}
+
+export async function ensureExtraTables(): Promise<void> {
+  if (extraTablesChecked) return;
+  const sql = getSql();
+  if (!sql) return;
+  await sql`
+    CREATE TABLE IF NOT EXISTS character_stats (
+      character_id TEXT PRIMARY KEY,
+      attempts INT NOT NULL DEFAULT 0,
+      solves INT NOT NULL DEFAULT 0,
+      forfeits INT NOT NULL DEFAULT 0,
+      total_solve_sec INT NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS tournaments (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      max_players INT NOT NULL DEFAULT 8,
+      round_themes JSONB NOT NULL DEFAULT '[]'::jsonb,
+      participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+      bracket JSONB NOT NULL DEFAULT '[]'::jsonb,
+      champion_user_id TEXT,
+      champion_title TEXT NOT NULL DEFAULT 'Grand Champion',
+      created_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  try {
+    await sql`
+      ALTER TABLE room_messages
+      DROP CONSTRAINT IF EXISTS room_messages_kind_check
+    `;
+    await sql`
+      ALTER TABLE room_messages
+      ADD CONSTRAINT room_messages_kind_check
+      CHECK (kind IN ('question', 'guess', 'system', 'chat'))
+    `;
+  } catch {
+    // Ignore if table does not exist yet or constraint already matches
+  }
+  extraTablesChecked = true;
+}
+
+export function computeCharacterDifficulty(
+  attempts: number,
+  solves: number
+): CharacterDifficultyInfo {
+  const safeAttempts = Math.max(0, Number(attempts) || 0);
+  const safeSolves = Math.max(0, Math.min(safeAttempts, Number(solves) || 0));
+  const solveRate =
+    safeAttempts > 0 ? Math.round((safeSolves / safeAttempts) * 100) : 0;
+  let tier: CharacterDifficultyTier = "Baru";
+  if (safeAttempts >= 3) {
+    if (solveRate >= 70) tier = "Mudah";
+    else if (solveRate >= 45) tier = "Sedang";
+    else if (solveRate >= 22) tier = "Sulit";
+    else tier = "Legendaris";
+  }
+  return { tier, attempts: safeAttempts, solves: safeSolves, solveRate };
+}
+
+export async function recordCharacterOutcome(
+  characterId: string,
+  outcome: "solved" | "wrong" | "forfeit",
+  solveSec = 0
+): Promise<void> {
+  if (!characterId) return;
+  const sql = getSql();
+  if (!sql) return;
+  try {
+    await ensureExtraTables();
+    const addSolve = outcome === "solved" ? 1 : 0;
+    const addForfeit = outcome === "forfeit" ? 1 : 0;
+    const clampedSec =
+      outcome === "solved" ? Math.max(0, Math.min(3600, Math.round(solveSec))) : 0;
+    await sql`
+      INSERT INTO character_stats (character_id, attempts, solves, forfeits, total_solve_sec, updated_at)
+      VALUES (${characterId}, 1, ${addSolve}, ${addForfeit}, ${clampedSec}, NOW())
+      ON CONFLICT (character_id) DO UPDATE
+      SET attempts = character_stats.attempts + 1,
+          solves = character_stats.solves + ${addSolve},
+          forfeits = character_stats.forfeits + ${addForfeit},
+          total_solve_sec = character_stats.total_solve_sec + ${clampedSec},
+          updated_at = NOW()
+    `;
+  } catch {
+    // Non-blocking telemetry write
+  }
 }
 
 export async function getCachedDbCharacters(): Promise<PreviewCharacter[]> {
@@ -23,11 +119,15 @@ export async function getCachedDbCharacters(): Promise<PreviewCharacter[]> {
   if (!sql) return PREVIEW_CHARACTERS;
 
   await ensureStarterCharactersSeeded();
+  await ensureExtraTables();
   const rows = (await sql`
-    SELECT id, name, aliases, origin, media_type, category, category_label,
-           kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-    FROM characters
-    ORDER BY rating DESC, name ASC
+    SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+           c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url,
+           COALESCE(cs.attempts, 0)::int AS stat_attempts,
+           COALESCE(cs.solves, 0)::int AS stat_solves
+    FROM characters c
+    LEFT JOIN character_stats cs ON cs.character_id = c.id
+    ORDER BY c.rating DESC, c.name ASC
   `) as DbCharacterRow[];
   const mapped = rows.map(mapDbCharacter);
   characterCache = {
@@ -94,6 +194,8 @@ export interface DbCharacterRow {
   crest_tone: string;
   rating: number;
   image_url: string | null;
+  stat_attempts?: number;
+  stat_solves?: number;
 }
 
 export const VTUBER_ORIGIN_REGEX =
@@ -132,6 +234,10 @@ export function mapDbCharacter(row: DbCharacterRow): PreviewCharacter {
     crestTone: row.crest_tone,
     previewRating: Number(row.rating) || 80,
     imageUrl: row.image_url ?? undefined,
+    difficulty: computeCharacterDifficulty(
+      row.stat_attempts ?? 0,
+      row.stat_solves ?? 0
+    ),
   };
 }
 

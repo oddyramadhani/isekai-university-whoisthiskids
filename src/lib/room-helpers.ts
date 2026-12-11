@@ -214,24 +214,54 @@ const ALLOWED_BANNERS = new Set([
   "mint-shibuya",
   "crimson-duel",
   "amber-archive",
+  "streak-3-aurora",
+  "streak-7-celestial",
+  "streak-14-eternal",
 ]);
+const STREAK_BANNER_REQ: Record<string, number> = {
+  "streak-3-aurora": 3,
+  "streak-7-celestial": 7,
+  "streak-14-eternal": 14,
+};
 const SAFE_HEX = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * Preserves all server-managed underscore-prefixed keys (`_recentMatches`, `_dailyChallenge`,
+ * `_collectionIds`, `_badges`, `_seriesMastery`, `_lastRankedAwardAt`, etc.) when user updates profile.
+ */
+export function preserveInternalProfileKeys(
+  existingConfig: Record<string, unknown> | undefined,
+  sanitizedPublicConfig: Record<string, unknown>
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...sanitizedPublicConfig };
+  if (!existingConfig) return merged;
+  for (const [key, val] of Object.entries(existingConfig)) {
+    if (key.startsWith("_") && val !== undefined) {
+      merged[key] = val;
+    }
+  }
+  return merged;
+}
 
 /**
  * Sanitizes user-submitted profile_config before persisting to Neon.tech.
  * Strips customTitle/grantedTitle completely (only SUPER_ADMIN may set granted_title).
  */
 export function sanitizeProfileConfigPayload(
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  bestStreak = 0
 ): Record<string, unknown> {
   const layout =
     typeof raw.layout === "string" && ALLOWED_LAYOUTS.has(raw.layout)
       ? raw.layout
       : "banner-hero";
-  const bannerId =
+  const requestedBanner =
     typeof raw.bannerId === "string" && ALLOWED_BANNERS.has(raw.bannerId)
       ? raw.bannerId
       : "midnight-torii";
+  const reqStreak = STREAK_BANNER_REQ[requestedBanner] ?? 0;
+  const bannerId =
+    bestStreak >= reqStreak ? requestedBanner : "midnight-torii";
   const accentColor =
     typeof raw.accentColor === "string" && SAFE_HEX.test(raw.accentColor)
       ? raw.accentColor
