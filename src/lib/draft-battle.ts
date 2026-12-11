@@ -1,7 +1,7 @@
 import type { PreviewCharacter } from "../data/preview-data.ts";
 import { canonicalizeSeriesName } from "./character-search.ts";
 
-export type RoomGameMode = "classic" | "reverse" | "draft";
+export type RoomGameMode = "classic" | "reverse" | "draft" | "pokajan";
 
 export interface DraftPlayerEntry {
   playerId: string;
