@@ -48,6 +48,19 @@ export async function ensureExtraTables(): Promise<void> {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  try {
+    await sql`
+      ALTER TABLE room_messages
+      DROP CONSTRAINT IF EXISTS room_messages_kind_check
+    `;
+    await sql`
+      ALTER TABLE room_messages
+      ADD CONSTRAINT room_messages_kind_check
+      CHECK (kind IN ('question', 'guess', 'system', 'chat'))
+    `;
+  } catch {
+    // Ignore if table does not exist yet or constraint already matches
+  }
   extraTablesChecked = true;
 }
 

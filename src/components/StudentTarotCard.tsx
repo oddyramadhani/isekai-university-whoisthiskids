@@ -13,6 +13,62 @@ interface SealedCardProps {
   livesRemaining?: number;
   maxLives?: number;
   size?: "xs" | "sm" | "md" | "lg";
+  hideHeader?: boolean;
+}
+
+/**
+ * Minecraft-style crisp pixel-art heart row for player life indicators.
+ */
+export function PixelHeartRow({
+  lives,
+  maxLives,
+  sizePx = 13,
+}: {
+  lives: number;
+  maxLives: number;
+  sizePx?: number;
+}) {
+  if (maxLives <= 0) {
+    return (
+      <span className="rounded bg-[#41DFB3]/18 px-1.5 py-0.5 text-[10px] font-extrabold text-[#41DFB3]">
+        Bebas
+      </span>
+    );
+  }
+  const safeLives = Math.max(0, lives);
+  return (
+    <span
+      className="inline-flex items-center gap-0.5"
+      aria-label={`${safeLives} dari ${maxLives} nyawa tersisa`}
+    >
+      {Array.from({ length: maxLives }).map((_, idx) => {
+        const filled = idx < safeLives;
+        const fill = filled ? "#E03C4B" : "#283147";
+        const border = filled ? "#111829" : "#151c2b";
+        const shine = filled ? "#FFD6DB" : "#3a4563";
+        return (
+          <svg
+            key={idx}
+            viewBox="0 0 9 8"
+            width={sizePx}
+            height={Math.round(sizePx * 0.9)}
+            aria-hidden="true"
+            shapeRendering="crispEdges"
+          >
+            <path
+              d="M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1V0z"
+              fill={border}
+            />
+            <path
+              d="M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1V1z"
+              fill={fill}
+            />
+            <rect x="2" y="2" width="1" height="1" fill={shine} />
+          </svg>
+        );
+      })}
+    </span>
+  );
 }
 
 const CARD_WIDTH: Record<"xs" | "sm" | "md" | "lg", string> = {
@@ -31,9 +87,14 @@ export function SealedIdentityCard({
   livesRemaining,
   maxLives,
   size = "md",
+  hideHeader = false,
 }: SealedCardProps) {
   return (
-    <div className={`mx-auto flex flex-col items-center ${CARD_WIDTH[size]}`}>
+    <div
+      className={`mx-auto flex flex-col items-center ${
+        hideHeader ? "w-full" : CARD_WIDTH[size]
+      }`}
+    >
       <div className="tcg-back-frame relative aspect-[5/7] w-full rounded-[16px] p-[6px] transition-transform duration-300 hover:-translate-y-1">
         <div className="tarot-seal-surface relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[11px] border border-[#F0C457]/75 p-3 text-[#F6F3EC]">
           <div className="flex items-center justify-between">
@@ -111,6 +172,9 @@ interface RevealedCardProps {
   highlightSelected?: boolean;
   isActiveTurn?: boolean;
   finishedRank?: number;
+  playerStatus?: "active" | "solved" | "forfeit" | "eliminated";
+  neutralIdleBorder?: boolean;
+  hideOwnerHeader?: boolean;
   size?: "xs" | "sm" | "md" | "lg";
 }
 
@@ -159,6 +223,9 @@ export function RevealedIdentityCard({
   highlightSelected = false,
   isActiveTurn = false,
   finishedRank,
+  playerStatus,
+  neutralIdleBorder = false,
+  hideOwnerHeader = false,
   size = "md",
 }: RevealedCardProps) {
   const palette = FULL_ART_BACKDROP[character.mediaType];
@@ -205,9 +272,11 @@ export function RevealedIdentityCard({
 
   return (
     <div
-      className={`group/card relative mx-auto flex flex-col items-center ${CARD_WIDTH[size]}`}
+      className={`group/card relative mx-auto flex flex-col items-center ${
+        hideOwnerHeader ? "w-full" : CARD_WIDTH[size]
+      }`}
     >
-      {ownerName ? (
+      {ownerName && !hideOwnerHeader ? (
         <div className="mb-1.5 flex w-full flex-col items-center text-center">
           <div className="flex max-w-full items-center justify-center gap-1">
             <p
@@ -244,18 +313,35 @@ export function RevealedIdentityCard({
         className={`${
           highlightSelected || isActiveTurn
             ? "tcg-gold-frame"
-            : "tcg-silver-frame"
-        } relative aspect-[5/7] w-full transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
-          isMini ? "rounded-[13px] p-[4px]" : "rounded-[16px] p-[6px]"
+            : playerStatus === "solved"
+              ? "bg-[#41DFB3]/70"
+              : playerStatus === "forfeit" || playerStatus === "eliminated"
+                ? "bg-[#F47C87]/55 opacity-65 grayscale-[35%]"
+                : neutralIdleBorder
+                  ? "bg-white/25"
+                  : "tcg-silver-frame"
+        } card-cq relative aspect-[5/7] w-full transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
+          isMini ? "rounded-[13px] p-[3px]" : "rounded-[16px] p-[6px]"
         }`}
       >
         {/* Full-Card Edge-to-Edge Artwork Canvas */}
         <div
           style={{ background: palette.artGradient }}
           className={`relative flex h-full w-full flex-col justify-between overflow-hidden text-[#F6F3EC] ${
-            isMini ? "rounded-[9px]" : "rounded-[11px]"
+            isMini ? "rounded-[10px]" : "rounded-[11px]"
           }`}
         >
+          {typeof finishedRank === "number" ? (
+            <span className="card-stamp-fluid absolute left-1 top-1 z-20 inline-flex items-center truncate rounded bg-[#41DFB3] font-black text-[#091512] shadow">
+              JUARA #{finishedRank}
+            </span>
+          ) : playerStatus === "forfeit" || playerStatus === "eliminated" ? (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#090d16]/55 px-1">
+              <span className="card-stamp-fluid inline-flex items-center justify-center truncate rounded bg-[#F47C87] font-black text-[#0d111c] shadow">
+                {playerStatus === "forfeit" ? "MENYERAH" : "ELIMINASI"}
+              </span>
+            </div>
+          ) : null}
           {/* Full-bleed Character Portrait Image (or stylized full-card art placeholder in preview) */}
           {character.imageUrl ? (
             <img
