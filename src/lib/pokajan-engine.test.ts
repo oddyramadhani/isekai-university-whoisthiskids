@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildPokajanDeck,
+  chooseBotDiscard,
+  evaluatePokajanHand,
+  type PokajanCard,
+} from "./pokajan-engine.ts";
+import type { PreviewCharacter } from "../data/preview-data.ts";
+
+function makeCard(overrides: Partial<PokajanCard>): PokajanCard {
+  return {
+    uid: `u_${Math.random()}`,
+    characterId: "c1",
+    name: "Furina",
+    series: "Genshin Impact",
+    color: "gold",
+    kanjiMark: "水",
+    ...overrides,
+  };
+}
+
+test("buildPokajanDeck creates 64 cards across 4 series", () => {
+  const sampleChars: PreviewCharacter[] = [];
+  const seriesNames = ["Genshin Impact", "Blue Archive", "Hololive", "Frieren"];
+  for (const s of seriesNames) {
+    for (let i = 1; i <= 4; i++) {
+      sampleChars.push({
+        id: `${s}-${i}`,
+        name: `${s} Char ${i}`,
+        aliases: [],
+        origin: s,
+        mediaType: "Game",
+        category: "game-anime",
+        categoryLabel: "Game",
+        kanjiMark: "星",
+        traits: [],
+        factSheet: "",
+        crestTone: "#F0C457",
+        previewRating: 90,
+        imageUrl: "https://example.com/a.jpg",
+      });
+    }
+  }
+  const built = buildPokajanDeck(sampleChars, "random");
+  assert.equal(built.seriesList.length, 4);
+  assert.equal(built.deck.length, 64);
+});
+
+test("evaluatePokajanHand detects Triple Oshi with Mono-Color x2 and Bonus Card", () => {
+  const hand = [
+    makeCard({ uid: "1", characterId: "hu-tao", name: "Hu Tao", color: "mint" }),
+    makeCard({ uid: "2", characterId: "hu-tao", name: "Hu Tao", color: "mint" }),
+    makeCard({ uid: "3", characterId: "hu-tao", name: "Hu Tao", color: "mint" }),
+    makeCard({ uid: "4", characterId: "x1", series: "Frieren", color: "gold" }),
+    makeCard({ uid: "5", characterId: "x2", series: "Hololive", color: "rose" }),
+    makeCard({ uid: "6", characterId: "x3", series: "Blue Archive", color: "gold" }),
+    makeCard({ uid: "7", characterId: "x4", series: "Blue Archive", color: "rose" }),
+  ];
+  const res = evaluatePokajanHand(hand, "hu-tao");
+  assert.equal(res.matched, true);
+  assert.equal(res.monoColor, true);
+  assert.equal(res.bonusCount, 3);
+  // 150 * 2 (mono) + 3 * 100 (bonus) = 600
+  assert.equal(res.totalScore, 600);
+});
+
+test("evaluatePokajanHand detects 4-member Set Series", () => {
+  const hand = [
+    makeCard({ uid: "1", characterId: "g1", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "2", characterId: "g2", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "3", characterId: "g3", series: "Genshin Impact", color: "rose" }),
+    makeCard({ uid: "4", characterId: "g4", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "5", characterId: "b1", series: "Blue Archive", color: "gold" }),
+    makeCard({ uid: "6", characterId: "b2", series: "Hololive", color: "mint" }),
+    makeCard({ uid: "7", characterId: "b3", series: "Frieren", color: "rose" }),
+  ];
+  const res = evaluatePokajanHand(hand, "none");
+  assert.equal(res.matched, true);
+  assert.equal(res.yakuName, "Set Series: Genshin Impact");
+  assert.equal(res.totalScore, 200);
+});
+
+test("chooseBotDiscard discards isolated card", () => {
+  const isolated = makeCard({ uid: "iso", characterId: "solo", series: "Frieren" });
+  const hand = [
+    makeCard({ uid: "1", characterId: "g1", series: "Genshin Impact" }),
+    makeCard({ uid: "2", characterId: "g1", series: "Genshin Impact" }),
+    makeCard({ uid: "3", characterId: "g2", series: "Genshin Impact" }),
+    isolated,
+  ];
+  assert.equal(chooseBotDiscard(hand).uid, "iso");
+});

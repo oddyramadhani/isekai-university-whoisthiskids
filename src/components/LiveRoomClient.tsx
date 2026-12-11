@@ -42,6 +42,12 @@ import { PROFILE_BANNERS } from "./ProfileStudio";
 import ShareResultButton from "./ShareResultButton";
 import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import {
+  POKAJAN_SERIES_PRESETS,
+  type PokajanCard,
+  type PokajanCardColor,
+  type PokajanYakuResult,
+} from "@/lib/pokajan-engine";
+import {
   CharacterBannerTile,
   PixelHeartRow,
   RevealedIdentityCard,
@@ -134,6 +140,66 @@ interface RoomMessageDTO {
   createdAt: string;
 }
 
+interface PokajanClientDTO {
+  presetId: string;
+  seriesList: string[];
+  bonusCharacter: {
+    id: string;
+    name: string;
+    series: string;
+    imageUrl?: string;
+    kanjiMark: string;
+  };
+  deckCount: number;
+  activeSeatIndex: number;
+  turnPhase: "WAIT_DRAW" | "WAIT_DISCARD" | "RON_WINDOW";
+  lastDiscard: { seatId: string; card: PokajanCard } | null;
+  ronEligibleSeatIds: string[];
+  lastCallBanner: {
+    winnerSeatId: string;
+    winnerName: string;
+    yakuName: string;
+    totalScore: number;
+    kind: "tsumo" | "ron";
+    monoColor: boolean;
+    bonusCount: number;
+    cards: PokajanCard[];
+  } | null;
+  seats: Array<{
+    seatId: string;
+    nickname: string;
+    isBot: boolean;
+    coins: number;
+    handCount: number;
+    discards: PokajanCard[];
+  }>;
+  myHand: PokajanCard[];
+  myEval: PokajanYakuResult | null;
+  canRon: boolean;
+  myRonEval: PokajanYakuResult | null;
+}
+
+const POKAJAN_COLOR_STYLES: Record<
+  PokajanCardColor,
+  { badge: string; ring: string; label: string }
+> = {
+  gold: {
+    badge: "bg-[#F0C457] text-[#0D111C]",
+    ring: "ring-[#F0C457]/75",
+    label: "Gold",
+  },
+  mint: {
+    badge: "bg-[#41DFB3] text-[#091512]",
+    ring: "ring-[#41DFB3]/75",
+    label: "Mint",
+  },
+  rose: {
+    badge: "bg-[#F47C87] text-[#1A090D]",
+    ring: "ring-[#F47C87]/75",
+    label: "Rose",
+  },
+};
+
 interface RoomStateDTO {
   joined: boolean;
   spectating?: boolean;
@@ -148,6 +214,7 @@ interface RoomStateDTO {
   myDraftPicks?: string[];
   reverseSecretCharacter?: PreviewCharacter | null;
   draftStandings?: DraftStanding[];
+  pokajan?: PokajanClientDTO | null;
   room: {
     code: string;
     status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
@@ -162,6 +229,7 @@ interface RoomStateDTO {
       turnTimer: number;
       partyFinish: "first-winner" | "full-ranking";
       gameMode?: RoomGameMode;
+      pokajanPresetId?: string;
       responderPlayerId?: string | null;
       tournamentId?: string | null;
       tournamentThemeLabel?: string | null;
@@ -300,6 +368,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const draftStorageKey = `isu_room_draft_${normalizedCode}`;
   const [draftSettings, setDraftSettings] = useState<{
     gameMode: RoomGameMode;
+    pokajanPresetId: string;
     rhythm: "turn-based" | "free-flow";
     maxLives: number;
     turnTimer: number;
@@ -309,6 +378,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
     tabooMode: boolean;
   }>({
     gameMode: "classic",
+    pokajanPresetId: "gacha",
     rhythm: "turn-based",
     maxLives: 3,
     turnTimer: 120,
@@ -349,6 +419,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   function updateDraftSettings(
     patch: Partial<{
       gameMode: RoomGameMode;
+      pokajanPresetId: string;
       rhythm: "turn-based" | "free-flow";
       maxLives: number;
       turnTimer: number;
@@ -412,9 +483,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
           gameMode:
             parsed.gameMode === "reverse" ||
             parsed.gameMode === "draft" ||
+            parsed.gameMode === "pokajan" ||
             parsed.gameMode === "classic"
               ? parsed.gameMode
               : prev.gameMode,
+          pokajanPresetId:
+            typeof parsed.pokajanPresetId === "string"
+              ? parsed.pokajanPresetId
+              : prev.pokajanPresetId,
           rhythm:
             parsed.rhythm === "free-flow" || parsed.rhythm === "turn-based"
               ? parsed.rhythm
@@ -512,6 +588,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
           if (!draftHydratedRef.current && data.room?.settings) {
             setDraftSettings({
               gameMode: data.room.settings.gameMode ?? "classic",
+              pokajanPresetId: data.room.settings.pokajanPresetId ?? "gacha",
               rhythm: data.room.settings.rhythm,
               maxLives: data.room.settings.maxLives,
               turnTimer: [0, 120, 150].includes(
@@ -2076,6 +2153,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 { id: "classic" as const, label: "Klasik" },
                                 { id: "reverse" as const, label: "Reverse" },
                                 { id: "draft" as const, label: "Draft Battle" },
+                                { id: "pokajan" as const, label: "Pokajan" },
                               ] as const
                             ).map((mOpt) => (
                               <button
@@ -2097,6 +2175,33 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           </div>
                         </div>
                       )}
+                      {!settings.tournamentId &&
+                      draftSettings.gameMode === "pokajan" ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                            Dek Series
+                          </span>
+                          <div className="inline-flex flex-wrap rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/8">
+                            {POKAJAN_SERIES_PRESETS.map((pr) => (
+                              <button
+                                key={pr.id}
+                                type="button"
+                                aria-pressed={draftSettings.pokajanPresetId === pr.id}
+                                onClick={() =>
+                                  updateDraftSettings({ pokajanPresetId: pr.id })
+                                }
+                                className={`min-h-[34px] rounded-lg px-2.5 text-xs transition-colors ${
+                                  draftSettings.pokajanPresetId === pr.id
+                                    ? "bg-[#41DFB3] font-black text-[#091512]"
+                                    : "font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                                }`}
+                              >
+                                {pr.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
                           Ritme
@@ -2319,7 +2424,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   {state.isHost ? (
                     <button
                       type="button"
-                      disabled={players.length < 2 || actionBusy}
+                      disabled={
+                        draftSettings.gameMode === "pokajan"
+                          ? players.length < 1 || players.length > 4 || actionBusy
+                          : players.length < 2 || actionBusy
+                      }
                       onClick={() =>
                         runAction({
                           type: "start_assign",
@@ -2328,11 +2437,17 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       }
                       className="min-h-[46px] shrink-0 rounded-xl bg-[#F0C457] px-7 text-sm font-black text-[#0D111C] shadow-lg transition-colors hover:bg-[#f7d57b] disabled:opacity-45"
                     >
-                      {players.length < 2
-                        ? "Tunggu Minimal 2 Pemain"
-                        : actionBusy
-                          ? "Memulai Ronde..."
-                          : "Mulai Pilih Kartu"}
+                      {draftSettings.gameMode === "pokajan"
+                        ? players.length > 4
+                          ? "Maksimal 4 Pemain"
+                          : actionBusy
+                            ? "Menyiapkan Dek..."
+                            : "Mulai Pokajan!"
+                        : players.length < 2
+                          ? "Tunggu Minimal 2 Pemain"
+                          : actionBusy
+                            ? "Memulai Ronde..."
+                            : "Mulai Pilih Kartu"}
                     </button>
                   ) : null}
                 </div>
@@ -3115,6 +3230,298 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     </div>
                   </div>
 
+                  {/* Pokajan Mode 4-Seat Tabletop vs Classic/Reverse/Draft Tabletop */}
+                  {activeGameMode === "pokajan" && state.pokajan ? (
+                    (() => {
+                      const pk = state.pokajan;
+                      const myIdx = Math.max(
+                        0,
+                        pk.seats.findIndex((s) => !s.isBot && s.seatId === me.id)
+                      );
+                      const bottomSeat = pk.seats[myIdx];
+                      const leftSeat = pk.seats[(myIdx + 1) % 4];
+                      const topSeat = pk.seats[(myIdx + 2) % 4];
+                      const rightSeat = pk.seats[(myIdx + 3) % 4];
+                      const isMyPokajanTurn = pk.activeSeatIndex === myIdx;
+                      const canTsumo = Boolean(
+                        isMyPokajanTurn &&
+                          pk.turnPhase === "WAIT_DISCARD" &&
+                          pk.myEval?.matched
+                      );
+                      const canCallPokajan = canTsumo || pk.canRon;
+                      const activeYaku = pk.canRon ? pk.myRonEval : pk.myEval;
+
+                      const renderOpponentSeat = (
+                        seat: PokajanClientDTO["seats"][number],
+                        seatIndex: number,
+                        posClass: string
+                      ) => {
+                        const isSeatActive = pk.activeSeatIndex === seatIndex;
+                        return (
+                          <div
+                            key={seat.seatId}
+                            className={`rounded-xl border px-3 py-2 backdrop-blur-sm transition-all ${
+                              isSeatActive
+                                ? "border-[#F0C457] bg-[#0d111c]/92 shadow-[0_0_18px_rgba(240,196,87,0.35)]"
+                                : "border-white/15 bg-[#0d111c]/82"
+                            } ${posClass}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-xs font-extrabold text-[#F6F3EC]">
+                                {seat.nickname}
+                                {seat.isBot ? " · Bot" : ""}
+                              </span>
+                              <span className="rounded-full bg-[#F0C457]/18 px-2 py-0.5 font-mono text-[11px] font-black text-[#F0C457]">
+                                {seat.coins} Koin
+                              </span>
+                            </div>
+                            <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#9CA8C2]">
+                              <span>Tangan: {seat.handCount} kartu</span>
+                              <span>Buangan: {seat.discards.length}</span>
+                            </div>
+                            {seat.discards.length > 0 ? (
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {seat.discards.slice(-6).map((d) => (
+                                  <span
+                                    key={d.uid}
+                                    title={`${d.name} · ${d.series}`}
+                                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold ring-1 ${POKAJAN_COLOR_STYLES[d.color].ring} bg-[#161f36] text-[#F6F3EC]`}
+                                  >
+                                    {d.name.split(" ")[0]}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      };
+
+                      return (
+                        <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-3.5 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:p-5">
+                          <div className="flex justify-center pt-1 min-[600px]:pt-7">
+                            {topSeat
+                              ? renderOpponentSeat(
+                                  topSeat,
+                                  (myIdx + 2) % 4,
+                                  "w-full max-w-[260px]"
+                                )
+                              : null}
+                          </div>
+
+                          <div className="grid grid-cols-1 items-center gap-3 min-[600px]:grid-cols-[200px_1fr_200px]">
+                            <div>
+                              {leftSeat
+                                ? renderOpponentSeat(
+                                    leftSeat,
+                                    (myIdx + 1) % 4,
+                                    "w-full"
+                                  )
+                                : null}
+                            </div>
+
+                            <div className="mx-auto flex w-full max-w-[460px] flex-col items-center gap-2.5 rounded-3xl border border-[#F0C457]/35 bg-[#0d111c]/85 p-3 shadow-2xl">
+                              {pk.lastCallBanner ? (
+                                <div className="w-full rounded-xl border border-[#41DFB3]/60 bg-[#41DFB3]/14 px-3 py-2 text-center">
+                                  <p className="font-display text-sm font-black text-[#41DFB3]">
+                                    POKAJAN! · {pk.lastCallBanner.winnerName}
+                                  </p>
+                                  <p className="text-[11px] font-bold text-[#F6F3EC]">
+                                    {pk.lastCallBanner.yakuName} · +{pk.lastCallBanner.totalScore} Koin
+                                  </p>
+                                </div>
+                              ) : null}
+
+                              <div className="grid w-full grid-cols-[88px_1fr_88px] items-center gap-2.5">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    actionBusy ||
+                                    !isMyPokajanTurn ||
+                                    pk.turnPhase !== "WAIT_DRAW"
+                                  }
+                                  onClick={() =>
+                                    runAction({ type: "pokajan_draw" })
+                                  }
+                                  className={`flex aspect-[5/7] flex-col items-center justify-center rounded-xl border-2 text-center transition-all ${
+                                    isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
+                                      ? "animate-pulse border-[#F0C457] bg-[#1a2744] text-[#F0C457] shadow-[0_0_20px_rgba(240,196,87,0.4)] hover:scale-[1.03]"
+                                      : "border-white/20 bg-[#121a2d] text-[#9CA8C2] opacity-80"
+                                  }`}
+                                >
+                                  <span className="font-display text-xs font-black">
+                                    DEK
+                                  </span>
+                                  <span className="mt-1 font-mono text-sm font-black">
+                                    {pk.deckCount}
+                                  </span>
+                                  <span className="mt-0.5 text-[9px] font-bold uppercase">
+                                    {isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
+                                      ? "Tarik"
+                                      : "Sisa"}
+                                  </span>
+                                </button>
+
+                                <div className="space-y-1">
+                                  <p className="text-center text-[10px] font-black uppercase tracking-wider text-[#F0C457]">
+                                    4 Series Aktif
+                                  </p>
+                                  <div className="grid grid-cols-1 gap-1">
+                                    {pk.seriesList.map((sr, i) => (
+                                      <div
+                                        key={sr}
+                                        className="truncate rounded-md bg-[#161f36] px-2 py-0.5 text-[10px] font-bold text-[#F6F3EC] ring-1 ring-white/10"
+                                      >
+                                        {i + 1}. {sr}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <div className="flex aspect-[5/7] flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-[#41DFB3]/70 bg-[#161f36] p-1 text-center">
+                                  <span className="w-full rounded bg-[#41DFB3] py-0.5 text-[8px] font-black uppercase text-[#091512]">
+                                    Bonus +100
+                                  </span>
+                                  {pk.bonusCharacter.imageUrl ? (
+                                    <img
+                                      src={pk.bonusCharacter.imageUrl}
+                                      alt={pk.bonusCharacter.name}
+                                      className="h-12 w-full rounded object-cover"
+                                    />
+                                  ) : (
+                                    <span className="font-display text-lg font-black text-[#41DFB3]">
+                                      {pk.bonusCharacter.kanjiMark}
+                                    </span>
+                                  )}
+                                  <span className="w-full truncate text-[9px] font-extrabold text-[#F6F3EC]">
+                                    {pk.bonusCharacter.name}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div>
+                              {rightSeat
+                                ? renderOpponentSeat(
+                                    rightSeat,
+                                    (myIdx + 3) % 4,
+                                    "w-full"
+                                  )
+                                : null}
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-white/15 bg-[#0d111c]/90 p-2.5 backdrop-blur-md">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full bg-[#F0C457]/18 px-2.5 py-0.5 font-mono text-xs font-black text-[#F0C457]">
+                                  {bottomSeat?.coins ?? 1000} Koin
+                                </span>
+                                <span className="text-xs font-bold text-[#C4CADB]">
+                                  {pk.canRon
+                                    ? `Peluang Ron! ${pk.lastDiscard?.card.name} (${activeYaku?.yakuName ?? ""})`
+                                    : isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
+                                      ? "Giliranmu: klik Dek untuk tarik 1 kartu"
+                                      : isMyPokajanTurn && pk.turnPhase === "WAIT_DISCARD"
+                                        ? "Giliranmu: klik 1 kartu untuk dibuang"
+                                        : `Menunggu ${pk.seats[pk.activeSeatIndex]?.nickname ?? "pemain lain"}`}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                {canCallPokajan ? (
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy}
+                                    onClick={() =>
+                                      runAction({ type: "pokajan_call" })
+                                    }
+                                    className="min-h-[38px] animate-pulse rounded-xl bg-[#41DFB3] px-4 text-xs font-black text-[#091512] shadow-[0_0_20px_rgba(65,223,179,0.55)] hover:bg-[#5ce8c2]"
+                                  >
+                                    POKAJAN! · {activeYaku?.totalScore ?? 0}
+                                  </button>
+                                ) : null}
+                                {pk.canRon ? (
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy}
+                                    onClick={() =>
+                                      runAction({ type: "pokajan_pass" })
+                                    }
+                                    className="min-h-[38px] rounded-xl bg-white/10 px-3 text-xs font-bold text-[#F6F3EC] hover:bg-white/20"
+                                  >
+                                    Lewati
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                              {pk.myHand.map((card) => {
+                                const cStyle = POKAJAN_COLOR_STYLES[card.color];
+                                const canDiscard =
+                                  isMyPokajanTurn &&
+                                  pk.turnPhase === "WAIT_DISCARD" &&
+                                  !actionBusy;
+                                const isBonus =
+                                  card.characterId === pk.bonusCharacter.id;
+                                return (
+                                  <button
+                                    key={card.uid}
+                                    type="button"
+                                    disabled={!canDiscard}
+                                    onClick={() =>
+                                      runAction({
+                                        type: "pokajan_discard",
+                                        cardUid: card.uid,
+                                      })
+                                    }
+                                    className={`group relative flex w-[84px] shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-[#161f36] text-left transition-all sm:w-[94px] ${
+                                      canDiscard
+                                        ? "cursor-pointer border-[#F0C457]/60 hover:-translate-y-1.5 hover:border-[#F0C457]"
+                                        : "cursor-default border-white/15"
+                                    }`}
+                                  >
+                                    <div className="relative aspect-[5/6] w-full overflow-hidden bg-[#0D111C]">
+                                      {card.imageUrl ? (
+                                        <img
+                                          src={card.imageUrl}
+                                          alt={card.name}
+                                          className="h-full w-full object-cover object-top"
+                                        />
+                                      ) : (
+                                        <div className="flex h-full w-full items-center justify-center font-display text-2xl font-black text-[#F0C457]">
+                                          {card.kanjiMark}
+                                        </div>
+                                      )}
+                                      <span
+                                        className={`absolute left-1 top-1 rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${cStyle.badge}`}
+                                      >
+                                        {cStyle.label}
+                                      </span>
+                                      {isBonus ? (
+                                        <span className="absolute right-1 top-1 rounded bg-[#0D111C]/90 px-1 py-0.5 text-[8px] font-black text-[#41DFB3] ring-1 ring-[#41DFB3]/70">
+                                          +100
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <div className="p-1.5">
+                                      <p className="truncate text-[10px] font-extrabold text-[#F6F3EC]">
+                                        {card.name}
+                                      </p>
+                                      <p className="truncate text-[9px] font-semibold text-[#9CA8C2]">
+                                        {card.series}
+                                      </p>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <>
                   {/* Perimeter Opponent Seats (Dedicated 2P..8P coordinates) */}
                   <div className="relative z-10 grid grid-cols-2 gap-3 p-3.5 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-0 min-[600px]:block min-[600px]:p-0">
                     {opponents.map((opp, idx) => {
@@ -3581,6 +3988,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       )}
                     </div>
                   </div>
+                    </>
+                  )}
 
                   {/* Floating Arena Drawer (Tanya-Jawab / Live Chat / Catatan) */}
                   {arenaDrawer ? (
@@ -3861,6 +4270,33 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 ) : null}
 
                 <div className="panel-soft rounded-3xl p-6">
+                  {activeGameMode === "pokajan" && state.pokajan ? (
+                    <div className="mb-6 space-y-3">
+                      <h2 className="font-display text-xl font-extrabold text-[#F0C457]">
+                        Klasemen Akhir Pokajan
+                      </h2>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {state.pokajan.seats
+                          .slice()
+                          .sort((a, b) => b.coins - a.coins)
+                          .map((seat, idx) => (
+                            <div
+                              key={seat.seatId}
+                              className="flex items-center justify-between rounded-2xl bg-[var(--bg-card)]/90 px-4 py-3 ring-1 ring-white/10"
+                            >
+                              <span className="text-sm font-extrabold text-[#F6F3EC]">
+                                #{idx + 1} · {seat.nickname}
+                                {seat.isBot ? " · Bot" : ""}
+                              </span>
+                              <span className="rounded-full bg-[#F0C457]/18 px-3 py-1 font-mono text-xs font-black text-[#F0C457]">
+                                {seat.coins} Koin
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+
                   {activeGameMode === "draft" &&
                   (state.draftStandings ?? []).length > 0 ? (
                     <div className="mb-6 space-y-3">

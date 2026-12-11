@@ -10,6 +10,10 @@ import {
   type RoomCategoryPackId,
 } from "@/lib/room-helpers";
 import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
+import {
+  evaluatePokajanHand,
+  type PokajanRoomState,
+} from "@/lib/pokajan-engine";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
@@ -26,6 +30,8 @@ interface RoomSettings {
   tabooMode?: boolean;
   tabooWords?: string[];
   gameMode?: RoomGameMode;
+  pokajanPresetId?: string;
+  pokajan?: PokajanRoomState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -315,7 +321,9 @@ export async function GET(
     // - Spectators NEVER see ANY active player's secret card (anti-voice-spoiler);
     //   cards flip open for spectators only when a player solves, forfeits, runs out of lives, or round finishes.
     const gameMode: RoomGameMode =
-      settings.gameMode === "reverse" || settings.gameMode === "draft"
+      settings.gameMode === "reverse" ||
+      settings.gameMode === "draft" ||
+      settings.gameMode === "pokajan"
         ? settings.gameMode
         : "classic";
     const isMeResponder = Boolean(
@@ -473,6 +481,52 @@ export async function GET(
         ? settings.playerHints[me.id]
         : null;
 
+    const pk = gameMode === "pokajan" ? settings.pokajan ?? null : null;
+    const myPokajanSeat =
+      pk && me
+        ? pk.seats.find((s) => !s.isBot && s.seatId === me.id) ?? null
+        : null;
+    const canRon = Boolean(
+      pk &&
+        me &&
+        pk.turnPhase === "RON_WINDOW" &&
+        pk.ronEligibleSeatIds.includes(me.id) &&
+        pk.lastDiscard
+    );
+    const sanitizedPokajan = pk
+      ? {
+          presetId: pk.presetId,
+          seriesList: pk.seriesList,
+          bonusCharacter: pk.bonusCharacter,
+          deckCount: pk.deck.length,
+          activeSeatIndex: pk.activeSeatIndex,
+          turnPhase: pk.turnPhase,
+          lastDiscard: pk.lastDiscard,
+          ronEligibleSeatIds: pk.ronEligibleSeatIds,
+          lastCallBanner: pk.lastCallBanner,
+          seats: pk.seats.map((s) => ({
+            seatId: s.seatId,
+            nickname: s.nickname,
+            isBot: s.isBot,
+            coins: s.coins,
+            handCount: s.hand.length,
+            discards: s.discards,
+          })),
+          myHand: myPokajanSeat ? myPokajanSeat.hand : [],
+          myEval: myPokajanSeat
+            ? evaluatePokajanHand(myPokajanSeat.hand, pk.bonusCharacter.id)
+            : null,
+          canRon,
+          myRonEval:
+            canRon && myPokajanSeat && pk.lastDiscard
+              ? evaluatePokajanHand(
+                  [...myPokajanSeat.hand, pk.lastDiscard.card],
+                  pk.bonusCharacter.id
+                )
+              : null,
+        }
+      : null;
+
     return NextResponse.json({
       joined: Boolean(me),
       spectating: isSpectator,
@@ -490,6 +544,7 @@ export async function GET(
         gameMode === "draft" && room.status === "FINISHED"
           ? (settings.draftStandings ?? [])
           : [],
+      pokajan: sanitizedPokajan,
       room: {
         code: room.code,
         status: room.status,
@@ -504,6 +559,10 @@ export async function GET(
           turnTimer: Number(settings.turnTimer ?? DEFAULT_TURN_TIMER),
           partyFinish: settings.partyFinish ?? "full-ranking",
           gameMode,
+          pokajanPresetId:
+            typeof settings.pokajanPresetId === "string"
+              ? settings.pokajanPresetId
+              : "gacha",
           responderPlayerId: settings.responderPlayerId ?? null,
           tournamentId: settings.tournamentId ?? null,
           tournamentThemeLabel: settings.tournamentThemeLabel ?? null,
