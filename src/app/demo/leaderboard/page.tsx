@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { PREVIEW_LEADERBOARD } from "@/data/preview-data";
-import { slugifyUsername } from "@/lib/preview-store";
+
+function slugifyUsername(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\s*\(contoh\)$/i, "")
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "sensei";
+}
 
 export default function DemoLeaderboardPage() {
   const top3 = PREVIEW_LEADERBOARD.slice(0, 3);
