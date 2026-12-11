@@ -1,6 +1,17 @@
-import crypto from "node:crypto";
 import type { PreviewCharacter } from "../data/preview-data.ts";
 import { canonicalizeSeriesName } from "./character-search.ts";
+
+function randomInt(min: number, max: number): number {
+  const span = max - min;
+  if (span <= 1) return min;
+  const gCrypto = globalThis.crypto;
+  if (gCrypto && typeof gCrypto.getRandomValues === "function") {
+    const buf = new Uint32Array(1);
+    gCrypto.getRandomValues(buf);
+    return min + (buf[0] % span);
+  }
+  return min + Math.floor(Math.random() * span);
+}
 
 export type PokajanCardColor = "gold" | "mint" | "rose";
 
@@ -108,7 +119,7 @@ export interface PokajanRoomState {
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = crypto.randomInt(0, i + 1);
+    const j = randomInt(0, i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -200,11 +211,11 @@ export function buildPokajanDeck(
         "gold",
         "mint",
         "rose",
-        colors[crypto.randomInt(0, colors.length)],
+        colors[randomInt(0, colors.length)],
       ];
       cardColors.forEach((col, copyIdx) => {
         rawDeck.push({
-          uid: `pkj_${ch.id}_${copyIdx}_${crypto.randomInt(1000, 9999)}`,
+          uid: `pkj_${ch.id}_${copyIdx}_${randomInt(1000, 9999)}`,
           characterId: ch.id,
           name: ch.name,
           series: seriesName,
@@ -217,7 +228,7 @@ export function buildPokajanDeck(
   }
 
   const bonusPick =
-    pickedCharacters[crypto.randomInt(0, Math.max(1, pickedCharacters.length))];
+    pickedCharacters[randomInt(0, Math.max(1, pickedCharacters.length))];
 
   return {
     seriesList: chosenSeries.slice(0, 4).map(([s]) => s),
