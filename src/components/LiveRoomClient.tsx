@@ -43,13 +43,63 @@ import ShareResultButton from "./ShareResultButton";
 import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import {
   CharacterBannerTile,
+  PixelHeartRow,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 
 type QuickAnswer = "Ya" | "Tidak" | "Mendekati" | "Tidak Tahu";
-type MobilePlayTab = "table" | "qa" | "notes";
+
+interface TableSeatCoord {
+  x: number;
+  y: number;
+  tiltClass: string;
+  cardWidthClass: string;
+}
+
+const SEAT_FORMATIONS: Record<number, TableSeatCoord[]> = {
+  1: [{ x: 50, y: 18, tiltClass: "", cardWidthClass: "w-[88px] sm:w-[104px]" }],
+  2: [
+    { x: 22, y: 21, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[86px] sm:w-[100px]" },
+    { x: 78, y: 21, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[86px] sm:w-[100px]" },
+  ],
+  3: [
+    { x: 13, y: 48, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[84px] sm:w-[96px]" },
+    { x: 50, y: 16, tiltClass: "", cardWidthClass: "w-[84px] sm:w-[96px]" },
+    { x: 87, y: 48, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[84px] sm:w-[96px]" },
+  ],
+  4: [
+    { x: 12, y: 50, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[78px] sm:w-[90px]" },
+    { x: 32, y: 16, tiltClass: "", cardWidthClass: "w-[78px] sm:w-[90px]" },
+    { x: 68, y: 16, tiltClass: "", cardWidthClass: "w-[78px] sm:w-[90px]" },
+    { x: 88, y: 50, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[78px] sm:w-[90px]" },
+  ],
+  5: [
+    { x: 11, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[74px] sm:w-[86px]" },
+    { x: 22, y: 18, tiltClass: "[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-[74px] sm:w-[86px]" },
+    { x: 50, y: 15, tiltClass: "", cardWidthClass: "w-[74px] sm:w-[86px]" },
+    { x: 78, y: 18, tiltClass: "[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-[74px] sm:w-[86px]" },
+    { x: 89, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[74px] sm:w-[86px]" },
+  ],
+  6: [
+    { x: 10, y: 56, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[70px] sm:w-[80px]" },
+    { x: 13, y: 24, tiltClass: "[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-[70px] sm:w-[80px]" },
+    { x: 37, y: 15, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[80px]" },
+    { x: 63, y: 15, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[80px]" },
+    { x: 87, y: 24, tiltClass: "[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-[70px] sm:w-[80px]" },
+    { x: 90, y: 56, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[70px] sm:w-[80px]" },
+  ],
+  7: [
+    { x: 9.5, y: 57, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 11.5, y: 25, tiltClass: "[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 31, y: 15, tiltClass: "", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 50, y: 14, tiltClass: "", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 69, y: 15, tiltClass: "", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 88.5, y: 25, tiltClass: "[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-[66px] sm:w-[76px]" },
+    { x: 90.5, y: 57, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[66px] sm:w-[76px]" },
+  ],
+};
 
 interface RoomPlayerDTO {
   id: string;
@@ -78,7 +128,7 @@ interface RoomMessageDTO {
   id: string;
   senderPlayerId: string;
   senderName: string;
-  kind: "question" | "guess" | "system";
+  kind: "question" | "guess" | "system" | "chat";
   body: string;
   votes: Record<string, QuickAnswer>;
   createdAt: string;
@@ -92,6 +142,8 @@ interface RoomStateDTO {
   myPlayerId?: string;
   isHost?: boolean;
   myTargetPlayerId?: string | null;
+  myHint?: string | null;
+  callouts?: Record<string, { text: string; at: number }>;
   myDraftPool?: PreviewCharacter[];
   myDraftPicks?: string[];
   reverseSecretCharacter?: PreviewCharacter | null;
@@ -222,8 +274,17 @@ export default function LiveRoomClient({ code }: { code: string }) {
     text: string;
   } | null>(null);
   const [notes, setNotes] = useState("");
-  const [mobileTab, setMobileTab] = useState<MobilePlayTab>("table");
-  const [desktopRailTab, setDesktopRailTab] = useState<"qa" | "notes">("qa");
+  const [arenaDrawer, setArenaDrawer] = useState<null | "qa" | "chat" | "notes">(
+    null
+  );
+  const [chatInput, setChatInput] = useState("");
+  const [tableFeltTheme, setTableFeltTheme] = useState<"emerald" | "night">(
+    "emerald"
+  );
+  const [portraitDismissed, setPortraitDismissed] = useState(false);
+  const [isNarrowPortrait, setIsNarrowPortrait] = useState(false);
+  const [justSolvedImpact, setJustSolvedImpact] = useState(false);
+  const tableStageRef = useRef<HTMLDivElement | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [factSheetTarget, setFactSheetTarget] =
     useState<PreviewCharacter | null>(null);
@@ -597,13 +658,37 @@ export default function LiveRoomClient({ code }: { code: string }) {
   ]);
 
   useEffect(() => {
-    if (!factSheetTarget) return;
+    try {
+      const savedFelt = window.localStorage.getItem("isu_table_felt");
+      if (savedFelt === "night" || savedFelt === "emerald") {
+        setTableFeltTheme(savedFelt);
+      }
+    } catch {
+      // ignore
+    }
+    const updateOrientationState = () => {
+      setIsNarrowPortrait(
+        window.innerWidth < 600 && window.innerHeight > window.innerWidth
+      );
+    };
+    updateOrientationState();
+    window.addEventListener("resize", updateOrientationState);
+    return () => {
+      window.removeEventListener("resize", updateOrientationState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!factSheetTarget && !arenaDrawer) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFactSheetTarget(null);
+      if (e.key === "Escape") {
+        setFactSheetTarget(null);
+        setArenaDrawer(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [factSheetTarget]);
+  }, [factSheetTarget, arenaDrawer]);
 
   const currentTheme = BACKGROUND_THEMES[themeIndex];
   const players = state?.players ?? [];
@@ -1047,6 +1132,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
     if (res.matched) {
       playVictoryChime();
+      setJustSolvedImpact(true);
+      window.setTimeout(() => setJustSolvedImpact(false), 1200);
       setAwardedPointsBanner(res.awardedPoints ?? 0);
       setUnrankedReasonBanner(res.unrankedReason ?? null);
       setGuessFeedback({
@@ -1071,6 +1158,43 @@ export default function LiveRoomClient({ code }: { code: string }) {
     }
   }
 
+  async function handleSendChat(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = chatInput.trim();
+    if (!trimmed) return;
+    const res = await runAction({ type: "send_chat", text: trimmed });
+    if (res) setChatInput("");
+  }
+
+  async function handleRequestHint() {
+    if (actionBusy || state?.myHint) return;
+    await runAction({ type: "use_hint" });
+  }
+
+  function handleSelectTableFelt(next: "emerald" | "night") {
+    setTableFeltTheme(next);
+    try {
+      window.localStorage.setItem("isu_table_felt", next);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleEnterFullscreenLandscape() {
+    try {
+      const el = tableStageRef.current;
+      if (el?.requestFullscreen) await el.requestFullscreen();
+      if (screen.orientation && "lock" in screen.orientation) {
+        await (
+          screen.orientation as unknown as { lock: (o: string) => Promise<void> }
+        ).lock("landscape");
+      }
+    } catch {
+      // Browser may disallow orientation lock outside supported mobile fullscreen
+    }
+    setPortraitDismissed(true);
+  }
+
   const themeStyle = {
     "--bg-canvas": currentTheme.canvas,
     "--bg-surface": currentTheme.surface,
@@ -1079,7 +1203,17 @@ export default function LiveRoomClient({ code }: { code: string }) {
     "--bg-rail": currentTheme.rail,
   } as React.CSSProperties;
 
-  const isDenseTable = opponents.length >= 4;
+  const seatFormation =
+    SEAT_FORMATIONS[Math.min(7, Math.max(1, opponents.length))] ??
+    SEAT_FORMATIONS[1];
+  const officialMessages = useMemo(
+    () => messages.filter((m) => m.kind !== "chat"),
+    [messages]
+  );
+  const liveChatMessages = useMemo(
+    () => messages.filter((m) => m.kind === "chat"),
+    [messages]
+  );
   const assignTargetPlayer = players.find(
     (p) => p.id === state?.myTargetPlayerId
   );
@@ -2802,428 +2936,718 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   </div>
                 </div>
 
-                {/* Unified 8/4 Split Arena: Poker Table + Docked Guess Left | Deduction Rail Right */}
-                <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
-                  <div className="grid lg:grid-cols-12">
-                    {/* Left 8 Cols: Sculpted Felt Table + Docked Inline Guess Bar */}
-                    <div
-                      className={`p-4 sm:p-5 lg:col-span-8 ${
-                        mobileTab === "table" ? "block" : "hidden lg:block"
-                      }`}
+                {/* 16:9 Perspective Tabletop Arena (Desktop & Mobile Landscape) */}
+                <div
+                  ref={tableStageRef}
+                  className={`relative w-full overflow-hidden rounded-2xl border border-white/10 shadow-2xl min-[600px]:aspect-[16/9] min-[600px]:max-h-[calc(100dvh-145px)] ${
+                    tableFeltTheme === "emerald"
+                      ? "table-felt-emerald"
+                      : "table-felt-night"
+                  }`}
+                >
+                  {/* Perspective Wood Arch, Watermarks, Oval Pit & Timer Progress Arc */}
+                  <svg
+                    viewBox="0 0 1280 720"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 hidden h-full w-full min-[600px]:block"
+                  >
+                    <defs>
+                      <linearGradient id="liveWoodGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop
+                          offset="0%"
+                          stopColor={
+                            tableFeltTheme === "emerald" ? "#7d4c20" : "#24304b"
+                          }
+                        />
+                        <stop
+                          offset="55%"
+                          stopColor={
+                            tableFeltTheme === "emerald" ? "#502d10" : "#161e33"
+                          }
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={
+                            tableFeltTheme === "emerald" ? "#2f1807" : "#0d1322"
+                          }
+                        />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M 0 0 L 1280 0 L 1280 112 Q 1200 26 1040 18 L 240 18 Q 80 26 0 112 Z"
+                      fill="url(#liveWoodGrad)"
+                    />
+                    <path
+                      d="M 0 112 Q 80 26 240 18 L 1040 18 Q 1200 26 1280 112"
+                      fill="none"
+                      stroke="rgba(240, 196, 87, 0.52)"
+                      strokeWidth="4"
+                    />
+                    <ellipse
+                      cx="640"
+                      cy="392"
+                      rx="548"
+                      ry="266"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.07)"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x="640"
+                      y="246"
+                      textAnchor="middle"
+                      fill="rgba(0,0,0,0.28)"
+                      fontFamily="Georgia, serif"
+                      fontSize="24"
+                      fontWeight="700"
+                      letterSpacing="5"
                     >
-                      <div className="poker-table-felt flex flex-col justify-between gap-5 rounded-[36px] px-4 py-5 sm:px-6 lg:rounded-[52px]">
-                        {/* Opponents Arc */}
-                        <div
-                          className={`grid items-start justify-items-center gap-3 ${
-                            opponents.length === 1
-                              ? "grid-cols-1"
-                              : isDenseTable
-                                ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
-                                : "grid-cols-2 sm:grid-cols-3"
+                      Isekai University
+                    </text>
+                    <text
+                      x="640"
+                      y="512"
+                      textAnchor="middle"
+                      fill="rgba(0,0,0,0.28)"
+                      fontFamily="Georgia, serif"
+                      fontSize="20"
+                      fontWeight="700"
+                      letterSpacing="4"
+                    >
+                      Who is this kids??
+                    </text>
+                    <rect
+                      x="356"
+                      y="264"
+                      width="568"
+                      height="216"
+                      rx="108"
+                      fill={
+                        tableFeltTheme === "emerald"
+                          ? "rgba(7, 38, 14, 0.48)"
+                          : "rgba(10, 15, 28, 0.62)"
+                      }
+                      stroke="rgba(240, 196, 87, 0.36)"
+                      strokeWidth="3"
+                    />
+                    <rect
+                      x="368"
+                      y="276"
+                      width="544"
+                      height="192"
+                      rx="96"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth="1"
+                    />
+                    <path
+                      d="M 862 288 A 96 96 0 0 1 862 456"
+                      fill="none"
+                      stroke="#F0C457"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeOpacity={
+                        isTurnBased && secondsRemaining !== null && secondsRemaining <= 10
+                          ? "1"
+                          : "0.75"
+                      }
+                    />
+                  </svg>
+
+                  {/* Top-Left & Top-Right Compact Table HUD */}
+                  <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:top-2.5 min-[600px]:p-0">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTutorialOpen(true)}
+                        aria-label="Buka panduan cara main"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-[#0d111c]/92 text-xs font-black text-[#F0C457] hover:bg-[#182138]"
+                      >
+                        ?
+                      </button>
+                      <div
+                        role="group"
+                        aria-label="Tema warna karpet meja"
+                        className="inline-flex rounded-lg border border-white/15 bg-[#0d111c]/90 p-0.5 text-[11px]"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={tableFeltTheme === "emerald"}
+                          onClick={() => handleSelectTableFelt("emerald")}
+                          className={`rounded-md px-2 py-1 font-bold ${
+                            tableFeltTheme === "emerald"
+                              ? "bg-[#1a8334] text-white"
+                              : "text-[#b8c4df] hover:text-white"
                           }`}
                         >
-                          {opponents.map((opp) =>
-                            opp.character ? (
+                          Emerald
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={tableFeltTheme === "night"}
+                          onClick={() => handleSelectTableFelt("night")}
+                          className={`rounded-md px-2 py-1 font-bold ${
+                            tableFeltTheme === "night"
+                              ? "bg-[#143d38] text-[#41DFB3]"
+                              : "text-[#b8c4df] hover:text-white"
+                          }`}
+                        >
+                          Night
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {settings.tabooMode && roomTabooWords.length > 0 ? (
+                        <span className="rounded-lg border border-[#F47C87]/45 bg-[#0d111c]/92 px-2.5 py-1 text-[11px] font-bold text-[#F47C87]">
+                          Taboo: {roomTabooWords.join(" · ")}
+                        </span>
+                      ) : null}
+                      {activeTurnPlayer ? (
+                        <span className="rounded-lg border border-[#F0C457]/45 bg-[#0d111c]/92 px-2.5 py-1 text-[11px] font-extrabold text-[#F0C457] tabular-nums">
+                          Giliran {activeTurnPlayer.nickname}
+                          {isTurnBased && secondsRemaining !== null
+                            ? ` · ${String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:${String(secondsRemaining % 60).padStart(2, "0")}`
+                            : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Perimeter Opponent Seats (Dedicated 2P..8P coordinates) */}
+                  <div className="relative z-10 grid grid-cols-2 gap-3 p-3.5 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-0 min-[600px]:block min-[600px]:p-0">
+                    {opponents.map((opp, idx) => {
+                      const coord = seatFormation[idx] ?? seatFormation[0];
+                      const isActive = opp.id === state.room.activeTurnPlayerId;
+                      const oppOut =
+                        opp.livesRemaining < 0 ||
+                        (settings.maxLives > 0 && opp.livesRemaining <= 0);
+                      const oppStatus: "active" | "solved" | "forfeit" | "eliminated" =
+                        opp.finishedRank !== null
+                          ? "solved"
+                          : opp.livesRemaining < 0
+                            ? "forfeit"
+                            : settings.maxLives > 0 && opp.livesRemaining <= 0
+                              ? "eliminated"
+                              : "active";
+                      const badgeBorder = isActive
+                        ? "border-[#F0C457]"
+                        : opp.finishedRank !== null
+                          ? "border-[#41DFB3]"
+                          : oppOut
+                            ? "border-[#F47C87]/55"
+                            : "border-white/20";
+                      const avatarBg = isActive
+                        ? "bg-[#F0C457] text-[#0d111c]"
+                        : opp.finishedRank !== null
+                          ? "bg-[#41DFB3] text-[#091512]"
+                          : "bg-[#1e2945] text-[#F4EFE6]";
+                      const callout = state.callouts?.[opp.id];
+
+                      return (
+                        <div
+                          key={opp.id}
+                          style={{ left: `${coord.x}%`, top: `${coord.y}%` }}
+                          className="relative flex flex-col items-center gap-1 min-[600px]:pointer-events-auto min-[600px]:absolute min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2"
+                        >
+                          {callout ? (
+                            <span className="absolute -top-7 z-30 whitespace-nowrap rounded-lg bg-[#F0C457] px-2 py-0.5 text-[11px] font-black text-[#0d111c] shadow-lg">
+                              {callout.text}
+                            </span>
+                          ) : null}
+
+                          <div
+                            className={`flex items-center gap-1.5 rounded-lg border bg-[#0d111c]/94 py-0.5 pl-1 pr-2 shadow ${badgeBorder}`}
+                          >
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${avatarBg}`}
+                            >
+                              {opp.nickname.charAt(0).toUpperCase()}
+                            </span>
+                            <span
+                              className={`max-w-[74px] truncate text-[11px] font-extrabold ${
+                                isActive
+                                  ? "text-[#F0C457]"
+                                  : opp.finishedRank !== null
+                                    ? "text-[#41DFB3]"
+                                    : "text-[#F4EFE6]"
+                              }`}
+                            >
+                              {opp.nickname}
+                            </span>
+                            <PixelHeartRow
+                              lives={opp.livesRemaining}
+                              maxLives={settings.maxLives}
+                              sizePx={10}
+                            />
+                          </div>
+
+                          <div className={`${coord.cardWidthClass} ${coord.tiltClass}`}>
+                            {opp.character ? (
                               <RevealedIdentityCard
-                                key={opp.id}
                                 ownerName={opp.nickname}
                                 assignedBy={opp.assignedBy ?? undefined}
                                 character={opp.character}
-                                isActiveTurn={
-                                  opp.id === state.room.activeTurnPlayerId
-                                }
+                                isActiveTurn={isActive}
                                 finishedRank={opp.finishedRank ?? undefined}
+                                playerStatus={oppStatus}
+                                neutralIdleBorder
+                                hideOwnerHeader
                                 onInspectFacts={() =>
                                   setFactSheetTarget(opp.character)
                                 }
-                                size={isDenseTable ? "xs" : "xs"}
-                              />
-                            ) : null
-                          )}
-                        </div>
-
-                        {/* Center Felt: Live Question + All 4 Vote Tallies */}
-                        <div className="mx-auto w-full max-w-lg rounded-2xl bg-[#0B0F1A]/85 px-4 py-3.5 text-center ring-1 ring-[#F0C457]/40">
-                          <div className="flex items-center justify-between text-[11px] font-bold">
-                            <span className="text-[#F0C457]">
-                              Pertanyaan Meja
-                            </span>
-                            {latestQuestion ? (
-                              <span className="tabular-nums text-[#C4CADB]">
-                                {Object.keys(latestQuestion.votes).length}/
-                                {Math.max(1, players.length - 1)} dijawab
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {latestQuestion ? (
-                            <>
-                              <p className="mt-1 text-sm font-bold text-[#F6F3EC]">
-                                {latestQuestion.senderName}: &ldquo;
-                                {latestQuestion.body}&rdquo;
-                              </p>
-
-                              {canVoteCurrentQuestion ? (
-                                <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
-                                  {(
-                                    [
-                                      "Ya",
-                                      "Mendekati",
-                                      "Tidak",
-                                      "Tidak Tahu",
-                                    ] as QuickAnswer[]
-                                  ).map((choice) => {
-                                    const picked =
-                                      latestQuestion.votes[me.id] === choice;
-                                    const tally = countVotes(
-                                      latestQuestion.votes,
-                                      choice
-                                    );
-                                    return (
-                                      <button
-                                        key={choice}
-                                        type="button"
-                                        onClick={() =>
-                                          runAction({
-                                            type: "vote_message",
-                                            messageId: latestQuestion.id,
-                                            vote: choice,
-                                          })
-                                        }
-                                        className={`min-h-[40px] rounded-xl px-3 text-xs font-extrabold transition-colors ${
-                                          picked
-                                            ? "bg-[#F0C457] text-[#0D111C]"
-                                            : "bg-white/10 text-[#F6F3EC] hover:bg-white/18"
-                                        }`}
-                                      >
-                                        {choice}
-                                        {tally > 0 ? ` · ${tally}` : ""}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <div className="mt-2.5 space-y-2">
-                                  <div className="flex flex-wrap justify-center gap-1.5 text-[11px] font-extrabold tabular-nums">
-                                    {(
-                                      [
-                                        {
-                                          key: "Ya" as const,
-                                          cls: "bg-[#41DFB3]/16 text-[#41DFB3] ring-[#41DFB3]/35",
-                                        },
-                                        {
-                                          key: "Mendekati" as const,
-                                          cls: "bg-[#F0C457]/16 text-[#F0C457] ring-[#F0C457]/35",
-                                        },
-                                        {
-                                          key: "Tidak" as const,
-                                          cls: "bg-[#F47C87]/16 text-[#F47C87] ring-[#F47C87]/35",
-                                        },
-                                        {
-                                          key: "Tidak Tahu" as const,
-                                          cls: "bg-white/10 text-[#C4CADB] ring-white/20",
-                                        },
-                                      ]
-                                    ).map((opt) => {
-                                      const count = countVotes(
-                                        latestQuestion.votes,
-                                        opt.key
-                                      );
-                                      return (
-                                        <span
-                                          key={opt.key}
-                                          className={`rounded-full px-2.5 py-1 ring-1 ${opt.cls} ${
-                                            count === 0 ? "opacity-55" : ""
-                                          }`}
-                                        >
-                                          {opt.key} · {count}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                  {Object.keys(latestQuestion.votes).length ===
-                                  0 ? (
-                                    <p className="text-[11px] text-[#9CA8C2]">
-                                      Menunggu respon pemain lain di meja...
-                                    </p>
-                                  ) : null}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <p className="mt-1.5 text-xs text-[#C4CADB]">
-                              Belum ada pertanyaan. Mulai ajukan pertanyaan di
-                              panel kanan.
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Bottom Seat: Sealed Card + Docked Inline Guess Input RIGHT BESIDE IT */}
-                        {isMeResponder ? (
-                          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-[#0B0F1A]/85 p-4 ring-1 ring-[#41DFB3]/40 sm:flex-row">
-                            {state.reverseSecretCharacter ? (
-                              <RevealedIdentityCard
-                                ownerName="Kartu Rahasia Meja"
-                                character={state.reverseSecretCharacter}
-                                highlightSelected
-                                onInspectFacts={() =>
-                                  setFactSheetTarget(state.reverseSecretCharacter ?? null)
-                                }
-                                size="xs"
-                              />
-                            ) : null}
-                            <div className="max-w-sm space-y-1.5 text-left">
-                              <span className="inline-block rounded-full bg-[#41DFB3]/16 px-2.5 py-0.5 text-[11px] font-extrabold text-[#41DFB3]">
-                                Peranmu · Pemegang Kartu Rahasia
-                              </span>
-                              <p className="text-xs font-bold text-[#F6F3EC]">
-                                Hanya kamu yang melihat karakter ini. Jawab setiap pertanyaan pemain lain dengan jujur memakai tombol Ya, Mendekati, Tidak, atau Tidak Tahu di tengah meja.
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                        <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-                          <div className="shrink-0">
-                            {me.character ? (
-                              <RevealedIdentityCard
-                                ownerName={me.nickname}
-                                character={me.character}
-                                finishedRank={me.finishedRank ?? undefined}
-                                highlightSelected
                                 size="xs"
                               />
                             ) : (
                               <SealedIdentityCard
-                                ownerName={me.nickname}
-                                livesRemaining={me.livesRemaining}
-                                maxLives={settings.maxLives}
+                                ownerName={opp.nickname}
                                 size="xs"
+                                hideHeader
                               />
                             )}
                           </div>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                          <div className="w-full max-w-sm rounded-2xl bg-[#0B0F1A]/85 p-3.5 ring-1 ring-[#F0C457]/40">
-                            <form onSubmit={handleSubmitGuess}>
-                              <div className="flex items-center justify-between text-xs font-bold">
-                                <label
-                                  htmlFor="live-guess-input"
-                                  className="text-[#F6F3EC]"
-                                >
-                                  Tebak Karaktermu
-                                </label>
-                                <span className="tabular-nums text-[#F0C457]">
-                                  {meForfeited
-                                    ? "Menyerah"
-                                    : settings.maxLives > 0
-                                      ? `${me.livesRemaining} Nyawa`
-                                      : "Nyawa Bebas"}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex gap-1.5">
-                                <input
-                                  id="live-guess-input"
-                                  type="text"
-                                  disabled={!meStillPlayable}
-                                  value={guessInput}
-                                  onChange={(e) =>
-                                    setGuessInput(e.target.value)
-                                  }
-                                  placeholder={
-                                    meForfeited
-                                      ? "Kamu menyerah di ronde ini"
-                                      : "Ketik nama karakter..."
-                                  }
-                                  className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-surface)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/12 focus:outline-none disabled:opacity-45"
-                                />
+                  {/* Center Oval Question & Votes */}
+                  <div className="relative z-20 mx-3 my-2 rounded-2xl border border-[#F0C457]/35 bg-[#0d111c]/90 p-3 text-center min-[600px]:absolute min-[600px]:left-1/2 min-[600px]:top-[51.5%] min-[600px]:m-0 min-[600px]:w-[41%] min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 min-[600px]:border-0 min-[600px]:bg-transparent min-[600px]:p-0">
+                    <div className="flex items-center justify-center gap-2 text-[11px] font-bold">
+                      <span className="text-[#F0C457]">Pertanyaan Meja</span>
+                      {latestQuestion ? (
+                        <>
+                          <span className="text-[#9ca8c2]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="tabular-nums text-[#41DFB3]">
+                            {Object.keys(latestQuestion.votes).length}/
+                            {Math.max(1, players.length - 1)} dijawab
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+
+                    {latestQuestion ? (
+                      <>
+                        <p className="mt-1 text-xs font-extrabold leading-snug text-[#F4EFE6] sm:text-sm">
+                          {latestQuestion.senderName}: &ldquo;
+                          {latestQuestion.body}&rdquo;
+                        </p>
+
+                        {canVoteCurrentQuestion ? (
+                          <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                            {(
+                              [
+                                "Ya",
+                                "Mendekati",
+                                "Tidak",
+                                "Tidak Tahu",
+                              ] as QuickAnswer[]
+                            ).map((choice) => {
+                              const picked =
+                                latestQuestion.votes[me.id] === choice;
+                              const tally = countVotes(
+                                latestQuestion.votes,
+                                choice
+                              );
+                              return (
                                 <button
-                                  type="submit"
-                                  disabled={actionBusy || !meStillPlayable}
-                                  className="min-h-[42px] shrink-0 rounded-xl bg-[#F0C457] px-4 text-xs font-black text-[#0D111C] disabled:opacity-45"
-                                >
-                                  Tebak
-                                </button>
-                              </div>
-                              {guessFeedback ? (
-                                <p
-                                  role="status"
-                                  className={`mt-2 rounded-xl px-3 py-1.5 text-[11px] font-bold ${
-                                    guessFeedback.tone === "success"
-                                      ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                                      : "bg-[#F47C87]/16 text-[#F47C87]"
+                                  key={choice}
+                                  type="button"
+                                  onClick={() =>
+                                    runAction({
+                                      type: "vote_message",
+                                      messageId: latestQuestion.id,
+                                      vote: choice,
+                                    })
+                                  }
+                                  className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-extrabold transition-colors ${
+                                    picked
+                                      ? "bg-[#F0C457] text-[#0D111C]"
+                                      : "border border-white/18 bg-[#0d111c]/90 text-[#F6F3EC] hover:bg-[#192238]"
                                   }`}
                                 >
-                                  {guessFeedback.text}
-                                </p>
-                              ) : null}
-                            </form>
+                                  {choice}
+                                  {tally > 0 ? ` · ${tally}` : ""}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] font-extrabold tabular-nums">
+                            {(
+                              [
+                                {
+                                  key: "Ya" as const,
+                                  cls: "bg-[#41DFB3]/18 text-[#41DFB3] border-[#41DFB3]/40",
+                                },
+                                {
+                                  key: "Mendekati" as const,
+                                  cls: "bg-[#F0C457]/18 text-[#F0C457] border-[#F0C457]/40",
+                                },
+                                {
+                                  key: "Tidak" as const,
+                                  cls: "bg-[#F47C87]/18 text-[#F47C87] border-[#F47C87]/40",
+                                },
+                                {
+                                  key: "Tidak Tahu" as const,
+                                  cls: "bg-white/10 text-[#C4CADB] border-white/20",
+                                },
+                              ] as const
+                            ).map((opt) => {
+                              const cnt = countVotes(
+                                latestQuestion.votes,
+                                opt.key
+                              );
+                              return (
+                                <span
+                                  key={opt.key}
+                                  className={`rounded-lg border px-2 py-0.5 ${opt.cls} ${
+                                    cnt === 0 ? "opacity-55" : ""
+                                  }`}
+                                >
+                                  {opt.key} · {cnt}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-1.5 text-xs text-[#C4CADB]">
+                        Belum ada pertanyaan. Klik Tanya-Jawab di kiri bawah untuk
+                        mulai bertanya.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Bottom Local Player HUD */}
+                  <div className="relative z-20 flex flex-col gap-2.5 p-3.5 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:bottom-3 min-[600px]:flex-row min-[600px]:items-end min-[600px]:justify-between min-[600px]:p-0">
+                    {/* Bottom-Left: Square-Rounded Profile + Pixel Hearts + Drawers */}
+                    <div className="space-y-2">
+                      <div className="relative flex items-center gap-2.5">
+                        {state.callouts?.[me.id] ? (
+                          <span className="absolute -top-8 left-0 z-30 whitespace-nowrap rounded-lg bg-[#F0C457] px-2.5 py-0.5 text-xs font-black text-[#0d111c] shadow-lg">
+                            {state.callouts[me.id].text}
+                          </span>
+                        ) : null}
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#F4EFE6] bg-[#F0C457] text-sm font-black text-[#0d111c] shadow">
+                          {me.nickname.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-extrabold leading-tight text-[#F4EFE6]">
+                              {me.nickname}
+                            </span>
+                            {me.finishedRank ? (
+                              <span className="rounded bg-[#41DFB3] px-1.5 py-0.5 text-[10px] font-black text-[#091512]">
+                                #{me.finishedRank}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5">
+                            <PixelHeartRow
+                              lives={me.livesRemaining}
+                              maxLives={settings.maxLives}
+                              sizePx={13}
+                            />
                           </div>
                         </div>
-                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setArenaDrawer((prev) =>
+                              prev === "qa" ? null : "qa"
+                            )
+                          }
+                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold ${
+                            arenaDrawer === "qa"
+                              ? "border-[#F0C457] bg-[#F0C457] text-[#0d111c]"
+                              : "border-white/20 bg-[#0d111c]/92 text-[#F4EFE6] hover:border-[#F0C457]"
+                          }`}
+                        >
+                          <span>Tanya-Jawab</span>
+                          <span className="rounded bg-[#F47C87] px-1.5 py-0.5 text-[10px] font-black text-[#0d111c] tabular-nums">
+                            {officialMessages.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setArenaDrawer((prev) =>
+                              prev === "chat" ? null : "chat"
+                            )
+                          }
+                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold ${
+                            arenaDrawer === "chat"
+                              ? "border-[#41DFB3] bg-[#41DFB3] text-[#091512]"
+                              : "border-[#41DFB3]/35 bg-[#0d111c]/92 text-[#41DFB3] hover:border-[#41DFB3]"
+                          }`}
+                        >
+                          <span>Live Chat</span>
+                          <span className="rounded bg-[#41DFB3]/20 px-1.5 py-0.5 text-[10px] font-black text-[#41DFB3] tabular-nums">
+                            {liveChatMessages.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setArenaDrawer((prev) =>
+                              prev === "notes" ? null : "notes"
+                            )
+                          }
+                          className={`inline-flex min-h-[38px] items-center rounded-lg border px-2.5 text-xs font-bold ${
+                            arenaDrawer === "notes"
+                              ? "border-[#F0C457] bg-[#F0C457] text-[#0d111c]"
+                              : "border-white/20 bg-[#0d111c]/92 text-[#c4cadb] hover:border-[#F0C457]"
+                          }`}
+                        >
+                          Catatan
+                        </button>
                       </div>
                     </div>
 
-                    {/* Right 4 Cols: Attached Full-Height Deduction Rail (Tanya-Jawab | Catatan) */}
-                    <aside
-                      className={`flex flex-col border-t border-white/8 bg-[var(--bg-canvas)]/45 lg:col-span-4 lg:h-[600px] lg:border-l lg:border-t-0 ${
-                        mobileTab === "qa" || mobileTab === "notes"
-                          ? "flex"
-                          : "hidden lg:flex"
-                      }`}
-                    >
-                      <div className="hidden items-center justify-between border-b border-white/8 px-4 py-3 lg:flex">
-                        <div className="inline-flex rounded-xl bg-[var(--bg-canvas)] p-1 ring-1 ring-white/10">
-                          <button
-                            type="button"
-                            onClick={() => setDesktopRailTab("qa")}
-                            className={`min-h-[34px] rounded-lg px-3 text-xs transition-colors ${
-                              desktopRailTab === "qa"
-                                ? "bg-[#F0C457] font-black text-[#0D111C]"
-                                : "font-bold text-[#9CA8C2] hover:text-[#F6F3EC]"
-                            }`}
-                          >
-                            Tanya-Jawab
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDesktopRailTab("notes")}
-                            className={`min-h-[34px] rounded-lg px-3 text-xs transition-colors ${
-                              desktopRailTab === "notes"
-                                ? "bg-[#F0C457] font-black text-[#0D111C]"
-                                : "font-bold text-[#9CA8C2] hover:text-[#F6F3EC]"
-                            }`}
-                          >
-                            Catatan
-                          </button>
+                    {/* Center-Bottom: 3D Flip Local Card + Card-Only Impact + Inline Guess */}
+                    {isMeResponder ? (
+                      <div className="flex items-center gap-3 rounded-xl border border-[#41DFB3]/40 bg-[#0d111c]/92 p-2.5">
+                        {state.reverseSecretCharacter ? (
+                          <div className="w-[74px] shrink-0">
+                            <RevealedIdentityCard
+                              ownerName="Target"
+                              character={state.reverseSecretCharacter}
+                              highlightSelected
+                              hideOwnerHeader
+                              onInspectFacts={() =>
+                                setFactSheetTarget(
+                                  state.reverseSecretCharacter ?? null
+                                )
+                              }
+                              size="xs"
+                            />
+                          </div>
+                        ) : null}
+                        <div className="max-w-[260px] text-xs">
+                          <span className="inline-block rounded bg-[#41DFB3]/18 px-2 py-0.5 text-[10px] font-black text-[#41DFB3]">
+                            Pemegang Kartu Rahasia
+                          </span>
+                          <p className="mt-1 font-semibold text-[#F4EFE6]">
+                            Jawab pertanyaan penebak lewat tombol di oval tengah meja.
+                          </p>
                         </div>
-                        <span className="text-[11px] font-bold text-[#41DFB3]">
-                          {normalizedCode}
-                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-end gap-2.5">
+                        <div className="card-flip-scene relative w-[78px] shrink-0 sm:w-[84px]">
+                          {justSolvedImpact ? (
+                            <div
+                              aria-hidden="true"
+                              className="animate-impact-wave pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-[#41DFB3]"
+                            />
+                          ) : null}
+                          <div
+                            className={`card-flip-inner grid ${
+                              me.character ? "is-revealed" : ""
+                            }`}
+                          >
+                            <div
+                              className={`card-flip-face col-start-1 row-start-1 ${
+                                me.character ? "pointer-events-none" : ""
+                              }`}
+                            >
+                              <SealedIdentityCard
+                                ownerName={me.nickname}
+                                size="xs"
+                                hideHeader
+                              />
+                            </div>
+                            <div
+                              className={`card-flip-face card-flip-back col-start-1 row-start-1 ${
+                                !me.character ? "pointer-events-none" : ""
+                              }`}
+                            >
+                              {me.character ? (
+                                <div
+                                  className={
+                                    justSolvedImpact ? "animate-stamp-slam" : ""
+                                  }
+                                >
+                                  <RevealedIdentityCard
+                                    ownerName={me.nickname}
+                                    character={me.character}
+                                    finishedRank={me.finishedRank ?? undefined}
+                                    highlightSelected
+                                    hideOwnerHeader
+                                    onInspectFacts={() =>
+                                      setFactSheetTarget(me.character)
+                                    }
+                                    size="xs"
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        <form
+                          onSubmit={handleSubmitGuess}
+                          className="flex-1 rounded-xl border border-white/15 bg-[#0d111c]/94 p-2.5 shadow-xl min-[600px]:w-[310px]"
+                        >
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-bold">
+                            <label
+                              htmlFor="live-guess-input"
+                              className="text-[#F4EFE6]"
+                            >
+                              Tebak Karaktermu
+                            </label>
+                            <button
+                              type="button"
+                              disabled={
+                                actionBusy || !meStillPlayable || Boolean(state.myHint)
+                              }
+                              onClick={handleRequestHint}
+                              className="rounded border border-[#F0C457]/35 bg-[#1a243d] px-2 py-0.5 text-[10.5px] font-bold text-[#F0C457] hover:bg-[#233154] disabled:opacity-55"
+                            >
+                              {state.myHint ? "Hint Terbuka" : "1x Hint Trait"}
+                            </button>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <input
+                              id="live-guess-input"
+                              type="text"
+                              disabled={!meStillPlayable}
+                              value={guessInput}
+                              onChange={(e) => setGuessInput(e.target.value)}
+                              placeholder={
+                                meForfeited
+                                  ? "Kamu menyerah"
+                                  : "Ketik nama karakter..."
+                              }
+                              className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-white/15 bg-[#161f36] px-2.5 text-xs text-[#F6F3EC] placeholder:text-[#9ca8c2] focus:outline-none disabled:opacity-45"
+                            />
+                            <button
+                              type="submit"
+                              disabled={actionBusy || !meStillPlayable}
+                              className="min-h-[38px] shrink-0 rounded-lg bg-[#F0C457] px-3.5 text-xs font-black text-[#0D111C] disabled:opacity-45"
+                            >
+                              Tebak
+                            </button>
+                          </div>
+                          {state.myHint ? (
+                            <p className="mt-1.5 rounded bg-[#F0C457]/15 px-2 py-1 text-[11px] font-bold text-[#F0C457]">
+                              {state.myHint}
+                            </p>
+                          ) : null}
+                          {guessFeedback ? (
+                            <p
+                              role="status"
+                              className={`mt-1.5 rounded px-2 py-1 text-[11px] font-bold ${
+                                guessFeedback.tone === "success"
+                                  ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                                  : "bg-[#F47C87]/16 text-[#F47C87]"
+                              }`}
+                            >
+                              {guessFeedback.text}
+                            </p>
+                          ) : null}
+                        </form>
+                      </div>
+                    )}
+
+                    {/* Bottom-Right: Quick Table Callouts */}
+                    <div
+                      role="group"
+                      aria-label="Reaksi cepat di meja"
+                      className="flex flex-wrap items-center gap-1 min-[600px]:justify-end"
+                    >
+                      {(["Sus", "Hampir!", "Waduh", "GG"] as const).map(
+                        (label) => (
+                          <button
+                            key={label}
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() =>
+                              runAction({ type: "send_callout", callout: label })
+                            }
+                            className="min-h-[36px] rounded-lg border border-white/15 bg-[#0d111c]/90 px-2.5 text-[11px] font-bold text-[#F4EFE6] hover:border-[#F0C457] disabled:opacity-50"
+                          >
+                            {label}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Floating Arena Drawer (Tanya-Jawab / Live Chat / Catatan) */}
+                  {arenaDrawer ? (
+                    <div
+                      role="dialog"
+                      aria-modal="false"
+                      aria-label={
+                        arenaDrawer === "qa"
+                          ? "Tanya-Jawab Resmi"
+                          : arenaDrawer === "chat"
+                            ? "Live Chat Meja"
+                            : "Catatan Deduksi"
+                      }
+                      className="absolute bottom-20 left-3 right-3 z-30 max-w-md rounded-xl border border-[#F0C457]/50 bg-[#0d111c]/96 p-3.5 shadow-2xl backdrop-blur-md"
+                    >
+                      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <h2 className="font-display text-sm font-bold text-[#F0C457]">
+                          {arenaDrawer === "qa"
+                            ? "Tanya-Jawab Resmi"
+                            : arenaDrawer === "chat"
+                              ? "Live Chat Meja"
+                              : "Catatan Deduksi"}
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => setArenaDrawer(null)}
+                          className="min-h-[34px] rounded-lg bg-white/10 px-3 text-xs font-bold text-[#F4EFE6] hover:bg-white/20"
+                        >
+                          Tutup
+                        </button>
                       </div>
 
-                      {/* Q&A Pane */}
-                      <div
-                        className={`flex-1 flex-col overflow-hidden p-4 ${
-                          mobileTab === "qa"
-                            ? "flex"
-                            : mobileTab === "notes"
-                              ? "hidden"
-                              : desktopRailTab === "qa"
-                                ? "flex"
-                                : "hidden"
-                        }`}
-                      >
-                        <ul className="max-h-[420px] flex-1 space-y-2 overflow-y-auto pr-1 text-xs lg:max-h-none">
-                          {messages.length === 0 ? (
-                            <li className="rounded-xl bg-[var(--bg-canvas)]/65 p-3.5 text-[#9CA8C2]">
-                              Belum ada percakapan di meja ini.
-                            </li>
-                          ) : (
-                            messages.map((m) => {
-                              const voteEntries =
-                                m.kind === "question"
-                                  ? (
-                                      [
-                                        {
-                                          key: "Ya" as const,
-                                          cls: "bg-[#41DFB3]/16 text-[#41DFB3]",
-                                        },
-                                        {
-                                          key: "Mendekati" as const,
-                                          cls: "bg-[#F0C457]/16 text-[#F0C457]",
-                                        },
-                                        {
-                                          key: "Tidak" as const,
-                                          cls: "bg-[#F47C87]/16 text-[#F47C87]",
-                                        },
-                                        {
-                                          key: "Tidak Tahu" as const,
-                                          cls: "bg-white/10 text-[#C4CADB]",
-                                        },
-                                      ] as const
-                                    )
-                                      .map((opt) => ({
-                                        ...opt,
-                                        count: countVotes(m.votes, opt.key),
-                                      }))
-                                      .filter((opt) => opt.count > 0)
-                                  : [];
-                              return (
+                      {arenaDrawer === "qa" ? (
+                        <div className="space-y-2.5">
+                          <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                            {officialMessages.length === 0 ? (
+                              <li className="rounded-lg bg-[#161f36] p-2.5 text-[#9ca8c2]">
+                                Belum ada pertanyaan di meja ini.
+                              </li>
+                            ) : (
+                              officialMessages.map((m) => (
                                 <li
                                   key={m.id}
-                                  className="rounded-xl bg-[var(--bg-canvas)]/80 p-2.5 ring-1 ring-white/6"
+                                  className="rounded-lg bg-[#161f36] px-2.5 py-1.5"
                                 >
-                                  <p className="font-bold text-[#F0C457]">
-                                    {m.senderName}
-                                  </p>
-                                  <p className="mt-0.5 text-[#F6F3EC]">
-                                    {m.body}
-                                  </p>
-                                  {voteEntries.length > 0 ? (
-                                    <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-extrabold tabular-nums">
-                                      {voteEntries.map((v) => (
-                                        <span
-                                          key={v.key}
-                                          className={`rounded-full px-2 py-0.5 ${v.cls}`}
-                                        >
-                                          {v.key} · {v.count}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : null}
+                                  <span className="font-bold text-[#F0C457]">
+                                    {m.senderName}:{" "}
+                                  </span>
+                                  <span className="text-[#F4EFE6]">{m.body}</span>
                                 </li>
-                              );
-                            })
-                          )}
-                        </ul>
-
-                        <div className="mt-3 border-t border-white/8 pt-3">
-                          {settings.tabooMode && roomTabooWords.length > 0 ? (
-                            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#F47C87]">
-                                Kata Terlarang:
-                              </span>
-                              {roomTabooWords.map((word) => (
-                                <span
-                                  key={word}
-                                  className="rounded-full bg-[#B42336]/22 px-2 py-0.5 text-[10.5px] font-extrabold text-[#F47C87] ring-1 ring-[#F47C87]/40"
-                                >
-                                  {word}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
-
+                              ))
+                            )}
+                          </ul>
                           {tabooNotice ? (
                             <p
                               role="alert"
-                              className="mb-2 rounded-xl bg-[#B42336]/22 px-3 py-1.5 text-[11px] font-bold text-[#F47C87] ring-1 ring-[#F47C87]/45"
+                              className="rounded-lg bg-[#B42336]/25 px-2.5 py-1.5 text-[11px] font-bold text-[#F47C87]"
                             >
                               {tabooNotice}
                             </p>
                           ) : null}
-
-                          {isTurnBased ? (
-                            <p
-                              className={`mb-2 text-[11px] font-bold ${
-                                canChatQuestion
-                                  ? "text-[#41DFB3]"
-                                  : "text-[#9CA8C2]"
-                              }`}
-                            >
-                              {!meStillPlayable
-                                ? "Ronde untukmu sudah selesai."
-                                : canChatQuestion
-                                  ? "Giliranmu bertanya sekarang."
-                                  : `Chat terkunci · Menunggu giliran ${activeTurnPlayer?.nickname ?? "pemain aktif"}.`}
-                            </p>
-                          ) : null}
-
                           <form
                             onSubmit={handleAskQuestion}
                             className="flex gap-1.5"
                           >
                             <label htmlFor="live-ask-input" className="sr-only">
-                              Ajukan pertanyaan
+                              Ajukan pertanyaan resmi
                             </label>
                             <input
                               id="live-ask-input"
@@ -3238,85 +3662,137 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                     ? `Menunggu giliran ${activeTurnPlayer?.nickname ?? "..."}`
                                     : "Tulis pertanyaan..."
                               }
-                              className="min-h-[42px] min-w-0 flex-1 rounded-xl bg-[var(--bg-canvas)] px-3 text-xs text-[#F6F3EC] ring-1 ring-white/10 focus:outline-none disabled:opacity-45"
+                              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-white/15 bg-[#161f36] px-3 text-xs text-[#F6F3EC] focus:outline-none disabled:opacity-45"
                             />
                             <button
                               type="submit"
                               disabled={actionBusy || !canChatQuestion}
-                              className="min-h-[42px] shrink-0 rounded-xl bg-white/12 px-4 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] disabled:opacity-40"
+                              className="min-h-[40px] shrink-0 rounded-lg bg-[#F0C457] px-3.5 text-xs font-black text-[#0D111C] disabled:opacity-45"
                             >
                               Kirim
                             </button>
                           </form>
                         </div>
-                      </div>
+                      ) : arenaDrawer === "chat" ? (
+                        <div className="space-y-2.5">
+                          <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                            {liveChatMessages.length === 0 ? (
+                              <li className="rounded-lg bg-[#161f36] p-2.5 text-[#9ca8c2]">
+                                Belum ada obrolan santai. Sapa teman semeja!
+                              </li>
+                            ) : (
+                              liveChatMessages.map((m) => (
+                                <li
+                                  key={m.id}
+                                  className="rounded-lg bg-[#161f36] px-2.5 py-1.5"
+                                >
+                                  <span className="font-bold text-[#41DFB3]">
+                                    {m.senderName}:{" "}
+                                  </span>
+                                  <span className="text-[#F4EFE6]">{m.body}</span>
+                                </li>
+                              ))
+                            )}
+                          </ul>
+                          <form
+                            onSubmit={handleSendChat}
+                            className="flex gap-1.5"
+                          >
+                            <label htmlFor="live-chat-input" className="sr-only">
+                              Kirim pesan live chat
+                            </label>
+                            <input
+                              id="live-chat-input"
+                              type="text"
+                              maxLength={160}
+                              value={chatInput}
+                              onChange={(e) => setChatInput(e.target.value)}
+                              placeholder="Ngobrol bebas di meja..."
+                              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-white/15 bg-[#161f36] px-3 text-xs text-[#F6F3EC] focus:outline-none"
+                            />
+                            <button
+                              type="submit"
+                              disabled={actionBusy || !chatInput.trim()}
+                              className="min-h-[40px] shrink-0 rounded-lg bg-[#41DFB3] px-3.5 text-xs font-black text-[#091512] disabled:opacity-45"
+                            >
+                              Kirim
+                            </button>
+                          </form>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              "Anime",
+                              "Game",
+                              "VTuber",
+                              "Rambut Terang",
+                              "Rambut Gelap",
+                              "Senjata",
+                            ].map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() =>
+                                  setNotes((prev) =>
+                                    prev ? `${prev} · ${tag}` : tag
+                                  )
+                                }
+                                className="rounded-md border border-white/15 bg-[#161f36] px-2 py-1 text-[11px] font-bold text-[#F4EFE6] hover:border-[#F0C457]"
+                              >
+                                + {tag}
+                              </button>
+                            ))}
+                          </div>
+                          <label htmlFor="live-notes" className="sr-only">
+                            Catatan Pribadi
+                          </label>
+                          <textarea
+                            id="live-notes"
+                            rows={4}
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Catat petunjuk yang sudah kamu temukan..."
+                            className="w-full resize-none rounded-lg border border-white/15 bg-[#161f36] p-2.5 text-xs leading-relaxed text-[#F6F3EC] focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
 
-                      {/* Notes Pane */}
-                      <div
-                        className={`flex-1 flex-col p-4 ${
-                          mobileTab === "notes"
-                            ? "flex"
-                            : mobileTab === "qa"
-                              ? "hidden"
-                              : desktopRailTab === "notes"
-                                ? "flex"
-                                : "hidden"
-                        }`}
-                      >
-                        <label
-                          htmlFor="live-notes"
-                          className="mb-2 text-xs font-bold text-[#9CA8C2] lg:sr-only"
-                        >
-                          Catatan Pribadi
-                        </label>
-                        <textarea
-                          id="live-notes"
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          placeholder="Catat petunjuk yang sudah kamu temukan..."
-                          className="min-h-[260px] flex-1 resize-none rounded-xl bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed text-[#F6F3EC] ring-1 ring-white/10 focus:outline-none"
-                        />
+                  {/* Portrait Mobile Rotate Prompt Overlay */}
+                  {isNarrowPortrait && !portraitDismissed ? (
+                    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#090d16]/95 p-6 text-center backdrop-blur-md">
+                      <div className="max-w-xs space-y-3.5 rounded-2xl border border-[#F0C457]/45 bg-[#13192b] p-5 shadow-2xl">
+                        <div className="mx-auto flex h-12 w-18 items-center justify-center rounded-xl border-2 border-[#F0C457] bg-[#0b0f1a] text-xs font-black text-[#F0C457]">
+                          16:9
+                        </div>
+                        <h2 className="font-display text-lg font-bold text-[#F4EFE6]">
+                          Putar HP ke Mode Horizontal
+                        </h2>
+                        <p className="text-xs leading-relaxed text-[#b8c4df]">
+                          Meja 2–8 pemain dirancang untuk layar landscape agar posisi seluruh kursi dan kartu full-art tetap lega.
+                        </p>
+                        <div className="space-y-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={handleEnterFullscreenLandscape}
+                            className="min-h-[44px] w-full rounded-lg bg-[#F0C457] px-4 text-xs font-black text-[#0d111c] hover:bg-[#f7d57b]"
+                          >
+                            Masuk Fullscreen Landscape
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPortraitDismissed(true)}
+                            className="min-h-[42px] w-full rounded-lg bg-white/10 px-4 text-xs font-bold text-[#F4EFE6] hover:bg-white/20"
+                          >
+                            Tetap Lanjut di Portrait
+                          </button>
+                        </div>
                       </div>
-                    </aside>
-                  </div>
-                </article>
-
-                <nav
-                  aria-label="Tab layar permainan mobile"
-                  className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 bg-[var(--bg-canvas)]/95 ring-1 ring-white/15 lg:hidden"
-                >
-                  {[
-                    {
-                      id: "table" as const,
-                      label: "Meja Poker",
-                      icon: <SealedCardIcon className="h-4 w-4" />,
-                    },
-                    {
-                      id: "qa" as const,
-                      label: "Tanya-Jawab",
-                      icon: <ChatBubbleIcon className="h-4 w-4" />,
-                    },
-                    {
-                      id: "notes" as const,
-                      label: "Catatan",
-                      icon: <QuillNoteIcon className="h-4 w-4" />,
-                    },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setMobileTab(tab.id)}
-                      className={`flex min-h-[54px] flex-col items-center justify-center gap-1 text-xs font-bold ${
-                        mobileTab === tab.id
-                          ? "border-t-2 border-[#F0C457] text-[#F0C457]"
-                          : "text-[#C4CADB]"
-                      }`}
-                    >
-                      {tab.icon}
-                      {tab.label}
-                    </button>
-                  ))}
-                </nav>
+                    </div>
+                  ) : null}
+                </div>
               </section>
             ) : null}
 

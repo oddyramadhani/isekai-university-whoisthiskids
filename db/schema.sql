@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS room_messages (
   id TEXT PRIMARY KEY,
   room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
   sender_player_id TEXT NOT NULL REFERENCES room_players(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('question', 'guess', 'system')),
+  kind TEXT NOT NULL CHECK (kind IN ('question', 'guess', 'system', 'chat')),
   body TEXT NOT NULL,
   votes JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -371,7 +371,7 @@ export function UserProfileCard({
               {config.bioBBCode.trim() ? (
                 <SafeBBCodeView text={config.bioBBCode} />
               ) : (
-                <p className="italic text-[#9CA8C2]">Belum ada bio profil.</p>
+                <p className="italic text-[#9CA8C2]">Belum nulis bio nih.</p>
               )}
             </div>
           ) : null}
@@ -896,8 +896,8 @@ export function ProfileStudioModal({
                       </p>
                     ) : (
                       <p className="text-[11px] text-[#C4CADB]">
-                        Foto profil & banner hanya menyimpan link URL (tidak
-                        menyimpan file gambar di database).
+                        Foto profil &amp; banner cuma nyimpen link URL ya (nggak
+                        nyimpen file gambar di database).
                       </p>
                     )}
                   </div>
@@ -1101,7 +1101,7 @@ export function ProfileStudioModal({
 
                   {oshiResults.length === 0 && !oshiSearching ? (
                     <p className="rounded-xl bg-[var(--bg-canvas)]/70 px-3 py-2 text-xs text-[#C4CADB]">
-                      Tidak ditemukan karakter untuk &ldquo;{oshiQuery}&rdquo;.
+                      Nggak nemu karakter buat &ldquo;{oshiQuery}&rdquo; nih.
                     </p>
                   ) : (
                     <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -1202,7 +1202,7 @@ export function ProfileStudioModal({
         {/* Modal Footer */}
         <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 sm:px-6">
           <p className="text-xs text-[#C4CADB]">
-            Perubahan tampilan dan Oshi langsung tersimpan ke profilmu.
+            Semua perubahan tampilan &amp; Oshi langsung kesimpan ke profil kamu.
           </p>
           <button
             type="button"
@@ -1478,7 +1478,7 @@ export function UserProfileFullPage({
 
               {oshiList.length === 0 ? (
                 <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-5 text-center text-xs text-[#C4CADB]">
-                  Belum ada karakter Oshi yang dipajang.
+                  Belum ada Oshi yang dipajang nih.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-3">
@@ -1594,7 +1594,7 @@ export function UserProfileFullPage({
                     </span>
                   ))
                 ) : (
-                  <p className="text-xs text-[#9CA8C2]">Belum ada tag minat.</p>
+                  <p className="text-xs text-[#9CA8C2]">Belum ada tag minat nih.</p>
                 )}
               </div>
             </div>
@@ -1683,7 +1683,7 @@ export function UserProfileFullPage({
 
               {recentMatches.length === 0 ? (
                 <p className="mt-2.5 rounded-2xl bg-[var(--bg-canvas)]/70 px-3.5 py-4 text-center text-xs text-[#9CA8C2]">
-                  Belum ada riwayat ronde yang tercatat.
+                  Belum ada riwayat ronde nih, yuk mabar!
                 </p>
               ) : (
                 <ul className="mt-2.5 space-y-2">

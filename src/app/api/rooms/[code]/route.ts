@@ -35,6 +35,8 @@ interface RoomSettings {
   tournamentThemeLabel?: string | null;
   assignmentMap?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
+  callouts?: Record<string, { text: string; at: number }>;
+  playerHints?: Record<string, string>;
 }
 
 interface DbPlayerRow {
@@ -176,7 +178,7 @@ export async function GET(
     const messages = rawMessages as Array<{
       id: string;
       sender_player_id: string;
-      kind: "question" | "guess" | "system";
+      kind: "question" | "guess" | "system" | "chat";
       body: string;
       votes: Record<string, string> | null;
       created_at: string;
@@ -448,6 +450,29 @@ export async function GET(
         ? settings.tabooWords.filter((w): w is string => typeof w === "string")
         : [];
 
+    const rawCallouts =
+      settings.callouts && typeof settings.callouts === "object"
+        ? settings.callouts
+        : {};
+    const activeCallouts: Record<string, { text: string; at: number }> = {};
+    for (const [pid, c] of Object.entries(rawCallouts)) {
+      if (
+        c &&
+        typeof c.text === "string" &&
+        typeof c.at === "number" &&
+        nowMs - c.at <= 5000
+      ) {
+        activeCallouts[pid] = { text: c.text, at: c.at };
+      }
+    }
+    const myHint =
+      me &&
+      settings.playerHints &&
+      typeof settings.playerHints === "object" &&
+      typeof settings.playerHints[me.id] === "string"
+        ? settings.playerHints[me.id]
+        : null;
+
     return NextResponse.json({
       joined: Boolean(me),
       spectating: isSpectator,
@@ -456,6 +481,8 @@ export async function GET(
       myPlayerId: me?.id,
       isHost: Boolean(me && me.id === room.host_player_id),
       myTargetPlayerId,
+      myHint,
+      callouts: activeCallouts,
       myDraftPool,
       myDraftPicks,
       reverseSecretCharacter,

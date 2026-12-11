@@ -183,11 +183,11 @@ export default function PublicProfileRoute({ username }: { username: string }) {
         }),
       });
       if (res.ok) {
-        setSaveNotice("Perubahan profil tersimpan.");
+        setSaveNotice("Profil kamu udah kesimpan!");
         await fetchLiveProfile();
       }
     } catch {
-      setSaveNotice("Gagal menyimpan profil ke server.");
+      setSaveNotice("Yah, gagal nyimpen profil ke server nih.");
     }
   }
 
@@ -199,7 +199,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
   if (mode === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0D111C] px-4 text-sm text-[#C4CADB]">
-        Memuat profil /u/{targetSlug}...
+        Lagi buka profil /u/{targetSlug}...
       </div>
     );
   }
@@ -209,17 +209,17 @@ export default function PublicProfileRoute({ username }: { username: string }) {
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D111C] px-4 text-center text-[#F6F3EC]">
         <div className="panel-soft max-w-md rounded-3xl p-8">
           <h1 className="font-display text-2xl font-extrabold">
-            Profil Tidak Ditemukan
+            Profilnya Nggak Ketemu
           </h1>
           <p className="mt-2 text-sm text-[#C4CADB]">
-            Mahasiswa dengan alamat <code>/u/{targetSlug}</code> belum terdaftar
-            di Isekai University.
+            Mahasiswa dengan alamat <code>/u/{targetSlug}</code> kayaknya belum
+            daftar di Isekai University nih.
           </p>
           <Link
             href="/"
             className="mt-6 inline-flex min-h-[44px] items-center rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
           >
-            Kembali ke Beranda
+            Balik ke Beranda
           </Link>
         </div>
       </div>
@@ -312,7 +312,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
         ...DEFAULT_PROFILE_CONFIG,
         customTitle: appState.grantedTitlesBySlug[targetSlug] ?? "",
         bioBBCode: sampleMatch
-          ? `Pemain aktif [badge]Fakultas ${sampleMatch.faculty}[/badge] dengan [b]${sampleMatch.wins} kemenangan[/b] (${sampleMatch.points} pt, data preview).`
+          ? `Sering mabar di [badge]Fakultas ${sampleMatch.faculty}[/badge] dengan [b]${sampleMatch.wins} kali menang[/b] (${sampleMatch.points} pt, data preview).`
           : "Profil mahasiswa Isekai University (preview publik).",
       };
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  ensureExtraTables,
   getSql,
   mapDbCharacter,
   recordCharacterOutcome,
@@ -55,6 +56,8 @@ interface RoomSettings {
   playerIpHashes?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
   rankedAwardTimes?: number[];
+  callouts?: Record<string, { text: string; at: number }>;
+  playerHints?: Record<string, string>;
 }
 
 interface DbPlayerRow {
@@ -69,6 +72,7 @@ interface DbPlayerRow {
 }
 
 const VALID_VOTES = new Set(["Ya", "Tidak", "Mendekati", "Tidak Tahu"]);
+const VALID_CALLOUTS = new Set(["Sus", "Hampir!", "Waduh", "GG"]);
 
 export async function POST(
   request: NextRequest,
@@ -433,6 +437,8 @@ export async function POST(
           allowedCharacterIds: effectiveCustomPack,
           tabooMode,
           tabooWords: [],
+          callouts: {},
+          playerHints: {},
           assignmentMap: finalAssignmentMap,
         };
 
@@ -1742,6 +1748,136 @@ export async function POST(
         }
 
         return NextResponse.json({ ok: true, left: true });
+      }
+
+      case "send_chat": {
+        const text =
+          typeof body.text === "string" ? body.text.trim().slice(0, 160) : "";
+        if (!text) {
+          return NextResponse.json(
+            { error: "Pesan chat tidak boleh kosong." },
+            { status: 400 }
+          );
+        }
+        await ensureExtraTables();
+        const msgId = `msg_${crypto.randomUUID()}`;
+        await Promise.all([
+          sql`
+            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
+            VALUES (${msgId}, ${code}, ${me.id}, 'chat', ${text}, '{}'::jsonb)
+          `,
+          bumpVersion(),
+        ]);
+        return NextResponse.json({ ok: true });
+      }
+
+      case "send_callout": {
+        if (room.status !== "PLAYING") {
+          return NextResponse.json({ ok: true });
+        }
+        const callout =
+          typeof body.callout === "string" ? body.callout.trim() : "";
+        if (!VALID_CALLOUTS.has(callout)) {
+          return NextResponse.json(
+            { error: "Reaksi tidak dikenali." },
+            { status: 400 }
+          );
+        }
+        const nowMs = Date.now();
+        await sql`
+          UPDATE rooms
+          SET settings = jsonb_set(
+                jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{callouts}',
+                  COALESCE(settings->'callouts', '{}'::jsonb),
+                  true
+                ),
+                ARRAY['callouts', ${me.id}],
+                ${JSON.stringify({ text: callout, at: nowMs })}::jsonb,
+                true
+              ),
+              state_version = state_version + 1,
+              updated_at = NOW()
+          WHERE code = ${code}
+        `;
+        return NextResponse.json({ ok: true });
+      }
+
+      case "use_hint": {
+        if (room.status !== "PLAYING") {
+          return NextResponse.json(
+            { error: "Hint hanya tersedia saat ronde berlangsung." },
+            { status: 409 }
+          );
+        }
+        if (
+          settings.gameMode === "reverse" &&
+          me.id === settings.responderPlayerId
+        ) {
+          return NextResponse.json(
+            { error: "Pemegang Kartu tidak memerlukan hint." },
+            { status: 403 }
+          );
+        }
+        const existingHint = settings.playerHints?.[me.id];
+        if (existingHint) {
+          return NextResponse.json({ ok: true, hint: existingHint });
+        }
+        const secretRows = (await sql`
+          SELECT c.name, c.origin, c.media_type, c.category_label, c.traits
+          FROM room_assignments ra
+          JOIN characters c ON c.id = ra.character_id
+          WHERE ra.room_code = ${code} AND ra.target_player_id = ${me.id}
+          LIMIT 1
+        `) as Array<{
+          name: string;
+          origin: string;
+          media_type: string;
+          category_label: string;
+          traits: string[];
+        }>;
+        const secret = secretRows[0];
+        if (!secret) {
+          return NextResponse.json(
+            { error: "Kartu rahasia belum tersedia." },
+            { status: 404 }
+          );
+        }
+        const nameLower = secret.name.toLowerCase();
+        const originLower = secret.origin.toLowerCase();
+        const safeTraits = (Array.isArray(secret.traits) ? secret.traits : []).filter(
+          (t) => {
+            const tl = t.toLowerCase();
+            return (
+              tl.length >= 2 &&
+              !nameLower.includes(tl) &&
+              !originLower.includes(tl)
+            );
+          }
+        );
+        const pickedTrait =
+          safeTraits[0] ?? `${secret.category_label} (${secret.media_type})`;
+        const hintText = `Ciri: ${pickedTrait}`;
+
+        await sql`
+          UPDATE rooms
+          SET settings = jsonb_set(
+                jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{playerHints}',
+                  COALESCE(settings->'playerHints', '{}'::jsonb),
+                  true
+                ),
+                ARRAY['playerHints', ${me.id}],
+                to_jsonb(${hintText}::text),
+                true
+              ),
+              state_version = state_version + 1,
+              updated_at = NOW()
+          WHERE code = ${code}
+        `;
+        return NextResponse.json({ ok: true, hint: hintText });
       }
 
       case "rematch": {
