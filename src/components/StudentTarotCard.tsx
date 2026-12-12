@@ -89,6 +89,29 @@ export function SealedIdentityCard({
   size = "md",
   hideHeader = false,
 }: SealedCardProps) {
+  if (hideHeader) {
+    return (
+      <div className="mx-auto flex w-full flex-col items-center select-none">
+        <div className="tcg-back-frame relative aspect-[5/7] w-full rounded-[13px] p-[2.5px] shadow-[0_10px_24px_rgba(0,0,0,0.48)] transition-transform duration-200 hover:-translate-y-1">
+          <div className="tarot-seal-surface relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[10.5px] border border-[#F0C457]/65 px-2 py-2.5 text-center text-[#F6F3EC]">
+            <span className="h-1 w-6 rounded-full bg-[#F0C457]/35" />
+            <div className="flex flex-col items-center">
+              <p className="font-display text-lg font-extrabold leading-none tracking-wider text-[#F0C457] sm:text-xl">
+                ???
+              </p>
+              <p className="mt-1 text-[10px] font-semibold text-[#C4CADB]">
+                Tersegel
+              </p>
+            </div>
+            <span className="w-full truncate border-t border-[#F0C457]/25 pt-1.5 text-[10.5px] font-extrabold text-[#F6F3EC]">
+              Kartumu
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`mx-auto flex flex-col items-center ${
@@ -168,7 +191,12 @@ interface RevealedCardProps {
   ownerName?: string;
   assignedBy?: string;
   character: PreviewCharacter;
-  onInspectFacts?: () => void;
+  onInspectFacts?: (
+    originRect?: DOMRect,
+    sourceEl?: HTMLElement | null
+  ) => void;
+  inspectOnCardClick?: boolean;
+  disableMarquee?: boolean;
   highlightSelected?: boolean;
   isActiveTurn?: boolean;
   finishedRank?: number;
@@ -220,6 +248,8 @@ export function RevealedIdentityCard({
   assignedBy,
   character,
   onInspectFacts,
+  inspectOnCardClick = false,
+  disableMarquee = false,
   highlightSelected = false,
   isActiveTurn = false,
   finishedRank,
@@ -239,12 +269,19 @@ export function RevealedIdentityCard({
       : "DB";
 
   const isMini = size === "xs";
+  const isTabletopMini = isMini && hideOwnerHeader;
   const isCompact = size === "sm" || size === "xs";
+  const canClickCard = Boolean(onInspectFacts && (isTabletopMini || inspectOnCardClick));
+  const cardFrameRef = useRef<HTMLDivElement | null>(null);
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const nameTextRef = useRef<HTMLSpanElement | null>(null);
   const [overflowPx, setOverflowPx] = useState(0);
 
   useEffect(() => {
+    if (disableMarquee) {
+      setOverflowPx(0);
+      return;
+    }
     const measure = () => {
       const container = nameContainerRef.current;
       const textEl = nameTextRef.current;
@@ -260,7 +297,7 @@ export function RevealedIdentityCard({
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", measure);
     };
-  }, [character.name, size]);
+  }, [character.name, size, disableMarquee]);
 
   const hasOverflow = overflowPx > 0;
   const marqueeStyle = hasOverflow
@@ -307,8 +344,36 @@ export function RevealedIdentityCard({
 
       {/* Outer Metallic Foil Bevel Frame */}
       <div
+        ref={cardFrameRef}
         tabIndex={0}
-        title={character.name}
+        role={canClickCard ? "button" : undefined}
+        onClick={
+          canClickCard
+            ? () =>
+                onInspectFacts?.(
+                  cardFrameRef.current?.getBoundingClientRect(),
+                  cardFrameRef.current
+                )
+            : undefined
+        }
+        onKeyDown={
+          canClickCard
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onInspectFacts?.(
+                    cardFrameRef.current?.getBoundingClientRect(),
+                    cardFrameRef.current
+                  );
+                }
+              }
+            : undefined
+        }
+        title={
+          canClickCard
+            ? `${character.name} (${character.origin}) — Klik untuk Fact Sheet`
+            : character.name
+        }
         aria-label={`${character.name}, ${character.mediaType} ${character.origin}, Rating ${character.previewRating}`}
         className={`${
           highlightSelected || isActiveTurn
@@ -320,8 +385,12 @@ export function RevealedIdentityCard({
                 : neutralIdleBorder
                   ? "bg-white/25"
                   : "tcg-silver-frame"
-        } card-cq relative aspect-[5/7] w-full transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
-          isMini ? "rounded-[13px] p-[3px]" : "rounded-[16px] p-[6px]"
+        } ${
+          canClickCard
+            ? "cursor-pointer hover:ring-2 hover:ring-[#F0C457]/75"
+            : ""
+        } card-cq relative aspect-[5/7] w-full shadow-[0_10px_22px_rgba(0,0,0,0.42)] transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
+          isMini ? "rounded-[13px] p-[2.5px]" : "rounded-[16px] p-[6px]"
         }`}
       >
         {/* Full-Card Edge-to-Edge Artwork Canvas */}
@@ -351,6 +420,23 @@ export function RevealedIdentityCard({
               height={392}
               className="absolute inset-0 h-full w-full object-cover object-top"
             />
+          ) : isTabletopMini ? (
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-1.5 top-1.5 bottom-[36%] flex flex-col items-center justify-center rounded-[8px] border border-white/10 bg-[#0B101D]/75 px-1"
+            >
+              <span
+                style={{ color: character.crestTone }}
+                className="font-display text-2xl font-extrabold leading-none drop-shadow"
+              >
+                {character.kanjiMark}
+              </span>
+              <span className="mt-1 truncate text-[9px] font-semibold text-[#C4CADB]">
+                {character.mediaType === "Streamer"
+                  ? "VTuber"
+                  : character.mediaType}
+              </span>
+            </div>
           ) : (
             <div
               aria-hidden="true"
@@ -397,19 +483,65 @@ export function RevealedIdentityCard({
           )}
 
           {/* Top Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[36%] bg-gradient-to-b from-[#090D18]/92 via-[#090D18]/60 to-transparent"
-          />
+          {!isTabletopMini ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[36%] bg-gradient-to-b from-[#090D18]/92 via-[#090D18]/60 to-transparent"
+            />
+          ) : null}
 
           {/* Bottom Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/84 to-transparent"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 ${
+              isTabletopMini
+                ? character.imageUrl
+                  ? "h-[52%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/80 to-transparent"
+                  : "h-[36%] bg-[#090D18]/85"
+                : "h-[56%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/84 to-transparent"
+            }`}
           />
 
-          {/* 1. TOP OVERLAY: Character Name (Hover-Only Running Text if overflowing) + RT Orb */}
-          <div className={`relative z-10 ${isMini ? "px-2 pt-2" : "px-2.5 pt-2.5"}`}>
+          {isTabletopMini ? (
+            <>
+              <div className="relative z-10 flex justify-end p-1.5">
+                {character.imageUrl ? (
+                  <span
+                    style={{ backgroundColor: palette.orbBg }}
+                    className="flex h-4 w-4 items-center justify-center rounded-full border border-white/75 font-display text-[8px] font-bold text-white shadow-sm"
+                    title={character.categoryLabel}
+                  >
+                    {character.kanjiMark}
+                  </span>
+                ) : null}
+              </div>
+              <div className="relative z-10 px-2 pb-1.5 text-left">
+                <div
+                  ref={nameContainerRef}
+                  className={`min-w-0 overflow-hidden whitespace-nowrap ${
+                    hasOverflow ? "tcg-name-fade" : ""
+                  }`}
+                >
+                  <h3 className="font-display text-[11px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    <span
+                      ref={nameTextRef}
+                      data-overflow={hasOverflow ? "true" : "false"}
+                      style={marqueeStyle}
+                      className="tcg-name-track"
+                    >
+                      {character.name}
+                    </span>
+                  </h3>
+                </div>
+                <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#C4CADB]">
+                  {character.origin}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* 1. TOP OVERLAY: Character Name (Hover-Only Running Text if overflowing) + RT Orb */}
+              <div className={`relative z-10 ${isMini ? "px-2 pt-2" : "px-2.5 pt-2.5"}`}>
             <div className="flex items-center justify-between gap-1">
               <div
                 ref={nameContainerRef}
@@ -526,14 +658,21 @@ export function RevealedIdentityCard({
                 </div>
               </>
             )}
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {onInspectFacts ? (
+      {onInspectFacts && !isTabletopMini && !inspectOnCardClick ? (
         <button
           type="button"
-          onClick={onInspectFacts}
+          onClick={() =>
+            onInspectFacts(
+              cardFrameRef.current?.getBoundingClientRect(),
+              cardFrameRef.current
+            )
+          }
           className={`w-full rounded-full bg-[#0D111C]/85 font-bold text-[#F6F3EC] ring-1 ring-white/20 transition-all hover:bg-[#F0C457] hover:text-[#0D111C] hover:ring-[#F0C457] ${
             isMini
               ? "mt-1.5 min-h-[34px] px-2 py-1 text-[10.5px]"

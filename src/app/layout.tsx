@@ -1,18 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, M_PLUS_Rounded_1c } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const mPlusRounded = M_PLUS_Rounded_1c({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-sans",
+const torus = localFont({
+  src: [
+    {
+      path: "../assets/fonts/torus/Torus-Thin.otf",
+      weight: "100",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Light.otf",
+      weight: "300",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Regular.otf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-SemiBold.otf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Bold.otf",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Heavy.otf",
+      weight: "800",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Heavy.otf",
+      weight: "900",
+      style: "normal",
+    },
+  ],
+  variable: "--font-torus",
   display: "swap",
 });
 
@@ -33,10 +61,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="id"
-      className={`${bricolage.variable} ${mPlusRounded.variable}`}
-    >
+    <html lang="id" className={torus.variable}>
       <body className="min-h-screen bg-[#0D111C] text-[#F4EFE6] antialiased">
         {children}
       </body>

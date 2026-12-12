@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BACKGROUND_THEMES,
   CATEGORIES,
@@ -35,7 +35,6 @@ import {
   ChatBubbleIcon,
   CheckSealIcon,
   CopyDocIcon,
-  CrossSealIcon,
   HelpGuideIcon,
   QuillNoteIcon,
   SealedCardIcon,
@@ -46,6 +45,16 @@ import {
 } from "./Icons";
 import { HowToPlayModal } from "./HowToPlayModal";
 import {
+  CardDetailFlipModal,
+  type CardInspectTarget,
+} from "./CardDetailFlipModal";
+import { TabletopDrawer } from "./TabletopDrawer";
+import {
+  CenterTurnArrowSvg,
+  TurnCardAura,
+  TurnFocusArrow,
+} from "./TurnFocusArrow";
+import {
   DEFAULT_PROFILE_CONFIG,
   PROFILE_BANNERS,
   ProfileStudioModal,
@@ -55,6 +64,7 @@ import {
 } from "./ProfileStudio";
 import {
   CharacterBannerTile,
+  PixelHeartRow,
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
@@ -94,7 +104,7 @@ const INITIAL_QA: QAEntry[] = [
   },
   {
     id: "q-2",
-    sender: "Raka (Contoh)",
+    sender: "Raka",
     isOpponent: true,
     kind: "question",
     text: "Karakter yang aku pegang ini Streamer / VTuber ya?",
@@ -221,6 +231,8 @@ export default function PreviewApp({
   initialTotalCharacters = 0,
 }: PreviewAppProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isDemoRoute = pathname?.startsWith("/demo") ?? false;
   const [stage, setStage] = useState<StageId>(initialStage);
   const [backendMode, setBackendMode] = useState<"preview" | "live">(
     initialBackendMode
@@ -421,8 +433,12 @@ export default function PreviewApp({
     "- Game anime style\n- Rambut pink, pakai senjata api\n- Kemungkinan murid Blue Archive?"
   );
   const [mobileTab, setMobileTab] = useState<MobilePlayTab>("table");
+  const [tableFeltTheme, setTableFeltTheme] = useState<"emerald" | "night">(
+    "emerald"
+  );
+  const [demoDrawer, setDemoDrawer] = useState<"none" | "qa" | "notes">("none");
   const [factSheetTarget, setFactSheetTarget] =
-    useState<PreviewCharacter | null>(null);
+    useState<CardInspectTarget | null>(null);
 
   // Reveal stage state
   const [isCardFlipped, setIsCardFlipped] = useState(true);
@@ -647,6 +663,12 @@ export default function PreviewApp({
     setSecondsLeft(turnTimer);
   }, [turnTimer, stage]);
 
+  useEffect(() => {
+    if (!hostActionNotice) return;
+    const t = window.setTimeout(() => setHostActionNotice(""), 3500);
+    return () => window.clearTimeout(t);
+  }, [hostActionNotice]);
+
   const isDefaultTop20View =
     !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
 
@@ -666,16 +688,6 @@ export default function PreviewApp({
     filterCategory,
     isDefaultTop20View,
   ]);
-
-  // Close Fact Sheet modal on Escape (R-26, R-32)
-  useEffect(() => {
-    if (!factSheetTarget) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFactSheetTarget(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [factSheetTarget]);
 
   const activeOpponentQuestion = useMemo(() => {
     const opponentQs = qaList.filter((entry) => entry.isOpponent);
@@ -1165,7 +1177,13 @@ export default function PreviewApp({
   return (
     <div
       style={themeStyle}
-      className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[#F6F3EC] transition-colors duration-300"
+      className={`relative flex flex-col bg-[var(--bg-canvas)] text-[#F6F3EC] transition-colors duration-300 ${
+        stage === "play"
+          ? isDemoRoute
+            ? "min-h-[calc(100dvh-45px)] lg:h-[calc(100dvh-45px)] lg:overflow-hidden"
+            : "min-h-screen lg:h-dvh lg:overflow-hidden"
+          : "min-h-screen"
+      }`}
     >
       <ThemeBackdrop themeId={currentTheme.id} />
 
@@ -1178,7 +1196,15 @@ export default function PreviewApp({
       </a>
 
       {/* Soft Floating Translucent Header: 3-Zone (Left: Brand | Center: Nav | Far-Right: Theme + PFP) */}
-      <header className="sticky top-0 z-40 bg-[var(--bg-canvas)]/82 backdrop-blur-md">
+      <header
+        className={`${
+          isDemoRoute && stage === "play"
+            ? "hidden"
+            : isDemoRoute
+              ? "sticky top-[45px] z-40"
+              : "sticky top-0 z-40"
+        } bg-[var(--bg-canvas)]/82 backdrop-blur-md`}
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Zone 1: Brand */}
           <button
@@ -1400,10 +1426,11 @@ export default function PreviewApp({
 
       <main
         id="main-content"
-        className={`relative z-10 mx-auto w-full flex-1 ${stage === "play"
-          ? "max-w-none px-3 py-2 sm:px-4 sm:py-3"
-          : "max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
-          }`}
+        className={`relative z-10 mx-auto w-full flex-1 ${
+          stage === "play"
+            ? "max-w-none px-3 py-2 sm:px-4 lg:flex lg:min-h-0 lg:flex-col"
+            : "max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
+        }`}
       >
         {authNotice ? (
           <div
@@ -1500,7 +1527,7 @@ export default function PreviewApp({
               {/* Left 7 Cols: Headline + Unified Play Command Bar */}
               <div className="relative z-10 space-y-5 lg:col-span-7">
                 <div>
-                  <h1 className="font-almendra text-4xl font-bold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
+                  <h1 className="font-display text-4xl font-extrabold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
                     Isekai <span className="text-[#F0C457]">University</span>
                   </h1>
                   <p className="mt-1.5 font-display text-xl font-bold text-[#41DFB3]">
@@ -1622,6 +1649,14 @@ export default function PreviewApp({
                   <RevealedIdentityCard
                     ownerName="Kartu Lawan"
                     character={showcaseCard}
+                    inspectOnCardClick
+                    onInspectFacts={(rect, sourceEl) =>
+                      setFactSheetTarget({
+                        character: showcaseCard,
+                        originRect: rect ?? null,
+                        sourceEl: sourceEl ?? null,
+                      })
+                    }
                     size="sm"
                   />
                 </div>
@@ -2531,6 +2566,14 @@ export default function PreviewApp({
                       ownerName="Raka (Target)"
                       character={selectedOpponentCard}
                       highlightSelected
+                      inspectOnCardClick
+                      onInspectFacts={(rect, sourceEl) =>
+                        setFactSheetTarget({
+                          character: selectedOpponentCard,
+                          originRect: rect ?? null,
+                          sourceEl: sourceEl ?? null,
+                        })
+                      }
                       size="md"
                     />
                   </div>
@@ -2548,28 +2591,25 @@ export default function PreviewApp({
           </section>
         ) : null}
 
-        {/* ==================== STAGE 4: ROUNDED POKER TABLE (GUESSING) ==================== */}
+        {/* ==================== STAGE 4: 16:9 PERSPECTIVE TABLETOP (GUESSING) ==================== */}
         {stage === "play" ? (
-          <section className="space-y-4 pb-20 lg:flex lg:h-[calc(100dvh-104px)] lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-0">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-display text-2xl font-extrabold text-[#F6F3EC] sm:text-3xl">
-                  Meja Permainan <span className="text-[#F0C457]">({roomCode})</span>
-                </h1>
-                <p className="mt-1 text-xs text-[#C4CADB] sm:text-sm">
-                  Ritme:{" "}
-                  <strong className="text-[#F6F3EC]">
-                    {rhythm === "turn-based" ? "Turn-Based" : "Free-Flow"}
-                  </strong>{" "}
-                  · Giliran:{" "}
-                  <strong className="text-[#41DFB3]">
-                    {activePlayerName} (Kamu)
-                  </strong>
-                </p>
+          <section className="space-y-3 pb-20 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-0">
+            {/* Compact Single-Row Demo Controls Toolbar */}
+            <div className="mx-auto flex w-full max-w-[1240px] shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0d111c]/85 px-3 py-1.5 backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-display font-extrabold text-[#F6F3EC]">
+                  Meja Permainan
+                </span>
+                <span className="rounded bg-[#F0C457]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#F0C457]">
+                  {roomCode}
+                </span>
+                <span className="hidden text-[#9CA8C2] sm:inline">
+                  · {rhythm === "turn-based" ? "Turn-Based" : "Free-Flow"} · Klik kartu lawan untuk lihat Fact Sheet
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-full bg-[var(--bg-surface)]/90 p-1 ring-1 ring-white/12">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex rounded-lg bg-[var(--bg-surface)]/90 p-0.5 ring-1 ring-white/12">
                   {[
                     { id: "duel" as const, label: "1v1" },
                     { id: "party4" as const, label: "4 Pemain" },
@@ -2580,10 +2620,11 @@ export default function PreviewApp({
                       type="button"
                       onClick={() => setPlayerMode(opt.id)}
                       aria-pressed={playerMode === opt.id}
-                      className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${playerMode === opt.id
-                        ? "bg-[#F0C457] text-[#0D111C]"
-                        : "text-[#C4CADB] hover:text-[#F6F3EC]"
-                        }`}
+                      className={`min-h-[26px] rounded-md px-2.5 text-[11px] font-bold transition-colors ${
+                        playerMode === opt.id
+                          ? "bg-[#F0C457] text-[#0D111C]"
+                          : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                      }`}
                     >
                       {opt.label}
                     </button>
@@ -2593,16 +2634,16 @@ export default function PreviewApp({
                 <button
                   type="button"
                   onClick={handleSkipTurn}
-                  className="min-h-[42px] rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40 hover:bg-[#F0C457] hover:text-[#0D111C]"
+                  className="min-h-[28px] rounded-lg bg-white/8 px-2.5 text-[11px] font-bold text-[#F0C457] ring-1 ring-[#F0C457]/35 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
                 >
-                  Host: Skip Giliran
+                  Skip Giliran
                 </button>
 
                 {activeTurnOpponent ? (
                   <button
                     type="button"
                     onClick={() => handleKickPlayer(activeTurnOpponent.name)}
-                    className="min-h-[42px] rounded-full bg-[#F47C87]/14 px-3.5 py-1.5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 hover:bg-[#F47C87] hover:text-[#0D111C]"
+                    className="min-h-[28px] rounded-lg bg-[#F47C87]/12 px-2.5 text-[11px] font-bold text-[#F47C87] ring-1 ring-[#F47C87]/35 transition-colors hover:bg-[#F47C87] hover:text-[#0D111C]"
                   >
                     Kick {activeTurnOpponent.name}
                   </button>
@@ -2612,92 +2653,382 @@ export default function PreviewApp({
                   type="button"
                   onClick={() => setShowDevPeek((prev) => !prev)}
                   aria-pressed={showDevPeek}
-                  className="min-h-[42px] rounded-full bg-white/10 px-4 py-2 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-white/16"
+                  className="min-h-[28px] rounded-lg bg-white/8 px-2.5 text-[11px] font-bold text-[#F6F3EC] ring-1 ring-white/15 transition-colors hover:bg-white/16"
                 >
-                  {showDevPeek
-                    ? "Tutup Kunci Preview"
-                    : "Tester Preview: Intip Jawaban"}
+                  {showDevPeek ? "Tutup Kunci" : "Intip Jawaban"}
                 </button>
               </div>
             </div>
 
-            {hostActionNotice ? (
-              <p
-                role="status"
-                className="rounded-2xl bg-[#F0C457]/14 px-4 py-2 text-xs font-bold text-[#F0C457] ring-1 ring-[#F0C457]/40"
-              >
-                {hostActionNotice}
-              </p>
-            ) : null}
+            {/* 16:9 PERSPECTIVE TABLETOP ARENA (COPIED FROM LIVE ROOM DESIGN) */}
+            {(() => {
+              const DEMO_SEAT_FORMATIONS: Record<
+                number,
+                { x: number; y: number; tiltClass: string; cardWidthClass: string }[]
+              > = {
+                1: [{ x: 50, y: 21, tiltClass: "", cardWidthClass: "w-[92px] sm:w-[106px]" }],
+                2: [
+                  { x: 24, y: 23, tiltClass: "[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-[88px] sm:w-[102px]" },
+                  { x: 76, y: 23, tiltClass: "[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-[88px] sm:w-[102px]" },
+                ],
+                3: [
+                  { x: 14, y: 49, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[86px] sm:w-[98px]" },
+                  { x: 50, y: 20, tiltClass: "", cardWidthClass: "w-[86px] sm:w-[98px]" },
+                  { x: 86, y: 49, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[86px] sm:w-[98px]" },
+                ],
+                4: [
+                  { x: 13, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[80px] sm:w-[92px]" },
+                  { x: 33, y: 20, tiltClass: "", cardWidthClass: "w-[80px] sm:w-[92px]" },
+                  { x: 67, y: 20, tiltClass: "", cardWidthClass: "w-[80px] sm:w-[92px]" },
+                  { x: 87, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[80px] sm:w-[92px]" },
+                ],
+                5: [
+                  { x: 12, y: 53, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                  { x: 24, y: 22, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                  { x: 50, y: 19, tiltClass: "", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                  { x: 76, y: 22, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                  { x: 88, y: 53, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                ],
+                6: [
+                  { x: 11, y: 58, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 15, y: 26, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 37, y: 19, tiltClass: "", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 63, y: 19, tiltClass: "", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 85, y: 26, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 89, y: 58, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                ],
+                7: [
+                  { x: 11, y: 59, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 15, y: 27, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 32, y: 19, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 50, y: 18, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 68, y: 19, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 85, y: 27, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 89, y: 59, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                ],
+              };
+              const visibleOpps = partyOpponents.slice(0, 7);
+              const formation =
+                DEMO_SEAT_FORMATIONS[Math.max(1, visibleOpps.length)] ??
+                DEMO_SEAT_FORMATIONS[7];
+              const activeOppIdx = visibleOpps.findIndex((o) =>
+                Boolean(o.isActiveTurn)
+              );
+              const activeTurnCoord =
+                activeOppIdx >= 0
+                  ? (formation[activeOppIdx] ?? formation[0])
+                  : { x: 50, y: 86 };
+              const isMyTurnDemo = activeOppIdx < 0;
+              const maxTableWidthClass = isDemoRoute
+                ? "min-[600px]:w-[min(100%,calc((100dvh-108px)*16/9))]"
+                : "min-[600px]:w-[min(100%,calc((100dvh-165px)*16/9))]";
 
-            {showDevPeek ? (
-              <div className="rounded-2xl bg-[#F0C457]/14 px-4 py-3 text-xs text-[#F6F3EC] ring-1 ring-[#F0C457]/60">
-                <strong className="text-[#F0C457]">Khusus Tes Preview:</strong>{" "}
-                Kartu tersegel milikmu adalah{" "}
-                <strong>{mySecretTarget.name}</strong> ({mySecretTarget.origin}
-                ). Coba ketik <code>hoshno</code> untuk tes fuzzy match, atau
-                nama salah untuk tes pengurangan nyawa.
-              </div>
-            ) : null}
+              return (
+                <div className="relative flex min-h-0 flex-1 items-center justify-center">
+                  <div
+                    className={`relative mx-auto w-full max-w-[1240px] overflow-hidden rounded-2xl border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.65)] min-[600px]:aspect-[16/9] ${maxTableWidthClass} ${
+                      tableFeltTheme === "emerald"
+                        ? "table-felt-emerald"
+                        : "table-felt-night"
+                    }`}
+                  >
+                    {/* Perspective Wood Arch, Watermarks, Oval Pit & Timer Progress Arc */}
+                    <svg
+                      viewBox="0 0 1280 720"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 hidden h-full w-full min-[600px]:block"
+                    >
+                      <defs>
+                        <linearGradient id="demoWoodGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop
+                            offset="0%"
+                            stopColor={
+                              tableFeltTheme === "emerald" ? "#7d4c20" : "#24304b"
+                            }
+                          />
+                          <stop
+                            offset="55%"
+                            stopColor={
+                              tableFeltTheme === "emerald" ? "#502d10" : "#161e33"
+                            }
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor={
+                              tableFeltTheme === "emerald" ? "#2f1807" : "#0d1322"
+                            }
+                          />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M 0 0 L 1280 0 L 1280 112 Q 1200 26 1040 18 L 240 18 Q 80 26 0 112 Z"
+                        fill="url(#demoWoodGrad)"
+                      />
+                      <path
+                        d="M 0 112 Q 80 26 240 18 L 1040 18 Q 1200 26 1280 112"
+                        fill="none"
+                        stroke="rgba(240, 196, 87, 0.52)"
+                        strokeWidth="4"
+                      />
+                      <ellipse
+                        cx="640"
+                        cy="392"
+                        rx="548"
+                        ry="266"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.07)"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="640"
+                        y="246"
+                        textAnchor="middle"
+                        fill="rgba(0,0,0,0.28)"
+                        fontFamily="var(--font-torus), system-ui, sans-serif"
+                        fontSize="24"
+                        fontWeight="700"
+                        letterSpacing="5"
+                      >
+                        Isekai University
+                      </text>
+                      <text
+                        x="640"
+                        y="512"
+                        textAnchor="middle"
+                        fill="rgba(0,0,0,0.28)"
+                        fontFamily="var(--font-torus), system-ui, sans-serif"
+                        fontSize="20"
+                        fontWeight="700"
+                        letterSpacing="4"
+                      >
+                        Who is this kids??
+                      </text>
+                      <rect
+                        x="356"
+                        y="264"
+                        width="568"
+                        height="216"
+                        rx="108"
+                        fill={
+                          tableFeltTheme === "emerald"
+                            ? "rgba(7, 38, 14, 0.48)"
+                            : "rgba(10, 15, 28, 0.62)"
+                        }
+                        stroke="rgba(240, 196, 87, 0.36)"
+                        strokeWidth="3"
+                      />
+                      <rect
+                        x="368"
+                        y="276"
+                        width="544"
+                        height="192"
+                        rx="96"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.08)"
+                        strokeWidth="1"
+                      />
+                      <path
+                        d="M 862 288 A 96 96 0 0 1 862 456"
+                        fill="none"
+                        stroke="#F0C457"
+                        strokeWidth="7"
+                        strokeLinecap="round"
+                        strokeOpacity="0.8"
+                      />
+                      <CenterTurnArrowSvg
+                        targetX={activeTurnCoord.x}
+                        targetY={activeTurnCoord.y}
+                      />
+                    </svg>
 
-            {/* BLACKJACK 16:9 SINGLE-SCREEN ARENA */}
-            <div className="space-y-4 rounded-3xl border border-[#C9A86A]/20 bg-[#0D1411] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-4 lg:space-y-0 lg:overflow-hidden lg:p-4">
-              {/* LEFT 9 COLS: DEALER (YOUR POSITION) + COMPACT BLACKJACK TABLE + 8-SEAT OPPONENT ARC */}
-              <div
-                className={`${mobileTab === "table" ? "flex" : "hidden lg:flex"} flex-col items-center justify-between gap-2 lg:col-span-9 lg:h-full lg:min-h-0`}
-              >
-                {/* Top Dealer Position: YOU as Player */}
-                <div className="flex shrink-0 flex-col items-center">
-                  <div className="flex items-center gap-3 rounded-xl border border-[#C9A86A]/45 bg-[#16221D] px-3.5 py-1.5 shadow-md">
-                    <div className="text-left">
-                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#C9A86A]">
-                        ◆ Posisi Kamu · Dealer
-                      </p>
-                      <p className="font-display text-xs font-bold text-[#F4EFE6]">
-                        {activePlayerName}
-                      </p>
+                    {/* Top-Left & Top-Right Compact Table HUD */}
+                    <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:top-2.5 min-[600px]:p-0">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setTutorialOpen(true)}
+                          aria-label="Buka panduan cara main"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-[#0d111c]/92 text-xs font-black text-[#F0C457] hover:bg-[#182138]"
+                        >
+                          ?
+                        </button>
+                        <span className="rounded-lg border border-white/15 bg-[#0d111c]/90 px-2.5 py-1.5 text-[11px] font-bold text-[#F4EFE6]">
+                          {roomCode} · {visibleOpps.length + 1} Pemain
+                        </span>
+                        <div
+                          role="group"
+                          aria-label="Tema warna karpet meja"
+                          className="inline-flex rounded-lg border border-white/15 bg-[#0d111c]/90 p-0.5 text-[10.5px]"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={tableFeltTheme === "emerald"}
+                            onClick={() => setTableFeltTheme("emerald")}
+                            className={`rounded-md px-2 py-0.5 font-bold ${
+                              tableFeltTheme === "emerald"
+                                ? "bg-[#1a8334] text-white"
+                                : "text-[#b8c4df] hover:text-white"
+                            }`}
+                          >
+                            Emerald
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={tableFeltTheme === "night"}
+                            onClick={() => setTableFeltTheme("night")}
+                            className={`rounded-md px-2 py-0.5 font-bold ${
+                              tableFeltTheme === "night"
+                                ? "bg-[#143d38] text-[#41DFB3]"
+                                : "text-[#b8c4df] hover:text-white"
+                            }`}
+                          >
+                            Night
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-[#F0C457]/45 bg-[#0d111c]/90 px-3 py-1.5 text-[11px] font-extrabold text-[#F0C457] tabular-nums">
+                        Giliran {activeTurnOpponent?.name ?? activePlayerName}
+                        {turnTimer > 0 ? ` · ${secondsLeft}s` : ""}
+                      </div>
                     </div>
-                    <div className="h-6 w-px bg-[#C9A86A]/25" />
-                    <div className="flex items-center gap-2 text-[10px]">
-                      <span className="rounded-md border border-[#C9A86A]/35 bg-[#0D1411] px-2 py-0.5 font-bold text-[#F0C457]">
-                        ? Kartu Rahasia
-                      </span>
-                      <span className="font-bold text-[#F47C87] tabular-nums">
-                        {"♥".repeat(Math.max(0, livesLeft))}
-                        {"♡".repeat(Math.max(0, maxLives - livesLeft))}
-                      </span>
+
+                    {/* Non-Shifting Floating Toast for Timer / Dev Peek */}
+                    {hostActionNotice || showDevPeek ? (
+                      <div className="relative z-30 mx-3 mt-2 flex flex-col items-center gap-1.5 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-x-0 min-[600px]:top-11 min-[600px]:m-0">
+                        {hostActionNotice ? (
+                          <p
+                            role="status"
+                            className="rounded-full border border-[#F0C457]/50 bg-[#0d111c]/92 px-3.5 py-1 text-[11px] font-bold text-[#F0C457] shadow-lg backdrop-blur-sm"
+                          >
+                            {hostActionNotice}
+                          </p>
+                        ) : null}
+                        {showDevPeek ? (
+                          <div className="pointer-events-auto max-w-md rounded-xl border border-[#F0C457]/60 bg-[#0d111c]/95 px-3.5 py-1.5 text-center text-[11px] text-[#F6F3EC] shadow-xl backdrop-blur-sm">
+                            <strong className="text-[#F0C457]">Jawaban Kartu Kamu:</strong>{" "}
+                            <strong>{mySecretTarget.name}</strong> ({mySecretTarget.origin})
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {/* Opponent Seats Around Horseshoe */}
+                    <div className="relative z-10 grid grid-cols-2 gap-2 p-3 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-0 min-[600px]:block min-[600px]:p-0">
+                      {visibleOpps.map((opp, idx) => {
+                        const coord = formation[idx] ?? formation[0];
+                        const isActive = Boolean(opp.isActiveTurn);
+                        const badgeBorder = isActive
+                          ? "border-[#F0C457]"
+                          : opp.finishedRank
+                            ? "border-[#41DFB3]"
+                            : "border-white/20";
+                        const avatarBg = isActive
+                          ? "bg-[#F0C457] text-[#0d111c]"
+                          : opp.finishedRank
+                            ? "bg-[#41DFB3] text-[#091512]"
+                            : "bg-[#1e2945] text-[#F4EFE6]";
+
+                        return (
+                          <div
+                            key={opp.name}
+                            style={{ left: `${coord.x}%`, top: `${coord.y}%` }}
+                            className={`relative flex flex-col items-center gap-1 transition-all duration-300 min-[600px]:pointer-events-auto min-[600px]:absolute min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 ${
+                              isActive ? "z-20" : "z-10"
+                            }`}
+                          >
+                            {isActive ? (
+                              <TurnFocusArrow className="-top-[32px]" />
+                            ) : null}
+                            <div
+                              className={`flex items-center gap-1.5 rounded-lg border bg-[#0d111c]/94 py-0.5 pl-1 pr-2 shadow transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${badgeBorder} ${
+                                isActive
+                                  ? "-translate-y-1.5 ring-2 ring-[#F0C457]/70 shadow-[0_0_18px_rgba(240,196,87,0.48)]"
+                                  : ""
+                              }`}
+                            >
+                              <span
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${avatarBg}`}
+                              >
+                                {opp.name.charAt(0).toUpperCase()}
+                              </span>
+                              <span
+                                className={`max-w-[74px] truncate text-[11px] font-extrabold ${
+                                  isActive
+                                    ? "text-[#F0C457]"
+                                    : opp.finishedRank
+                                      ? "text-[#41DFB3]"
+                                      : "text-[#F4EFE6]"
+                                }`}
+                              >
+                                {opp.name}
+                              </span>
+                              <PixelHeartRow
+                                lives={3}
+                                maxLives={maxLives}
+                                sizePx={10}
+                              />
+                            </div>
+
+                            <div className={`${coord.cardWidthClass} ${coord.tiltClass}`}>
+                              <div
+                                className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                  isActive
+                                    ? "-translate-y-1 scale-[1.09]"
+                                    : "translate-y-0 scale-100"
+                                }`}
+                              >
+                                {isActive ? <TurnCardAura /> : null}
+                                <RevealedIdentityCard
+                                  ownerName={opp.name}
+                                  assignedBy={opp.assignedBy}
+                                  character={opp.character}
+                                  isActiveTurn={isActive}
+                                  finishedRank={opp.finishedRank}
+                                  neutralIdleBorder
+                                  hideOwnerHeader
+                                  onInspectFacts={(rect, sourceEl) =>
+                                    setFactSheetTarget({
+                                      character: opp.character,
+                                      originRect: rect ?? null,
+                                      sourceEl: sourceEl ?? null,
+                                    })
+                                  }
+                                  size="xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
-                  <div className="mt-1 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#C9A86A]" />
-                </div>
 
-                {/* Wide Semicircular Blackjack Felt Table */}
-                <div className="w-[96%] max-w-[1080px] shrink-0 rounded-t-3xl rounded-b-[140px] border-[3px] border-[#C9A86A]/55 bg-[#2A2218] p-1.5 shadow-[0_18px_46px_rgba(0,0,0,0.6)] lg:rounded-b-[240px]">
-                  <div className="rounded-t-[18px] rounded-b-[132px] border border-[#C9A86A]/35 bg-gradient-to-b from-[#164A3B] via-[#113B2F] to-[#0C2B22] px-6 pt-2.5 pb-4 text-center lg:rounded-b-[232px] lg:px-12">
-                    <p className="text-[8.5px] font-bold uppercase tracking-[0.26em] text-[#C9A86A]/85">
-                      Sisi Dealer · Tata Letak Blackjack
-                    </p>
-                    <h2 className="mt-0.5 font-display text-xl font-bold tracking-tight text-[#F4EFE6] sm:text-2xl">
-                      Meja Isekai
-                    </h2>
+                    {/* Center Oval Question & Votes */}
+                    <div className="relative z-20 mx-3 my-2 rounded-2xl border border-[#F0C457]/35 bg-[#0d111c]/90 p-3 text-center min-[600px]:absolute min-[600px]:left-1/2 min-[600px]:top-[51.5%] min-[600px]:m-0 min-[600px]:w-[41%] min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 min-[600px]:border-0 min-[600px]:bg-transparent min-[600px]:p-0">
+                      <div className="flex items-center justify-center gap-2 text-[11px] font-bold">
+                        <span className="text-[#F0C457]">Pertanyaan Meja</span>
+                        <span className="text-[#9ca8c2]" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="tabular-nums text-[#41DFB3]">
+                          {qaList.filter((q) => Boolean(q.answer)).length}/
+                          {Math.max(1, qaList.length)} dijawab
+                        </span>
+                      </div>
 
-                    {/* Inset Active Question Box */}
-                    <div className="mx-auto mt-1.5 max-w-sm rounded-xl border border-[#C9A86A]/25 bg-[#0B231C]/90 px-3 py-2 shadow-inner">
-                      <p className="text-[8.5px] font-bold uppercase tracking-[0.22em] text-[#C9A86A]">
-                        Pertanyaan Meja
-                      </p>
                       {activeOpponentQuestion ? (
                         <>
-                          <p className="mt-0.5 text-xs font-semibold text-[#F4EFE6]">
+                          <p className="mt-1 text-xs font-extrabold leading-snug text-[#F4EFE6] sm:text-sm">
                             {activeOpponentQuestion.sender}: &ldquo;
                             {activeOpponentQuestion.text}&rdquo;
                           </p>
-                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                          <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
                             {(
                               [
                                 "Ya",
-                                "Tidak",
                                 "Mendekati",
+                                "Tidak",
                                 "Tidak Tahu",
                               ] as QuickAnswer[]
                             ).map((choice) => {
@@ -2713,221 +3044,243 @@ export default function PreviewApp({
                                       choice
                                     )
                                   }
-                                  aria-pressed={picked}
-                                  className={`min-h-[24px] rounded-full px-2.5 text-[10px] font-bold transition-all ${picked
-                                    ? "bg-[#F0C457] text-[#0D1411]"
-                                    : "bg-white/10 text-[#F4EFE6] ring-1 ring-[#C9A86A]/25 hover:bg-white/18"
-                                    }`}
+                                  className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-extrabold transition-colors ${
+                                    picked
+                                      ? "bg-[#41DFB3] text-[#091512]"
+                                      : "border border-white/18 bg-[#0d111c]/90 text-[#F6F3EC] hover:bg-[#192238]"
+                                  }`}
                                 >
                                   {choice}
                                 </button>
                               );
                             })}
                           </div>
-                          {activeOpponentQuestion.answer ? (
-                            <p className="mt-1 text-[10px] font-bold text-[#41DFB3]">
-                              Respon meja: {activeOpponentQuestion.answer}
-                            </p>
-                          ) : null}
                         </>
                       ) : (
-                        <p className="mt-0.5 text-[11px] text-[#9AB8AE]">
-                          Belum ada pertanyaan di meja ini.
+                        <p className="mt-1.5 text-xs text-[#C4CADB]">
+                          Belum ada pertanyaan. Klik Tanya-Jawab di kiri bawah untuk
+                          mulai bertanya.
                         </p>
                       )}
                     </div>
 
-                    <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#8BB3A5]">
-                      Sisi Lawan · {partyOpponents.length} lawan aktif
-                    </p>
-                  </div>
-                </div>
-
-                {/* Dynamic Curved Opponent Arc (Only Active Opponents, No Empty Seats) */}
-                {(() => {
-                  const count = partyOpponents.length;
-                  const mid = (count - 1) / 2;
-                  const cardScale =
-                    count <= 1
-                      ? "lg:scale-100"
-                      : count <= 3
-                        ? "lg:scale-[0.92]"
-                        : count <= 5
-                          ? "lg:scale-[0.84]"
-                          : "lg:scale-[0.76]";
-
-                  const cardGap =
-                    count <= 3
-                      ? "lg:gap-14"
-                      : count <= 5
-                        ? "lg:gap-8"
-                        : "lg:gap-3";
-
-                  return (
-                    <div
-                      className={`flex w-full flex-wrap items-start justify-center gap-3 lg:flex-nowrap ${cardGap}`}
-                    >
-                      {partyOpponents.map((opp, idx) => {
-                        const dist = count <= 1 ? 0 : Math.abs(idx - mid) / Math.max(1, mid);
-                        const arcLiftPx = count <= 1 ? 0 : Math.round(dist * dist * 42);
-                        return (
+                    {/* Bottom Local Player HUD */}
+                    <div className="relative z-20 flex flex-col gap-2.5 p-3.5 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:bottom-3 min-[600px]:flex-row min-[600px]:items-end min-[600px]:justify-between min-[600px]:p-0">
+                      {/* Bottom-Left: Profile + Lives + Drawer Buttons */}
+                      <div className="space-y-2">
+                        <div className="relative flex items-center gap-2.5">
+                          {isMyTurnDemo ? (
+                            <TurnFocusArrow
+                              alignClass="left-5 -translate-x-1/2"
+                              className="-top-[26px] min-[600px]:hidden"
+                            />
+                          ) : null}
                           <div
-                            key={opp.name}
-                            style={{ marginTop: `-${arcLiftPx}px` }}
-                            className="flex flex-col items-center transition-all"
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#F4EFE6] bg-[#F0C457] text-sm font-black text-[#0d111c] shadow ${
+                              isMyTurnDemo
+                                ? "ring-2 ring-[#F0C457]/70 shadow-[0_0_16px_rgba(240,196,87,0.5)]"
+                                : ""
+                            }`}
                           >
-                            <span className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[#8BB3A5]">
-                              Kursi {idx + 1}
-                            </span>
-                            <div className={`origin-top ${cardScale}`}>
-                              <RevealedIdentityCard
-                                ownerName={opp.name}
-                                assignedBy={opp.assignedBy}
-                                character={opp.character}
-                                isActiveTurn={opp.isActiveTurn}
-                                finishedRank={opp.finishedRank}
-                                onInspectFacts={() =>
-                                  setFactSheetTarget(opp.character)
-                                }
-                                size="xs"
+                            {activePlayerName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-extrabold leading-tight text-[#F4EFE6]">
+                              {activePlayerName}
+                            </p>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <PixelHeartRow
+                                lives={livesLeft}
+                                maxLives={maxLives}
+                                sizePx={12}
                               />
+                              <span className="text-[10.5px] font-bold text-[#41DFB3]">
+                                {livesLeft} Nyawa
+                              </span>
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </div>
+                        </div>
 
-              {/* RIGHT 3 COLS: LOG TANYA-JAWAB + COMPACT GUESS & ASK DOCK */}
-              <aside
-                className={`${mobileTab === "qa" || mobileTab === "notes" ? "flex" : "hidden lg:flex"} flex-col rounded-2xl border border-[#C9A86A]/20 bg-[#121C18] p-3.5 lg:col-span-3 lg:h-full lg:min-h-0`}
-              >
-                <div className="flex shrink-0 items-baseline justify-between gap-2 pb-1">
-                  <h2 className="font-display text-lg font-bold text-[#F4EFE6]">
-                    Log tanya-jawab
-                  </h2>
-                  <span className="text-[11px] font-semibold text-[#8BB3A5]">
-                    {qaList.length} aktivitas
-                  </span>
-                </div>
-                <p className="shrink-0 pb-3 text-[11px] text-[#7D9E92]">
-                  Semua tebakan dan identitas yang terungkap.
-                </p>
-
-                {/* Scrollable Activity List */}
-                <ul className="max-h-[260px] space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:min-h-0 lg:flex-1">
-                  {qaList.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="rounded-xl border border-[#C9A86A]/18 bg-[#182620] p-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-[#F4EFE6]">
-                          {entry.sender}
-                        </span>
-                        {entry.answer ? (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${entry.answer === "Ya"
-                              ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                              : entry.answer === "Tidak"
-                                ? "bg-[#F47C87]/16 text-[#F47C87]"
-                                : "bg-[#F0C457]/16 text-[#F0C457]"
-                              }`}
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-drawer-toggle="true"
+                            onClick={() =>
+                              setDemoDrawer((d) => (d === "qa" ? "none" : "qa"))
+                            }
+                            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors ${
+                              demoDrawer === "qa"
+                                ? "border-[#F0C457] bg-[#F0C457] text-[#0d111c]"
+                                : "border-white/15 bg-[#0d111c]/92 text-[#F4EFE6] hover:bg-[#182138]"
+                            }`}
                           >
-                            {entry.answer === "Ya" ? (
-                              <CheckSealIcon className="h-3 w-3" />
-                            ) : entry.answer === "Tidak" ? (
-                              <CrossSealIcon className="h-3 w-3" />
-                            ) : null}
-                            {entry.answer}
-                          </span>
-                        ) : null}
+                            Tanya-Jawab
+                            <span className="rounded bg-[#F47C87] px-1.5 py-0.5 text-[10px] font-black text-[#0d111c]">
+                              {qaList.length}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            data-drawer-toggle="true"
+                            onClick={() =>
+                              setDemoDrawer((d) =>
+                                d === "notes" ? "none" : "notes"
+                              )
+                            }
+                            className={`inline-flex min-h-[36px] items-center rounded-lg border px-3 text-xs font-bold transition-colors ${
+                              demoDrawer === "notes"
+                                ? "border-[#F0C457] bg-[#F0C457] text-[#0d111c]"
+                                : "border-white/15 bg-[#0d111c]/92 text-[#F4EFE6] hover:bg-[#182138]"
+                            }`}
+                          >
+                            Catatan
+                          </button>
+                        </div>
                       </div>
-                      <p className="mt-1 text-xs leading-snug text-[#C7DDD4]">
-                        {entry.text}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
 
-                {/* Compact Guess & Question Controls */}
-                <div className="mt-3 shrink-0 space-y-2 border-t border-[#C9A86A]/15 pt-3">
-                  <form onSubmit={handleSubmitGuess} className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="guess-character-input"
-                        className="text-[11px] font-bold text-[#F0C457]"
-                      >
-                        Tebak Karaktermu
-                      </label>
-                      <span className="text-[10px] text-[#8BB3A5]">
-                        Fuzzy Match
-                      </span>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <input
-                        id="guess-character-input"
-                        type="text"
-                        value={guessInput}
-                        onChange={(e) => {
-                          setGuessInput(e.target.value);
-                          if (guessFeedback) setGuessFeedback(null);
-                        }}
-                        placeholder="Ketik nama karakter..."
-                        className="min-h-[34px] flex-1 rounded-lg border border-[#C9A86A]/25 bg-[#0D1411] px-3 text-xs text-[#F4EFE6] placeholder:text-[#6B8B80]"
-                      />
-                      <button
-                        type="submit"
-                        className="min-h-[34px] rounded-lg bg-[#F0C457] px-3.5 text-xs font-extrabold text-[#0D1411] transition-colors hover:bg-[#f7d57b]"
-                      >
-                        Tebak
-                      </button>
-                    </div>
-                    {guessFeedback ? (
-                      <p
-                        role="status"
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${guessFeedback.tone === "success"
-                          ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                          : "bg-[#F47C87]/16 text-[#F47C87]"
-                          }`}
-                      >
-                        {guessFeedback.text}
-                      </p>
-                    ) : null}
-                  </form>
+                      {/* Bottom-Center: Your Sealed Card */}
+                      <div className="hidden min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:bottom-0 min-[600px]:left-1/2 min-[600px]:flex min-[600px]:-translate-x-1/2 min-[600px]:flex-col min-[600px]:items-center">
+                        <div className="pointer-events-auto relative w-[76px] sm:w-[84px]">
+                          {isMyTurnDemo ? (
+                            <TurnFocusArrow
+                              label="Giliranmu"
+                              className="-top-[48px]"
+                            />
+                          ) : null}
+                          <div
+                            className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              isMyTurnDemo
+                                ? "-translate-y-1.5 scale-[1.08]"
+                                : "translate-y-0 scale-100"
+                            }`}
+                          >
+                            {isMyTurnDemo ? <TurnCardAura /> : null}
+                            <SealedIdentityCard
+                              ownerName={activePlayerName}
+                              size="xs"
+                              hideHeader
+                            />
+                          </div>
+                        </div>
+                      </div>
 
-                  <form onSubmit={handleSendQuestion} className="space-y-1">
-                    <div className="flex gap-1.5">
-                      <input
-                        id="ask-question-input"
-                        type="text"
-                        value={questionInput}
-                        onChange={(e) => {
-                          setQuestionInput(e.target.value);
-                          if (questionError) setQuestionError("");
-                        }}
-                        placeholder="Tanya ke meja (Ya/Tidak)..."
-                        className="min-h-[34px] flex-1 rounded-lg border border-[#C9A86A]/20 bg-[#0D1411] px-3 text-xs text-[#F4EFE6] placeholder:text-[#6B8B80]"
-                      />
-                      <button
-                        type="submit"
-                        className="min-h-[34px] rounded-lg border border-[#C9A86A]/35 bg-[#1B2E27] px-3 text-xs font-bold text-[#F4EFE6] transition-colors hover:bg-[#F0C457] hover:text-[#0D1411]"
+                      {/* Bottom-Right: Tebak Identitasmu Box */}
+                      <form
+                        onSubmit={handleSubmitGuess}
+                        className="w-full rounded-xl border border-white/15 bg-[#0d111c]/94 p-2.5 shadow-xl min-[600px]:w-[300px]"
                       >
-                        Tanya
-                      </button>
+                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-[#F4EFE6]">Tebak Identitasmu</span>
+                          <span className="text-[#F0C457]">
+                            {livesLeft} Nyawa
+                          </span>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <input
+                            id="guess-character-input"
+                            type="text"
+                            value={guessInput}
+                            onChange={(e) => {
+                              setGuessInput(e.target.value);
+                              if (guessFeedback) setGuessFeedback(null);
+                            }}
+                            placeholder="Ketik nama karakter..."
+                            className="min-h-[36px] min-w-0 flex-1 rounded-lg border border-white/15 bg-[#151c2f] px-2.5 text-xs text-[#F4EFE6] placeholder:text-[#8f9bb8] focus:border-[#F0C457]/60 focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            className="min-h-[36px] shrink-0 rounded-lg bg-[#F0C457] px-3.5 text-xs font-extrabold text-[#0d111c] transition-colors hover:bg-[#f7d57b]"
+                          >
+                            Tebak
+                          </button>
+                        </div>
+                        {guessFeedback ? (
+                          <p
+                            role="status"
+                            className={`mt-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                              guessFeedback.tone === "success"
+                                ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                                : "bg-[#F47C87]/16 text-[#F47C87]"
+                            }`}
+                          >
+                            {guessFeedback.text}
+                          </p>
+                        ) : null}
+                      </form>
                     </div>
-                    {questionError ? (
-                      <p role="alert" className="text-[11px] font-bold text-[#F47C87]">
-                        {questionError}
-                      </p>
-                    ) : null}
-                  </form>
+
+                    {/* Animated Slide-Up Drawer for Tanya-Jawab & Catatan (Auto-Closes on Outside Click) */}
+                    <TabletopDrawer<"qa" | "notes">
+                      activeKey={demoDrawer === "none" ? null : demoDrawer}
+                      onClose={() => setDemoDrawer("none")}
+                      getTitle={(key) =>
+                        key === "qa" ? "Log Tanya-Jawab Meja" : "Catatan Pribadi"
+                      }
+                      className="absolute bottom-20 left-3 z-30 flex max-h-[calc(100%-108px)] w-[340px] max-w-[calc(100%-24px)] flex-col rounded-2xl border border-[#F0C457]/45 bg-[#0d111c]/96 p-3.5 shadow-2xl"
+                      renderContent={(key) =>
+                        key === "qa" ? (
+                          <>
+                            <ul className="min-h-0 max-h-56 flex-1 space-y-2 overflow-y-auto pr-1">
+                              {qaList.map((entry) => (
+                                <li
+                                  key={entry.id}
+                                  className="rounded-xl border border-white/10 bg-[#151c2f] p-2.5"
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="font-bold text-[#F0C457]">
+                                      {entry.sender}
+                                    </span>
+                                    {entry.answer ? (
+                                      <span className="rounded-full bg-[#41DFB3]/18 px-2 py-0.5 text-[10px] font-bold text-[#41DFB3]">
+                                        {entry.answer}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <p className="mt-1 text-xs text-[#F4EFE6]">
+                                    {entry.text}
+                                  </p>
+                                </li>
+                              ))}
+                            </ul>
+                            <form
+                              onSubmit={handleSendQuestion}
+                              className="mt-2.5 flex shrink-0 gap-1.5"
+                            >
+                              <input
+                                id="ask-question-input"
+                                type="text"
+                                value={questionInput}
+                                onChange={(e) => {
+                                  setQuestionInput(e.target.value);
+                                  if (questionError) setQuestionError("");
+                                }}
+                                placeholder="Tanya ke meja..."
+                                className="min-h-[36px] min-w-0 flex-1 rounded-lg border border-white/15 bg-[#151c2f] px-2.5 text-xs text-[#F4EFE6] focus:border-[#41DFB3]/60 focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                className="min-h-[36px] shrink-0 rounded-lg bg-[#41DFB3] px-3 text-xs font-extrabold text-[#091512] hover:bg-[#6ae8c5]"
+                              >
+                                Kirim
+                              </button>
+                            </form>
+                          </>
+                        ) : (
+                          <textarea
+                            id="grimoire-notes"
+                            rows={5}
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Catat petunjuk yang sudah kamu temukan..."
+                            className="min-h-[140px] w-full flex-1 resize-none rounded-xl border border-white/15 bg-[#151c2f] p-3 text-xs leading-relaxed text-[#F4EFE6] focus:border-[#F0C457]/55 focus:outline-none"
+                          />
+                        )
+                      }
+                    />
+                  </div>
                 </div>
-              </aside>
-            </div>
-
+              );
+            })()}
             {/* Mobile Bottom Tab Bar */}
             <nav
               aria-label="Tab layar permainan mobile"
@@ -3053,6 +3406,14 @@ export default function PreviewApp({
                       assignedBy="Raka (Contoh)"
                       character={mySecretTarget}
                       highlightSelected
+                      inspectOnCardClick
+                      onInspectFacts={(rect, sourceEl) =>
+                        setFactSheetTarget({
+                          character: mySecretTarget,
+                          originRect: rect ?? null,
+                          sourceEl: sourceEl ?? null,
+                        })
+                      }
                       size="lg"
                     />
                   </div>
@@ -3132,90 +3493,11 @@ export default function PreviewApp({
         ) : null}
       </main>
 
-      {/* Fact Sheet Modal */}
-      {factSheetTarget ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="factsheet-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-          onClick={() => setFactSheetTarget(null)}
-        >
-          <div
-            className="panel-elevated w-full max-w-lg rounded-3xl p-6 ring-2 ring-[#F0C457]/75"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 pb-4">
-              <div>
-                <p className="text-xs font-bold text-[#F0C457]">
-                  Fact Sheet · {factSheetTarget.mediaType}
-                </p>
-                <h2
-                  id="factsheet-title"
-                  className="mt-1 font-display text-2xl font-extrabold text-[#F6F3EC]"
-                >
-                  {factSheetTarget.name}
-                </h2>
-                <p className="text-xs text-[#C4CADB]">
-                  {factSheetTarget.origin}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFactSheetTarget(null)}
-                aria-label="Tutup Fact Sheet"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
-              >
-                <CrossSealIcon className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-bold text-[#C4CADB]">
-                  Ringkasan Karakter
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[#F6F3EC]">
-                  {factSheetTarget.factSheet}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-[#C4CADB]">Ciri Utama</p>
-                <ul className="mt-1.5 flex flex-wrap gap-2">
-                  {factSheetTarget.traits.map((trait) => (
-                    <li
-                      key={trait}
-                      className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-[#F6F3EC]"
-                    >
-                      {trait}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-[#C4CADB]">
-                  Alias yang Diterima Fuzzy Match
-                </p>
-                <p className="mt-1 text-xs font-semibold text-[#F0C457]">
-                  {factSheetTarget.aliases.join(", ")}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setFactSheetTarget(null)}
-                className="min-h-[44px] rounded-full bg-[#F0C457] px-6 py-2 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
-              >
-                Tutup Panduan
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {/* Fact Sheet Modal with Origin-to-Center 3D Card Flip */}
+      <CardDetailFlipModal
+        target={factSheetTarget}
+        onClose={() => setFactSheetTarget(null)}
+      />
 
       {/* Profile Studio Modal (Hybrid Visual Builder + Safe BBCode) */}
       <ProfileStudioModal
@@ -3254,7 +3536,11 @@ export default function PreviewApp({
       />
 
       {/* Minimal Footer */}
-      <footer className="relative z-10 mt-14 border-t border-white/10 bg-[var(--bg-canvas)]/80">
+      <footer
+        className={`relative z-10 mt-14 border-t border-white/10 bg-[var(--bg-canvas)]/80 ${
+          stage === "play" ? "hidden" : ""
+        }`}
+      >
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-[#C4CADB] sm:flex-row sm:items-center sm:px-6">
           <p className="font-display font-bold text-[#F6F3EC]">
             Isekai University - Who is this kids??

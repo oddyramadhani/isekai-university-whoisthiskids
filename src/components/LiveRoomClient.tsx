@@ -37,6 +37,16 @@ import {
   setSfxMuted,
 } from "@/lib/sound-fx";
 import { HowToPlayModal } from "./HowToPlayModal";
+import {
+  CardDetailFlipModal,
+  type CardInspectTarget,
+} from "./CardDetailFlipModal";
+import { TabletopDrawer } from "./TabletopDrawer";
+import {
+  CenterTurnArrowSvg,
+  TurnCardAura,
+  TurnFocusArrow,
+} from "./TurnFocusArrow";
 import { CustomPackModal } from "./CustomPackModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
 import ShareResultButton from "./ShareResultButton";
@@ -287,7 +297,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const tableStageRef = useRef<HTMLDivElement | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [factSheetTarget, setFactSheetTarget] =
-    useState<PreviewCharacter | null>(null);
+    useState<CardInspectTarget | null>(null);
   const [isCardFlipped, setIsCardFlipped] = useState(true);
   const [awardedPointsBanner, setAwardedPointsBanner] = useState<number | null>(
     null
@@ -677,18 +687,6 @@ export default function LiveRoomClient({ code }: { code: string }) {
       window.removeEventListener("resize", updateOrientationState);
     };
   }, []);
-
-  useEffect(() => {
-    if (!factSheetTarget && !arenaDrawer) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setFactSheetTarget(null);
-        setArenaDrawer(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [factSheetTarget, arenaDrawer]);
 
   const currentTheme = BACKGROUND_THEMES[themeIndex];
   const players = state?.players ?? [];
@@ -1521,6 +1519,16 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   p.id === state.room.activeTurnPlayerId
                                 }
                                 finishedRank={p.finishedRank ?? undefined}
+                                inspectOnCardClick
+                                onInspectFacts={(rect, sourceEl) => {
+                                  if (p.character) {
+                                    setFactSheetTarget({
+                                      character: p.character,
+                                      originRect: rect ?? null,
+                                      sourceEl: sourceEl ?? null,
+                                    });
+                                  }
+                                }}
                                 size="xs"
                               />
                             ) : (
@@ -2765,6 +2773,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 }
                                 character={pickedChar}
                                 highlightSelected
+                                inspectOnCardClick
+                                onInspectFacts={(rect, sourceEl) =>
+                                  setFactSheetTarget({
+                                    character: pickedChar,
+                                    originRect: rect ?? null,
+                                    sourceEl: sourceEl ?? null,
+                                  })
+                                }
                                 size="md"
                               />
                               <p className="mt-3.5 w-full rounded-xl bg-[var(--bg-canvas)]/80 p-3 text-xs leading-relaxed text-[#C4CADB] ring-1 ring-white/6">
@@ -2998,7 +3014,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       y="246"
                       textAnchor="middle"
                       fill="rgba(0,0,0,0.28)"
-                      fontFamily="Georgia, serif"
+                      fontFamily="var(--font-torus), system-ui, sans-serif"
                       fontSize="24"
                       fontWeight="700"
                       letterSpacing="5"
@@ -3010,7 +3026,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       y="512"
                       textAnchor="middle"
                       fill="rgba(0,0,0,0.28)"
-                      fontFamily="Georgia, serif"
+                      fontFamily="var(--font-torus), system-ui, sans-serif"
                       fontSize="20"
                       fontWeight="700"
                       letterSpacing="4"
@@ -3053,6 +3069,24 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           : "0.75"
                       }
                     />
+                    {(() => {
+                      const activeOppIdx = opponents.findIndex(
+                        (opp) => opp.id === state.room.activeTurnPlayerId
+                      );
+                      if (activeOppIdx < 0 && !isMyTurn) return null;
+                      const targetCoord =
+                        activeOppIdx >= 0
+                          ? (seatFormation[activeOppIdx] ?? seatFormation[0])
+                          : isMeResponder
+                            ? { x: 34, y: 86 }
+                            : { x: 58, y: 86 };
+                      return (
+                        <CenterTurnArrowSvg
+                          targetX={targetCoord.x}
+                          targetY={targetCoord.y}
+                        />
+                      );
+                    })()}
                   </svg>
 
                   {/* Top-Left & Top-Right Compact Table HUD */}
@@ -3149,16 +3183,31 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         <div
                           key={opp.id}
                           style={{ left: `${coord.x}%`, top: `${coord.y}%` }}
-                          className="relative flex flex-col items-center gap-1 min-[600px]:pointer-events-auto min-[600px]:absolute min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2"
+                          className={`relative flex flex-col items-center gap-1 transition-all duration-300 min-[600px]:pointer-events-auto min-[600px]:absolute min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 ${
+                            isActive ? "z-20" : "z-10"
+                          }`}
                         >
+                          {isActive ? (
+                            <TurnFocusArrow
+                              className={callout ? "-top-[58px]" : "-top-[32px]"}
+                            />
+                          ) : null}
                           {callout ? (
-                            <span className="absolute -top-7 z-30 whitespace-nowrap rounded-lg bg-[#F0C457] px-2 py-0.5 text-[11px] font-black text-[#0d111c] shadow-lg">
+                            <span
+                              className={`absolute -top-7 z-30 whitespace-nowrap rounded-lg bg-[#F0C457] px-2 py-0.5 text-[11px] font-black text-[#0d111c] shadow-lg transition-transform duration-500 ${
+                                isActive ? "-translate-y-1.5" : ""
+                              }`}
+                            >
                               {callout.text}
                             </span>
                           ) : null}
 
                           <div
-                            className={`flex items-center gap-1.5 rounded-lg border bg-[#0d111c]/94 py-0.5 pl-1 pr-2 shadow ${badgeBorder}`}
+                            className={`flex items-center gap-1.5 rounded-lg border bg-[#0d111c]/94 py-0.5 pl-1 pr-2 shadow transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${badgeBorder} ${
+                              isActive
+                                ? "-translate-y-1.5 ring-2 ring-[#F0C457]/70 shadow-[0_0_18px_rgba(240,196,87,0.48)]"
+                                : ""
+                            }`}
                           >
                             <span
                               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${avatarBg}`}
@@ -3184,28 +3233,43 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           </div>
 
                           <div className={`${coord.cardWidthClass} ${coord.tiltClass}`}>
-                            {opp.character ? (
-                              <RevealedIdentityCard
-                                ownerName={opp.nickname}
-                                assignedBy={opp.assignedBy ?? undefined}
-                                character={opp.character}
-                                isActiveTurn={isActive}
-                                finishedRank={opp.finishedRank ?? undefined}
-                                playerStatus={oppStatus}
-                                neutralIdleBorder
-                                hideOwnerHeader
-                                onInspectFacts={() =>
-                                  setFactSheetTarget(opp.character)
-                                }
-                                size="xs"
-                              />
-                            ) : (
-                              <SealedIdentityCard
-                                ownerName={opp.nickname}
-                                size="xs"
-                                hideHeader
-                              />
-                            )}
+                            <div
+                              className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                isActive
+                                  ? "-translate-y-1 scale-[1.09]"
+                                  : "translate-y-0 scale-100"
+                              }`}
+                            >
+                              {isActive ? <TurnCardAura /> : null}
+                              {opp.character ? (
+                                <RevealedIdentityCard
+                                  ownerName={opp.nickname}
+                                  assignedBy={opp.assignedBy ?? undefined}
+                                  character={opp.character}
+                                  isActiveTurn={isActive}
+                                  finishedRank={opp.finishedRank ?? undefined}
+                                  playerStatus={oppStatus}
+                                  neutralIdleBorder
+                                  hideOwnerHeader
+                                  onInspectFacts={(rect, sourceEl) => {
+                                    if (opp.character) {
+                                      setFactSheetTarget({
+                                        character: opp.character,
+                                        originRect: rect ?? null,
+                                        sourceEl: sourceEl ?? null,
+                                      });
+                                    }
+                                  }}
+                                  size="xs"
+                                />
+                              ) : (
+                                <SealedIdentityCard
+                                  ownerName={opp.nickname}
+                                  size="xs"
+                                  hideHeader
+                                />
+                              )}
+                            </div>
                           </div>
                         </div>
                       );
@@ -3328,12 +3392,28 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     {/* Bottom-Left: Square-Rounded Profile + Pixel Hearts + Drawers */}
                     <div className="space-y-2">
                       <div className="relative flex items-center gap-2.5">
+                        {isMyTurn ? (
+                          <TurnFocusArrow
+                            alignClass="left-5 -translate-x-1/2"
+                            className={
+                              state.callouts?.[me.id]
+                                ? "-top-[50px] min-[600px]:hidden"
+                                : "-top-[26px] min-[600px]:hidden"
+                            }
+                          />
+                        ) : null}
                         {state.callouts?.[me.id] ? (
                           <span className="absolute -top-8 left-0 z-30 whitespace-nowrap rounded-lg bg-[#F0C457] px-2.5 py-0.5 text-xs font-black text-[#0d111c] shadow-lg">
                             {state.callouts[me.id].text}
                           </span>
                         ) : null}
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#F4EFE6] bg-[#F0C457] text-sm font-black text-[#0d111c] shadow">
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#F4EFE6] bg-[#F0C457] text-sm font-black text-[#0d111c] shadow ${
+                            isMyTurn
+                              ? "ring-2 ring-[#F0C457]/75 shadow-[0_0_16px_rgba(240,196,87,0.5)]"
+                              : ""
+                          }`}
+                        >
                           {me.nickname.charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -3360,6 +3440,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
+                          data-drawer-toggle="true"
                           onClick={() =>
                             setArenaDrawer((prev) =>
                               prev === "qa" ? null : "qa"
@@ -3378,6 +3459,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </button>
                         <button
                           type="button"
+                          data-drawer-toggle="true"
                           onClick={() =>
                             setArenaDrawer((prev) =>
                               prev === "chat" ? null : "chat"
@@ -3396,6 +3478,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </button>
                         <button
                           type="button"
+                          data-drawer-toggle="true"
                           onClick={() =>
                             setArenaDrawer((prev) =>
                               prev === "notes" ? null : "notes"
@@ -3414,19 +3497,36 @@ export default function LiveRoomClient({ code }: { code: string }) {
 
                     {/* Center-Bottom: 3D Flip Local Card + Card-Only Impact + Inline Guess */}
                     {isMeResponder ? (
-                      <div className="flex items-center gap-3 rounded-xl border border-[#41DFB3]/40 bg-[#0d111c]/92 p-2.5">
+                      <div className="relative flex items-center gap-3 rounded-xl border border-[#41DFB3]/40 bg-[#0d111c]/92 p-2.5">
+                        {isMyTurn ? (
+                          <TurnFocusArrow
+                            label="Giliranmu"
+                            className="-top-[38px]"
+                          />
+                        ) : null}
                         {state.reverseSecretCharacter ? (
-                          <div className="w-[74px] shrink-0">
+                          <div
+                            className={`relative w-[74px] shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              isMyTurn
+                                ? "-translate-y-1.5 scale-[1.08]"
+                                : "translate-y-0 scale-100"
+                            }`}
+                          >
+                            {isMyTurn ? <TurnCardAura /> : null}
                             <RevealedIdentityCard
                               ownerName="Target"
                               character={state.reverseSecretCharacter}
                               highlightSelected
                               hideOwnerHeader
-                              onInspectFacts={() =>
-                                setFactSheetTarget(
-                                  state.reverseSecretCharacter ?? null
-                                )
-                              }
+                              onInspectFacts={(rect, sourceEl) => {
+                                if (state.reverseSecretCharacter) {
+                                  setFactSheetTarget({
+                                    character: state.reverseSecretCharacter,
+                                    originRect: rect ?? null,
+                                    sourceEl: sourceEl ?? null,
+                                  });
+                                }
+                              }}
                               size="xs"
                             />
                           </div>
@@ -3443,52 +3543,73 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     ) : (
                       <div className="flex items-end gap-2.5">
                         <div className="card-flip-scene relative w-[78px] shrink-0 sm:w-[84px]">
-                          {justSolvedImpact ? (
-                            <div
-                              aria-hidden="true"
-                              className="animate-impact-wave pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-[#41DFB3]"
+                          {isMyTurn ? (
+                            <TurnFocusArrow
+                              label="Giliranmu"
+                              className="-top-[48px]"
                             />
                           ) : null}
                           <div
-                            className={`card-flip-inner grid ${
-                              me.character ? "is-revealed" : ""
+                            className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              isMyTurn
+                                ? "-translate-y-1.5 scale-[1.08]"
+                                : "translate-y-0 scale-100"
                             }`}
                           >
-                            <div
-                              className={`card-flip-face col-start-1 row-start-1 ${
-                                me.character ? "pointer-events-none" : ""
-                              }`}
-                            >
-                              <SealedIdentityCard
-                                ownerName={me.nickname}
-                                size="xs"
-                                hideHeader
+                            {isMyTurn ? <TurnCardAura /> : null}
+                            {justSolvedImpact ? (
+                              <div
+                                aria-hidden="true"
+                                className="animate-impact-wave pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-[#41DFB3]"
                               />
-                            </div>
+                            ) : null}
                             <div
-                              className={`card-flip-face card-flip-back col-start-1 row-start-1 ${
-                                !me.character ? "pointer-events-none" : ""
+                              className={`card-flip-inner grid ${
+                                me.character ? "is-revealed" : ""
                               }`}
                             >
-                              {me.character ? (
-                                <div
-                                  className={
-                                    justSolvedImpact ? "animate-stamp-slam" : ""
-                                  }
-                                >
-                                  <RevealedIdentityCard
-                                    ownerName={me.nickname}
-                                    character={me.character}
-                                    finishedRank={me.finishedRank ?? undefined}
-                                    highlightSelected
-                                    hideOwnerHeader
-                                    onInspectFacts={() =>
-                                      setFactSheetTarget(me.character)
+                              <div
+                                className={`card-flip-face col-start-1 row-start-1 ${
+                                  me.character ? "pointer-events-none" : ""
+                                }`}
+                              >
+                                <SealedIdentityCard
+                                  ownerName={me.nickname}
+                                  size="xs"
+                                  hideHeader
+                                />
+                              </div>
+                              <div
+                                className={`card-flip-face card-flip-back col-start-1 row-start-1 ${
+                                  !me.character ? "pointer-events-none" : ""
+                                }`}
+                              >
+                                {me.character ? (
+                                  <div
+                                    className={
+                                      justSolvedImpact ? "animate-stamp-slam" : ""
                                     }
-                                    size="xs"
-                                  />
-                                </div>
-                              ) : null}
+                                  >
+                                    <RevealedIdentityCard
+                                      ownerName={me.nickname}
+                                      character={me.character}
+                                      finishedRank={me.finishedRank ?? undefined}
+                                      highlightSelected
+                                      hideOwnerHeader
+                                      onInspectFacts={(rect, sourceEl) => {
+                                        if (me.character) {
+                                          setFactSheetTarget({
+                                            character: me.character,
+                                            originRect: rect ?? null,
+                                            sourceEl: sourceEl ?? null,
+                                          });
+                                        }
+                                      }}
+                                      size="xs"
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -3582,38 +3703,21 @@ export default function LiveRoomClient({ code }: { code: string }) {
                     </div>
                   </div>
 
-                  {/* Floating Arena Drawer (Tanya-Jawab / Live Chat / Catatan) */}
-                  {arenaDrawer ? (
-                    <div
-                      role="dialog"
-                      aria-modal="false"
-                      aria-label={
-                        arenaDrawer === "qa"
-                          ? "Tanya-Jawab Resmi"
-                          : arenaDrawer === "chat"
-                            ? "Live Chat Meja"
-                            : "Catatan Deduksi"
-                      }
-                      className="absolute bottom-20 left-3 right-3 z-30 max-w-md rounded-xl border border-[#F0C457]/50 bg-[#0d111c]/96 p-3.5 shadow-2xl backdrop-blur-md"
-                    >
-                      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                        <h2 className="font-display text-sm font-bold text-[#F0C457]">
-                          {arenaDrawer === "qa"
-                            ? "Tanya-Jawab Resmi"
-                            : arenaDrawer === "chat"
-                              ? "Live Chat Meja"
-                              : "Catatan Deduksi"}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setArenaDrawer(null)}
-                          className="min-h-[34px] rounded-lg bg-white/10 px-3 text-xs font-bold text-[#F4EFE6] hover:bg-white/20"
-                        >
-                          Tutup
-                        </button>
-                      </div>
-
-                      {arenaDrawer === "qa" ? (
+                  {/* Animated Floating Arena Drawer (Tanya-Jawab / Live Chat / Catatan, Auto-Closes on Outside Click) */}
+                  <TabletopDrawer<"qa" | "chat" | "notes">
+                    activeKey={arenaDrawer}
+                    onClose={() => setArenaDrawer(null)}
+                    getTitle={(key) =>
+                      key === "qa"
+                        ? "Tanya-Jawab Resmi"
+                        : key === "chat"
+                          ? "Live Chat Meja"
+                          : "Catatan Deduksi"
+                    }
+                    titleClassName="font-display text-sm font-bold text-[#F0C457]"
+                    className="absolute bottom-20 left-3 right-3 z-30 flex max-w-md flex-col rounded-xl border border-[#F0C457]/50 bg-[#0d111c]/96 p-3.5 shadow-2xl"
+                    renderContent={(key) =>
+                      key === "qa" ? (
                         <div className="space-y-2.5">
                           <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
                             {officialMessages.length === 0 ? (
@@ -3673,7 +3777,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </button>
                           </form>
                         </div>
-                      ) : arenaDrawer === "chat" ? (
+                      ) : key === "chat" ? (
                         <div className="space-y-2.5">
                           <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
                             {liveChatMessages.length === 0 ? (
@@ -3756,9 +3860,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             className="w-full resize-none rounded-lg border border-white/15 bg-[#161f36] p-2.5 text-xs leading-relaxed text-[#F6F3EC] focus:outline-none"
                           />
                         </div>
-                      )}
-                    </div>
-                  ) : null}
+                      )
+                    }
+                  />
 
                   {/* Portrait Mobile Rotate Prompt Overlay */}
                   {isNarrowPortrait && !portraitDismissed ? (
@@ -3845,6 +3949,16 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             assignedBy={me.assignedBy ?? undefined}
                             character={me.character}
                             highlightSelected
+                            inspectOnCardClick
+                            onInspectFacts={(rect, sourceEl) => {
+                              if (me.character) {
+                                setFactSheetTarget({
+                                  character: me.character,
+                                  originRect: rect ?? null,
+                                  sourceEl: sourceEl ?? null,
+                                });
+                              }
+                            }}
                             size="lg"
                           />
                         </div>
@@ -4024,52 +4138,11 @@ export default function LiveRoomClient({ code }: { code: string }) {
         ) : null}
       </main>
 
-      {/* Fact Sheet Modal */}
-      {factSheetTarget ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="live-factsheet-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-          onClick={() => setFactSheetTarget(null)}
-        >
-          <div
-            className="panel-elevated w-full max-w-lg rounded-3xl p-6 ring-2 ring-[#F0C457]/75"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 pb-4">
-              <div>
-                <p className="text-xs font-bold text-[#F0C457]">
-                  Fact Sheet · {factSheetTarget.mediaType}
-                </p>
-                <h2
-                  id="live-factsheet-title"
-                  className="mt-1 font-display text-2xl font-extrabold"
-                >
-                  {factSheetTarget.name}
-                </h2>
-                <p className="text-xs text-[#C4CADB]">
-                  {factSheetTarget.origin}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFactSheetTarget(null)}
-                aria-label="Tutup Fact Sheet"
-                className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-white/10"
-              >
-                <CrossSealIcon className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-sm leading-relaxed text-[#F6F3EC]">
-              {factSheetTarget.factSheet}
-            </p>
-            <p className="mt-3 text-xs text-[#F0C457]">
-              Alias: {factSheetTarget.aliases.join(", ") || "-"}
-            </p>
-          </div>
-        </div>
-      ) : null}
+      {/* Fact Sheet Modal with Origin-to-Center 3D Card Flip */}
+      <CardDetailFlipModal
+        target={factSheetTarget}
+        onClose={() => setFactSheetTarget(null)}
+      />
 
       <CustomPackModal
         open={customPackOpen}

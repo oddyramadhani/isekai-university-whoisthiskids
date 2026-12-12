@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-torus), system-ui, sans-serif;
+  --font-display: var(--font-torus), system-ui, sans-serif;
+}
+
 :root {
   --bg-canvas: #0d111c;
   --bg-surface: #151b2c;
@@ -18,7 +23,9 @@
 
 @layer base {
   html {
-    font-family: var(--font-sans), system-ui, sans-serif;
+    --font-sans: var(--font-torus), system-ui, sans-serif;
+    --font-display: var(--font-torus), system-ui, sans-serif;
+    font-family: var(--font-torus), system-ui, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     color-scheme: dark;
@@ -29,8 +36,8 @@
   h2,
   h3,
   .font-display {
-    font-family: var(--font-display), system-ui, sans-serif;
-    letter-spacing: -0.02em;
+    font-family: var(--font-torus), system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
   /* Pointer cursor on all enabled interactive controls (R-39) */
@@ -106,73 +113,61 @@
 
 /* Full-Art Pokémon TCG metallic foil bevel frames */
 .tcg-silver-frame {
-  background: linear-gradient(
-    145deg,
-    #e2e8f5 0%,
-    #9ca8c2 28%,
-    #f2f5fb 52%,
-    #8795b3 78%,
-    #d4dceb 100%
-  );
+  background: linear-gradient(145deg,
+      #e2e8f5 0%,
+      #9ca8c2 28%,
+      #f2f5fb 52%,
+      #8795b3 78%,
+      #d4dceb 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 18px 34px rgba(0, 0, 0, 0.52);
 }
 
 .tcg-gold-frame {
-  background: linear-gradient(
-    145deg,
-    #fae4a4 0%,
-    #b98b34 30%,
-    #fdf0c6 54%,
-    #a27524 78%,
-    #f0d484 100%
-  );
+  background: linear-gradient(145deg,
+      #fae4a4 0%,
+      #b98b34 30%,
+      #fdf0c6 54%,
+      #a27524 78%,
+      #f0d484 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 18px 36px rgba(0, 0, 0, 0.56);
 }
 
 .tcg-back-frame {
-  background: linear-gradient(
-    145deg,
-    #2e4e91 0%,
-    #182952 45%,
-    #27417a 75%,
-    #132042 100%
-  );
+  background: linear-gradient(145deg,
+      #2e4e91 0%,
+      #182952 45%,
+      #27417a 75%,
+      #132042 100%);
   box-shadow:
     inset 0 0 0 2px rgba(240, 196, 87, 0.72),
     0 18px 34px rgba(0, 0, 0, 0.54);
 }
 
 .tcg-holo-sheen {
-  background-image: linear-gradient(
-    125deg,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(255, 255, 255, 0) 36%,
-    rgba(255, 255, 255, 0.14) 54%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  background-image: linear-gradient(125deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0) 36%,
+      rgba(255, 255, 255, 0.14) 54%,
+      rgba(255, 255, 255, 0) 100%);
 }
 
 .tarot-seal-surface {
   background-color: #131f3d;
-  background-image: radial-gradient(
-    circle at 50% 48%,
-    rgba(240, 196, 87, 0.2) 0%,
-    rgba(19, 31, 61, 0) 64%
-  );
+  background-image: radial-gradient(circle at 50% 48%,
+      rgba(240, 196, 87, 0.2) 0%,
+      rgba(19, 31, 61, 0) 64%);
 }
 
 /* Rounded poker table felt surface */
 .poker-table-felt {
   background-color: var(--bg-felt);
-  background-image: radial-gradient(
-    ellipse at 50% 45%,
-    rgba(255, 255, 255, 0.06) 0%,
-    rgba(0, 0, 0, 0.28) 100%
-  );
+  background-image: radial-gradient(ellipse at 50% 45%,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(0, 0, 0, 0.28) 100%);
   box-shadow:
     inset 0 0 0 2px rgba(240, 196, 87, 0.34),
     inset 0 22px 48px rgba(0, 0, 0, 0.38),
@@ -255,15 +250,13 @@
 }
 
 .pennant-crest {
-  clip-path: polygon(
-    10px 0,
-    calc(100% - 10px) 0,
-    100% 10px,
-    100% calc(100% - 26px),
-    50% 100%,
-    0 calc(100% - 26px),
-    0 10px
-  );
+  clip-path: polygon(10px 0,
+      calc(100% - 10px) 0,
+      100% 10px,
+      100% calc(100% - 26px),
+      50% 100%,
+      0 calc(100% - 26px),
+      0 10px);
 }
 
 .group\/card:hover .tcg-name-fade,
@@ -288,7 +281,12 @@
   }
 
   .animate-impact-wave,
-  .animate-stamp-slam {
+  .animate-stamp-slam,
+  .animate-turn-arrow-bob,
+  .animate-turn-arrow-echo,
+  .animate-turn-compass-pulse,
+  .animate-turn-aura-glow,
+  .animate-turn-aura-ring {
     animation: none;
   }
 }
@@ -299,6 +297,7 @@
     transform: scale(0.78);
     opacity: 0.92;
   }
+
   100% {
     transform: scale(1.95);
     opacity: 0;
@@ -310,10 +309,12 @@
     transform: scale(2.05) rotate(-12deg);
     opacity: 0;
   }
+
   70% {
     transform: scale(0.94) rotate(2deg);
     opacity: 1;
   }
+
   100% {
     transform: scale(1) rotate(0deg);
     opacity: 1;
@@ -326,6 +327,89 @@
 
 .animate-stamp-slam {
   animation: stampSlam 340ms 260ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
+/* Turn-focus arrow & active-card aura animations (60fps GPU transform/opacity) */
+@keyframes turnArrowBob {
+  0%,
+  100% {
+    transform: translate3d(0, -8px, 0) scale(1, 1);
+  }
+  52% {
+    transform: translate3d(0, 1px, 0) scale(1.05, 0.93);
+  }
+  70% {
+    transform: translate3d(0, -2px, 0) scale(0.98, 1.02);
+  }
+}
+
+@keyframes turnArrowEcho {
+  0% {
+    transform: translate3d(0, -2px, 0) scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, -14px, 0) scale(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes turnCompassPulse {
+  0%,
+  100% {
+    transform: translate3d(0px, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6px, 0, 0) scale(1.1);
+  }
+}
+
+@keyframes turnAuraGlow {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes turnAuraRing {
+  0% {
+    transform: scale(0.99);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+.animate-turn-arrow-bob {
+  animation: turnArrowBob 1050ms cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
+}
+
+.animate-turn-arrow-echo {
+  animation: turnArrowEcho 1050ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-turn-compass-pulse {
+  animation: turnCompassPulse 1100ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
+.animate-turn-aura-glow {
+  animation: turnAuraGlow 1600ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-turn-aura-ring {
+  animation: turnAuraRing 1400ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .card-cq {
