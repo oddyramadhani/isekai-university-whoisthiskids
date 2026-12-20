@@ -40,13 +40,25 @@ import { HowToPlayModal } from "./HowToPlayModal";
 import { CustomPackModal } from "./CustomPackModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
 import ShareResultButton from "./ShareResultButton";
-import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
+import {
+  isValidRoomGameMode,
+  type DraftStanding,
+  type RoomGameMode,
+} from "@/lib/draft-battle";
 import {
   POKAJAN_SERIES_PRESETS,
   type PokajanCard,
   type PokajanCardColor,
+  type PokajanTenpaiInfo,
   type PokajanYakuResult,
 } from "@/lib/pokajan-engine";
+import type { ImpostorClientDTO } from "@/lib/modes/impostor-mode";
+import type { TriviaClientDTO } from "@/lib/modes/trivia-mode";
+import {
+  ImpostorArenaPanel,
+  PartyFinishedSummary,
+  TriviaArenaPanel,
+} from "./PartyModePanels";
 import {
   CharacterBannerTile,
   PixelHeartRow,
@@ -175,6 +187,7 @@ interface PokajanClientDTO {
   }>;
   myHand: PokajanCard[];
   myEval: PokajanYakuResult | null;
+  myTenpai?: PokajanTenpaiInfo | null;
   canRon: boolean;
   myRonEval: PokajanYakuResult | null;
 }
@@ -215,6 +228,8 @@ interface RoomStateDTO {
   reverseSecretCharacter?: PreviewCharacter | null;
   draftStandings?: DraftStanding[];
   pokajan?: PokajanClientDTO | null;
+  impostor?: ImpostorClientDTO | null;
+  trivia?: TriviaClientDTO | null;
   room: {
     code: string;
     status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
@@ -481,13 +496,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
               .slice(0, 60)
           : [];
         setDraftSettings((prev) => ({
-          gameMode:
-            parsed.gameMode === "reverse" ||
-            parsed.gameMode === "draft" ||
-            parsed.gameMode === "pokajan" ||
-            parsed.gameMode === "classic"
-              ? parsed.gameMode
-              : prev.gameMode,
+          gameMode: isValidRoomGameMode(parsed.gameMode)
+            ? parsed.gameMode
+            : prev.gameMode,
           pokajanPresetId:
             typeof parsed.pokajanPresetId === "string"
               ? parsed.pokajanPresetId
@@ -2159,6 +2170,8 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                 { id: "reverse" as const, label: "Reverse" },
                                 { id: "draft" as const, label: "Draft Battle" },
                                 { id: "pokajan" as const, label: "Pokajan" },
+                                { id: "impostor" as const, label: "Undercover" },
+                                { id: "trivia" as const, label: "Speed Trivia" },
                               ] as const
                             ).map((mOpt) => (
                               <button
@@ -2432,7 +2445,9 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       disabled={
                         draftSettings.gameMode === "pokajan"
                           ? players.length < 1 || players.length > 4 || actionBusy
-                          : players.length < 2 || actionBusy
+                          : draftSettings.gameMode === "trivia"
+                            ? players.length < 1 || actionBusy
+                            : players.length < 2 || actionBusy
                       }
                       onClick={() =>
                         runAction({
@@ -2448,11 +2463,21 @@ export default function LiveRoomClient({ code }: { code: string }) {
                           : actionBusy
                             ? "Menyiapkan Dek..."
                             : "Mulai Pokajan!"
-                        : players.length < 2
-                          ? "Tunggu Minimal 2 Pemain"
-                          : actionBusy
-                            ? "Memulai Ronde..."
-                            : "Mulai Pilih Kartu"}
+                        : draftSettings.gameMode === "trivia"
+                          ? actionBusy
+                            ? "Menyiapkan Soal..."
+                            : "Mulai Speed Trivia!"
+                          : draftSettings.gameMode === "impostor"
+                            ? players.length < 2
+                              ? "Tunggu Minimal 2 Pemain"
+                              : actionBusy
+                                ? "Membagi Peran..."
+                                : "Mulai Undercover!"
+                            : players.length < 2
+                              ? "Tunggu Minimal 2 Pemain"
+                              : actionBusy
+                                ? "Memulai Ronde..."
+                                : "Mulai Pilih Kartu"}
                     </button>
                   ) : null}
                 </div>
@@ -3236,6 +3261,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
                   </div>
 
                   {/* Pokajan Mode 4-Seat Tabletop vs Classic/Reverse/Draft Tabletop */}
+                  {activeGameMode === "impostor" || activeGameMode === "trivia" ? (
+                    <PartyFinishedSummary
+                      impostor={activeGameMode === "impostor" ? state.impostor : null}
+                      trivia={activeGameMode === "trivia" ? state.trivia : null}
+                    />
+                  ) : null}
+
                   {activeGameMode === "pokajan" && state.pokajan ? (
                     (() => {
                       const pk = state.pokajan;
@@ -3580,6 +3612,14 @@ export default function LiveRoomClient({ code }: { code: string }) {
                             </div>
 
                             <div className="flex flex-col items-end gap-1.5">
+                              {pk.myTenpai?.isTenpai && !canCallPokajan ? (
+                                <span
+                                  title={`Menunggu: ${pk.myTenpai.waitingNames.join(", ")}`}
+                                  className="rounded-lg border border-[#F0C457]/60 bg-[#0d111c]/90 px-2.5 py-1 text-[10px] font-black text-[#F0C457]"
+                                >
+                                  TENPAI · Tunggu {pk.myTenpai.waitingNames.slice(0, 2).join(" / ")}
+                                </span>
+                              ) : null}
                               {canCallPokajan ? (
                                 <button
                                   type="button"
@@ -3609,6 +3649,20 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         </div>
                       );
                     })()
+                  ) : activeGameMode === "impostor" && state.impostor ? (
+                    <ImpostorArenaPanel
+                      data={state.impostor}
+                      myPlayerId={me.id}
+                      actionBusy={actionBusy}
+                      onRunAction={runAction}
+                    />
+                  ) : activeGameMode === "trivia" && state.trivia ? (
+                    <TriviaArenaPanel
+                      data={state.trivia}
+                      isHost={Boolean(state.isHost)}
+                      actionBusy={actionBusy}
+                      onRunAction={runAction}
+                    />
                   ) : (
                     <>
                   {/* Perimeter Opponent Seats (Dedicated 2P..8P coordinates) */}
@@ -4359,6 +4413,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
                 ) : null}
 
                 <div className="panel-soft rounded-3xl p-6">
+                  {activeGameMode === "impostor" || activeGameMode === "trivia" ? (
+                    <PartyFinishedSummary
+                      impostor={activeGameMode === "impostor" ? state.impostor : null}
+                      trivia={activeGameMode === "trivia" ? state.trivia : null}
+                    />
+                  ) : null}
+
                   {activeGameMode === "pokajan" && state.pokajan ? (
                     <div className="mb-6 space-y-3">
                       <h2 className="font-display text-xl font-extrabold text-[#F0C457]">

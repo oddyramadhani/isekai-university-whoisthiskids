@@ -69,6 +69,12 @@ export const POKAJAN_SERIES_PRESETS: PokajanSeriesPreset[] = [
   },
 ];
 
+export interface PokajanTenpaiInfo {
+  isTenpai: boolean;
+  waitingNames: string[];
+  potentialScore: number;
+}
+
 export interface PokajanYakuResult {
   matched: boolean;
   yakuName: string;
@@ -308,6 +314,7 @@ export function evaluatePokajanHand(
   }
 
   // Unique-character series sets (4-member = 200, 3-member = 120)
+  const quadSets: PokajanCard[][] = [];
   const threeSets: PokajanCard[][] = [];
   for (const [seriesName, list] of bySeries.entries()) {
     const uniqueByChar = new Map<string, PokajanCard>();
@@ -318,9 +325,11 @@ export function evaluatePokajanHand(
     }
     const uniques = Array.from(uniqueByChar.values());
     if (uniques.length >= 4) {
+      const quad = uniques.slice(0, 4);
+      quadSets.push(quad);
       candidates.push(
         scoreCandidateSet(
-          uniques.slice(0, 4),
+          quad,
           `Set Series: ${seriesName}`,
           200,
           bonusCharacterId
@@ -364,8 +373,23 @@ export function evaluatePokajanHand(
     }
   }
 
-  // 3. Duo Set (2 disjoint 3-card sets = 350 pt)
+  // 3. Grand Combo (4-member Set Series + disjoint 3-card Trio/Triple = 500 pt) & Duo Set (350 pt)
   const allTrios = [...tripleSets, ...threeSets];
+  for (const quad of quadSets) {
+    const usedQ = new Set(quad.map((c) => c.uid));
+    for (const trio of allTrios) {
+      if (trio.every((c) => !usedQ.has(c.uid))) {
+        candidates.push(
+          scoreCandidateSet(
+            [...quad, ...trio],
+            "Grand Series Combo",
+            500,
+            bonusCharacterId
+          )
+        );
+      }
+    }
+  }
   for (let i = 0; i < allTrios.length; i++) {
     const usedA = new Set(allTrios[i].map((c) => c.uid));
     for (let j = i + 1; j < allTrios.length; j++) {
@@ -420,6 +444,55 @@ export function chooseBotDiscard(hand: PokajanCard[]): PokajanCard {
     }
   }
   return worst;
+}
+
+/**
+ * Checks whether a 7-card hand is 1 draw/Ron away from completing POKAJAN! (Tenpai)
+ * or upgrading into a higher-tier combo.
+ */
+export function findPokajanTenpaiWaits(
+  hand: PokajanCard[],
+  tablePool: PokajanCard[],
+  bonusCharacterId: string
+): PokajanTenpaiInfo {
+  if (hand.length === 0 || hand.length > 7) {
+    return { isTenpai: false, waitingNames: [], potentialScore: 0 };
+  }
+  const baseEval = evaluatePokajanHand(hand, bonusCharacterId);
+  const byChar = new Map<string, PokajanCard[]>();
+  for (const c of tablePool) {
+    const list = byChar.get(c.characterId) ?? [];
+    list.push(c);
+    byChar.set(c.characterId, list);
+  }
+
+  const waitingNames: string[] = [];
+  let potentialScore = 0;
+  for (const variants of byChar.values()) {
+    let matchedForChar = false;
+    for (const sample of variants) {
+      const probe: PokajanCard = { ...sample, uid: "__tenpai_probe__" };
+      const nextEval = evaluatePokajanHand([...hand, probe], bonusCharacterId);
+      const qualifies = !baseEval.matched
+        ? nextEval.matched
+        : nextEval.baseScore > baseEval.baseScore;
+      if (qualifies) {
+        matchedForChar = true;
+        if (nextEval.totalScore > potentialScore) {
+          potentialScore = nextEval.totalScore;
+        }
+      }
+    }
+    if (matchedForChar && variants[0]) {
+      waitingNames.push(variants[0].name);
+    }
+  }
+
+  return {
+    isTenpai: !baseEval.matched && waitingNames.length > 0,
+    waitingNames: waitingNames.slice(0, 6),
+    potentialScore,
+  };
 }
 
 export type PokajanCardTuple = [uid: string, rosterIdx: number, colorIdx: number];

@@ -9,12 +9,24 @@ import {
   normalizeAllowedCharacterIds,
   type RoomCategoryPackId,
 } from "@/lib/room-helpers";
-import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import {
-  evaluatePokajanHand,
-  hydratePokajanState,
-  type StoredPokajanState,
-} from "@/lib/pokajan-engine";
+  isValidRoomGameMode,
+  type DraftStanding,
+  type RoomGameMode,
+} from "@/lib/draft-battle";
+import type { StoredPokajanState } from "@/lib/pokajan-engine";
+import {
+  advancePokajanOnTimeout,
+  buildSanitizedPokajanDTO,
+} from "@/lib/modes/pokajan-mode";
+import {
+  buildSanitizedImpostorDTO,
+  type ImpostorRoomState,
+} from "@/lib/modes/impostor-mode";
+import {
+  buildSanitizedTriviaDTO,
+  type TriviaRoomState,
+} from "@/lib/modes/trivia-mode";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
@@ -33,6 +45,8 @@ interface RoomSettings {
   gameMode?: RoomGameMode;
   pokajanPresetId?: string;
   pokajan?: StoredPokajanState;
+  impostor?: ImpostorRoomState;
+  trivia?: TriviaRoomState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -171,7 +185,10 @@ export async function GET(
     }
 
     const needAssignments =
-      roomMeta.status !== "LOBBY" && roomMeta.game_mode_hint !== "pokajan";
+      roomMeta.status !== "LOBBY" &&
+      roomMeta.game_mode_hint !== "pokajan" &&
+      roomMeta.game_mode_hint !== "impostor" &&
+      roomMeta.game_mode_hint !== "trivia";
     const needMessages =
       roomMeta.status === "PLAYING" || roomMeta.status === "FINISHED";
 
@@ -288,7 +305,58 @@ export async function GET(
     } | null = null;
 
     // Server-authoritative turn timer auto-advance (e.g., 120s / 150s)
-    if (isTurnExpired && activeTurnPlayerId) {
+    if (isTurnExpired && settings.gameMode === "pokajan" && settings.pokajan) {
+      const pkStep = advancePokajanOnTimeout(settings.pokajan);
+      if (pkStep) {
+        const newTurnStartedIso = new Date(nowMs).toISOString();
+        const nextSettings: RoomSettings = {
+          ...settings,
+          pokajan: pkStep.nextStored,
+          playerLastSeen: lastSeenMap,
+        };
+        const nextStatus = pkStep.finished ? "FINISHED" : "PLAYING";
+        const updatedRows = (await sql`
+          UPDATE rooms
+          SET status = ${nextStatus},
+              active_turn_player_id = ${pkStep.nextActiveTurnPlayerId},
+              turn_started_at = ${pkStep.finished ? null : newTurnStartedIso},
+              settings = ${JSON.stringify(nextSettings)}::jsonb,
+              state_version = state_version + 1,
+              updated_at = NOW()
+          WHERE code = ${code}
+            AND state_version = ${room.state_version}
+          RETURNING state_version
+        `) as Array<{ state_version: number }>;
+
+        if (updatedRows.length > 0) {
+          settings.pokajan = pkStep.nextStored;
+          room.status = nextStatus;
+          activeTurnPlayerId = pkStep.nextActiveTurnPlayerId;
+          turnStartedAt = pkStep.finished ? null : newTurnStartedIso;
+          stateVersion = updatedRows[0].state_version;
+          if (pkStep.finished) {
+            const rankedHumans = pkStep.hydrated.seats
+              .filter((s) => !s.isBot)
+              .slice()
+              .sort((a, b) => b.coins - a.coins);
+            await Promise.all(
+              rankedHumans.map((h, idx) =>
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${h.seatId}
+                `
+              )
+            );
+          }
+        }
+      }
+    } else if (
+      isTurnExpired &&
+      activeTurnPlayerId &&
+      settings.gameMode !== "impostor" &&
+      settings.gameMode !== "trivia"
+    ) {
       const playable = players.filter((p) => {
         if (settings.gameMode === "reverse" && p.id === settings.responderPlayerId) {
           return false;
@@ -367,12 +435,9 @@ export async function GET(
     // - Players NEVER see their own secret card while still active.
     // - Spectators NEVER see ANY active player's secret card (anti-voice-spoiler);
     //   cards flip open for spectators only when a player solves, forfeits, runs out of lives, or round finishes.
-    const gameMode: RoomGameMode =
-      settings.gameMode === "reverse" ||
-      settings.gameMode === "draft" ||
-      settings.gameMode === "pokajan"
-        ? settings.gameMode
-        : "classic";
+    const gameMode: RoomGameMode = isValidRoomGameMode(settings.gameMode)
+      ? settings.gameMode
+      : "classic";
     const isMeResponder = Boolean(
       gameMode === "reverse" && me && settings.responderPlayerId === me.id
     );
@@ -524,52 +589,22 @@ export async function GET(
         ? settings.playerHints[me.id]
         : null;
 
-    const pk =
-      gameMode === "pokajan" ? hydratePokajanState(settings.pokajan) : null;
-    const myPokajanSeat =
-      pk && me
-        ? pk.seats.find((s) => !s.isBot && s.seatId === me.id) ?? null
+    const sanitizedPokajan =
+      gameMode === "pokajan"
+        ? buildSanitizedPokajanDTO(settings.pokajan, me?.id)
         : null;
-    const canRon = Boolean(
-      pk &&
-        me &&
-        pk.turnPhase === "RON_WINDOW" &&
-        pk.ronEligibleSeatIds.includes(me.id) &&
-        pk.lastDiscard
-    );
-    const sanitizedPokajan = pk
-      ? {
-          presetId: pk.presetId,
-          seriesList: pk.seriesList,
-          bonusCharacter: pk.bonusCharacter,
-          deckCount: pk.deck.length,
-          activeSeatIndex: pk.activeSeatIndex,
-          turnPhase: pk.turnPhase,
-          lastDiscard: pk.lastDiscard,
-          ronEligibleSeatIds: pk.ronEligibleSeatIds,
-          lastCallBanner: pk.lastCallBanner,
-          seats: pk.seats.map((s) => ({
-            seatId: s.seatId,
-            nickname: s.nickname,
-            isBot: s.isBot,
-            coins: s.coins,
-            handCount: s.hand.length,
-            discards: s.discards,
-          })),
-          myHand: myPokajanSeat ? myPokajanSeat.hand : [],
-          myEval: myPokajanSeat
-            ? evaluatePokajanHand(myPokajanSeat.hand, pk.bonusCharacter.id)
-            : null,
-          canRon,
-          myRonEval:
-            canRon && myPokajanSeat && pk.lastDiscard
-              ? evaluatePokajanHand(
-                  [...myPokajanSeat.hand, pk.lastDiscard.card],
-                  pk.bonusCharacter.id
-                )
-              : null,
-        }
-      : null;
+    const sanitizedImpostor =
+      gameMode === "impostor"
+        ? buildSanitizedImpostorDTO(
+            settings.impostor,
+            me?.id,
+            room.status === "FINISHED"
+          )
+        : null;
+    const sanitizedTrivia =
+      gameMode === "trivia"
+        ? buildSanitizedTriviaDTO(settings.trivia, me?.id, nowMs)
+        : null;
 
     return NextResponse.json({
       joined: Boolean(me),
@@ -589,6 +624,8 @@ export async function GET(
           ? (settings.draftStandings ?? [])
           : [],
       pokajan: sanitizedPokajan,
+      impostor: sanitizedImpostor,
+      trivia: sanitizedTrivia,
       room: {
         code: room.code,
         status: room.status,

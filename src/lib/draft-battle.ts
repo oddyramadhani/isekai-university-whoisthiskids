@@ -1,7 +1,24 @@
 import type { PreviewCharacter } from "../data/preview-data.ts";
 import { canonicalizeSeriesName } from "./character-search.ts";
 
-export type RoomGameMode = "classic" | "reverse" | "draft" | "pokajan";
+export type RoomGameMode =
+  | "classic"
+  | "reverse"
+  | "draft"
+  | "pokajan"
+  | "impostor"
+  | "trivia";
+
+export function isValidRoomGameMode(val: unknown): val is RoomGameMode {
+  return (
+    val === "classic" ||
+    val === "reverse" ||
+    val === "draft" ||
+    val === "pokajan" ||
+    val === "impostor" ||
+    val === "trivia"
+  );
+}
 
 export interface DraftPlayerEntry {
   playerId: string;

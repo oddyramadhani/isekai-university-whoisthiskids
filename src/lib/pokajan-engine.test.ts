@@ -5,6 +5,7 @@ import {
   chooseBotDiscard,
   compactPokajanState,
   evaluatePokajanHand,
+  findPokajanTenpaiWaits,
   hydratePokajanState,
   type PokajanCard,
   type PokajanRoomState,
@@ -152,4 +153,35 @@ test("compactPokajanState shrinks JSON payload by >70% and hydrates losslessly",
   );
   const hydrated = hydratePokajanState(compact);
   assert.deepEqual(hydrated, fullState);
+});
+
+test("evaluatePokajanHand scores 4+3 Grand Series Combo (500 base) and findPokajanTenpaiWaits detects waits", () => {
+  const grandHand = [
+    makeCard({ uid: "1", characterId: "g1", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "2", characterId: "g2", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "3", characterId: "g3", series: "Genshin Impact", color: "rose" }),
+    makeCard({ uid: "4", characterId: "g4", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "5", characterId: "b1", series: "Blue Archive", color: "gold" }),
+    makeCard({ uid: "6", characterId: "b2", series: "Blue Archive", color: "mint" }),
+    makeCard({ uid: "7", characterId: "b3", series: "Blue Archive", color: "rose" }),
+  ];
+  const grandRes = evaluatePokajanHand(grandHand, "none");
+  assert.equal(grandRes.matched, true);
+  assert.equal(grandRes.yakuName, "Grand Series Combo");
+  assert.equal(grandRes.totalScore, 500);
+
+  const tenpaiHand = [
+    makeCard({ uid: "t1", characterId: "g1", name: "Furina", series: "Genshin Impact" }),
+    makeCard({ uid: "t2", characterId: "g2", name: "Hu Tao", series: "Genshin Impact" }),
+    makeCard({ uid: "t3", characterId: "b1", name: "Hoshino", series: "Blue Archive" }),
+    makeCard({ uid: "t4", characterId: "h1", name: "Suisei", series: "Hololive" }),
+    makeCard({ uid: "t5", characterId: "f1", name: "Frieren", series: "Frieren" }),
+  ];
+  const pool = [
+    ...tenpaiHand,
+    makeCard({ uid: "p1", characterId: "g3", name: "Raiden Shogun", series: "Genshin Impact" }),
+  ];
+  const tenpai = findPokajanTenpaiWaits(tenpaiHand, pool, "none");
+  assert.equal(tenpai.isTenpai, true);
+  assert.ok(tenpai.waitingNames.includes("Raiden Shogun"));
 });

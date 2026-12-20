@@ -11,19 +11,25 @@ import {
 import { checkPreviewFuzzyGuess, type PreviewCharacter } from "@/data/preview-data";
 import {
   evaluateDraftBattle,
+  isValidRoomGameMode,
   type DraftStanding,
   type RoomGameMode,
 } from "@/lib/draft-battle";
+import type { StoredPokajanState } from "@/lib/pokajan-engine";
 import {
-  buildPokajanDeck,
-  chooseBotDiscard,
-  compactPokajanState,
-  evaluatePokajanHand,
-  hydratePokajanState,
-  type PokajanRoomState,
-  type PokajanYakuResult,
-  type StoredPokajanState,
-} from "@/lib/pokajan-engine";
+  createInitialPokajanState,
+  stepPokajanAction,
+} from "@/lib/modes/pokajan-mode";
+import {
+  createInitialImpostorState,
+  stepImpostorAction,
+  type ImpostorRoomState,
+} from "@/lib/modes/impostor-mode";
+import {
+  createInitialTriviaState,
+  stepTriviaAction,
+  type TriviaRoomState,
+} from "@/lib/modes/trivia-mode";
 import { applyCharacterSolveToProfileConfig } from "@/lib/progression";
 import { syncTournamentRoomFinished } from "@/lib/tournament-engine";
 import {
@@ -56,6 +62,8 @@ interface RoomSettings {
   gameMode?: RoomGameMode;
   pokajanPresetId?: string;
   pokajan?: StoredPokajanState;
+  impostor?: ImpostorRoomState;
+  trivia?: TriviaRoomState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -86,161 +94,6 @@ interface DbPlayerRow {
 
 const VALID_VOTES = new Set(["Ya", "Tidak", "Mendekati", "Tidak Tahu"]);
 const VALID_CALLOUTS = new Set(["Sus", "Hampir!", "Waduh", "GG"]);
-
-function applyPokajanWin(
-  pk: PokajanRoomState,
-  winnerSeatIdx: number,
-  kind: "tsumo" | "ron",
-  winEval: PokajanYakuResult,
-  discarderSeatIdx?: number
-): boolean {
-  const winner = pk.seats[winnerSeatIdx];
-  if (!winner) return true;
-
-  if (kind === "ron" && discarderSeatIdx !== undefined) {
-    const loser = pk.seats[discarderSeatIdx];
-    if (loser && pk.lastDiscard) {
-      const paid = Math.min(loser.coins, winEval.totalScore);
-      loser.coins -= paid;
-      winner.coins += paid;
-      loser.discards.pop();
-      winner.hand.push(pk.lastDiscard.card);
-    }
-  } else {
-    const share = Math.ceil(winEval.totalScore / 3);
-    let totalPaid = 0;
-    pk.seats.forEach((s, idx) => {
-      if (idx === winnerSeatIdx) return;
-      const paid = Math.min(s.coins, share);
-      s.coins -= paid;
-      totalPaid += paid;
-    });
-    winner.coins += totalPaid;
-  }
-
-  const yakuUidSet = new Set(winEval.yakuCardUids);
-  pk.lastCallBanner = {
-    winnerSeatId: winner.seatId,
-    winnerName: winner.nickname,
-    yakuName: winEval.yakuName,
-    totalScore: winEval.totalScore,
-    kind,
-    monoColor: winEval.monoColor,
-    bonusCount: winEval.bonusCount,
-    cards: winner.hand.filter((c) => yakuUidSet.has(c.uid)),
-  };
-
-  const anyZero = pk.seats.some((s) => s.coins <= 0);
-  if (anyZero || pk.deck.length < 28) {
-    return true;
-  }
-
-  // Re-deal fresh 7-card hands for the next round
-  for (const seat of pk.seats) {
-    seat.hand = pk.deck.splice(0, 7);
-    seat.discards = [];
-  }
-  pk.activeSeatIndex = (winnerSeatIdx + 1) % 4;
-  pk.turnPhase = "WAIT_DRAW";
-  pk.lastDiscard = null;
-  pk.ronEligibleSeatIds = [];
-  return false;
-}
-
-function advancePokajanBots(pk: PokajanRoomState): boolean {
-  for (let guard = 0; guard < 24; guard++) {
-    if (pk.deck.length === 0 || pk.seats.some((s) => s.coins <= 0)) {
-      return true;
-    }
-
-    if (pk.turnPhase === "RON_WINDOW") {
-      const humanWaiting = pk.ronEligibleSeatIds.some((id) => {
-        const s = pk.seats.find((seat) => seat.seatId === id);
-        return s && !s.isBot;
-      });
-      if (humanWaiting) return false;
-
-      const botWinnerId = pk.ronEligibleSeatIds[0];
-      const botWinnerIdx = pk.seats.findIndex((s) => s.seatId === botWinnerId);
-      const discarderIdx = pk.seats.findIndex(
-        (s) => s.seatId === pk.lastDiscard?.seatId
-      );
-      if (botWinnerIdx >= 0 && pk.lastDiscard) {
-        const winEval = evaluatePokajanHand(
-          [...pk.seats[botWinnerIdx].hand, pk.lastDiscard.card],
-          pk.bonusCharacter.id
-        );
-        if (winEval.matched) {
-          const done = applyPokajanWin(
-            pk,
-            botWinnerIdx,
-            "ron",
-            winEval,
-            discarderIdx >= 0 ? discarderIdx : undefined
-          );
-          if (done) return true;
-          continue;
-        }
-      }
-      pk.activeSeatIndex =
-        ((discarderIdx >= 0 ? discarderIdx : pk.activeSeatIndex) + 1) % 4;
-      pk.turnPhase = "WAIT_DRAW";
-      pk.ronEligibleSeatIds = [];
-      continue;
-    }
-
-    const activeSeat = pk.seats[pk.activeSeatIndex];
-    if (!activeSeat || !activeSeat.isBot) {
-      return false;
-    }
-
-    const drawn = pk.deck.pop();
-    if (!drawn) return true;
-    activeSeat.hand.push(drawn);
-    pk.lastCallBanner = null;
-
-    const tsumoEval = evaluatePokajanHand(
-      activeSeat.hand,
-      pk.bonusCharacter.id
-    );
-    if (tsumoEval.matched) {
-      const done = applyPokajanWin(pk, pk.activeSeatIndex, "tsumo", tsumoEval);
-      if (done) return true;
-      continue;
-    }
-
-    const discard = chooseBotDiscard(activeSeat.hand);
-    activeSeat.hand = activeSeat.hand.filter((c) => c.uid !== discard.uid);
-    activeSeat.discards.push(discard);
-    pk.lastDiscard = { seatId: activeSeat.seatId, card: discard };
-
-    const eligible = pk.seats
-      .filter((s, idx) => idx !== pk.activeSeatIndex)
-      .filter(
-        (s) =>
-          evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
-            .matched
-      )
-      .map((s) => s.seatId);
-
-    if (eligible.length > 0) {
-      pk.ronEligibleSeatIds = eligible;
-      pk.turnPhase = "RON_WINDOW";
-      const humanWaiting = eligible.some((id) => {
-        const s = pk.seats.find((seat) => seat.seatId === id);
-        return s && !s.isBot;
-      });
-      if (humanWaiting) return false;
-      continue;
-    }
-
-    if (pk.deck.length === 0) return true;
-    pk.activeSeatIndex = (pk.activeSeatIndex + 1) % 4;
-    pk.turnPhase = "WAIT_DRAW";
-    pk.ronEligibleSeatIds = [];
-  }
-  return false;
-}
 
 export async function POST(
   request: NextRequest,
@@ -410,9 +263,7 @@ export async function POST(
         const tabooMode = Boolean(body.tabooMode);
         const gameMode: RoomGameMode = settings.tournamentId
           ? "classic"
-          : body.gameMode === "reverse" ||
-              body.gameMode === "draft" ||
-              body.gameMode === "pokajan"
+          : isValidRoomGameMode(body.gameMode)
             ? body.gameMode
             : "classic";
         const pokajanPresetId =
@@ -486,16 +337,14 @@ export async function POST(
             : null;
         const earlyMode: RoomGameMode = settings.tournamentId
           ? "classic"
-          : incoming?.gameMode === "reverse" ||
-              incoming?.gameMode === "draft" ||
-              incoming?.gameMode === "pokajan"
+          : isValidRoomGameMode(incoming?.gameMode)
             ? incoming.gameMode
-            : settings.gameMode === "reverse" ||
-                settings.gameMode === "draft" ||
-                settings.gameMode === "pokajan"
+            : isValidRoomGameMode(settings.gameMode)
               ? settings.gameMode
               : "classic";
-        if (earlyMode !== "pokajan" && players.length < 2) {
+        const allowsSoloStart =
+          earlyMode === "pokajan" || earlyMode === "trivia";
+        if (!allowsSoloStart && players.length < 2) {
           return NextResponse.json(
             { error: "Minimal butuh 2 pemain di room untuk memulai." },
             { status: 400 }
@@ -574,59 +423,76 @@ export async function POST(
           finalAssignmentMap = firstGuesser
             ? { [responderPlayerId]: firstGuesser.id }
             : {};
-        } else if (gameMode === "pokajan") {
+        } else if (
+          gameMode === "pokajan" ||
+          gameMode === "impostor" ||
+          gameMode === "trivia"
+        ) {
           const allChars = await getCachedDbCharacters();
-          const built = buildPokajanDeck(allChars, pokajanPresetId);
-          if (built.deck.length < 28) {
-            return NextResponse.json(
-              { error: "Katalog karakter belum cukup untuk mode Pokajan." },
-              { status: 400 }
+          const filteredCatalog = allChars.filter((c) => {
+            if (
+              effectiveCustomPack.length >= MIN_CUSTOM_PACK_SIZE &&
+              !effectiveCustomPack.includes(c.id)
+            ) {
+              return false;
+            }
+            if (effectiveCategories.length > 0) {
+              const norm =
+                c.category === "meme-anime" ? "anime-japan" : c.category;
+              if (!effectiveCategories.includes(norm)) return false;
+            }
+            return true;
+          });
+          const modePool =
+            filteredCatalog.length >= 12 ? filteredCatalog : allChars;
+
+          let modePatch: Partial<RoomSettings> = {};
+          let initialActivePlayerId: string | null = null;
+
+          if (gameMode === "pokajan") {
+            const pkInit = createInitialPokajanState(
+              allChars,
+              pokajanPresetId,
+              players
             );
+            if (!pkInit.ok) {
+              return NextResponse.json({ error: pkInit.error }, { status: 400 });
+            }
+            modePatch = { pokajan: pkInit.state };
+            initialActivePlayerId = players[0].id;
+          } else if (gameMode === "impostor") {
+            const impInit = createInitialImpostorState(modePool, players);
+            if (!impInit.ok) {
+              return NextResponse.json(
+                { error: impInit.error },
+                { status: 400 }
+              );
+            }
+            modePatch = { impostor: impInit.state };
+          } else if (gameMode === "trivia") {
+            const trvInit = createInitialTriviaState(modePool, players);
+            if (!trvInit.ok) {
+              return NextResponse.json(
+                { error: trvInit.error },
+                { status: 400 }
+              );
+            }
+            modePatch = { trivia: trvInit.state };
           }
 
-          const seats: PokajanRoomState["seats"] = players.map((p) => ({
-            seatId: p.id,
-            nickname: p.nickname,
-            isBot: false,
-            coins: 1000,
-            hand: built.deck.splice(0, 7),
-            discards: [],
-          }));
-          let botNum = 1;
-          while (seats.length < 4) {
-            seats.push({
-              seatId: `bot_${botNum}`,
-              nickname: `Bot ${botNum}`,
-              isBot: true,
-              coins: 1000,
-              hand: built.deck.splice(0, 7),
-              discards: [],
-            });
-            botNum++;
-          }
-
-          const pokajanState: PokajanRoomState = {
-            presetId: pokajanPresetId,
-            seriesList: built.seriesList,
-            bonusCharacter: built.bonusCharacter,
-            deck: built.deck,
-            seats,
-            activeSeatIndex: 0,
-            turnPhase: "WAIT_DRAW",
-            lastDiscard: null,
-            ronEligibleSeatIds: [],
-            lastCallBanner: null,
-          };
-
-          const pokajanSettings: RoomSettings = {
+          const partySettings: RoomSettings = {
             ...settings,
             rhythm,
             maxLives,
             turnTimer,
             partyFinish,
-            gameMode: "pokajan",
+            gameMode,
             pokajanPresetId,
-            pokajan: compactPokajanState(pokajanState),
+            pokajan: undefined,
+            impostor: undefined,
+            trivia: undefined,
+            ...modePatch,
+            playingStartedAt: new Date().toISOString(),
             allowedCategories: effectiveCategories,
             allowedCharacterIds: effectiveCustomPack,
             tabooMode: false,
@@ -647,8 +513,9 @@ export async function POST(
             sql`
               UPDATE rooms
               SET status = 'PLAYING',
-                  settings = ${JSON.stringify(pokajanSettings)}::jsonb,
-                  active_turn_player_id = ${players[0].id},
+                  settings = ${JSON.stringify(partySettings)}::jsonb,
+                  active_turn_player_id = ${initialActivePlayerId},
+                  turn_started_at = ${initialActivePlayerId ? new Date().toISOString() : null},
                   state_version = state_version + 1,
                   updated_at = NOW()
               WHERE code = ${code}
@@ -2159,179 +2026,146 @@ export async function POST(
       case "pokajan_discard":
       case "pokajan_call":
       case "pokajan_pass": {
-        if (room.status !== "PLAYING" || settings.gameMode !== "pokajan" || !settings.pokajan) {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "pokajan" ||
+          !settings.pokajan
+        ) {
           return NextResponse.json(
             { error: "Room tidak sedang dalam mode Pokajan." },
             { status: 409 }
           );
         }
-        const hydratedPk = hydratePokajanState(settings.pokajan);
-        if (!hydratedPk) {
-          return NextResponse.json(
-            { error: "State Pokajan tidak valid." },
-            { status: 409 }
-          );
-        }
-        const pk: PokajanRoomState = structuredClone(hydratedPk);
-        const mySeatIdx = pk.seats.findIndex(
-          (s) => !s.isBot && s.seatId === me.id
+        const cardUid =
+          typeof body.cardUid === "string" ? body.cardUid.trim() : undefined;
+        const step = stepPokajanAction(
+          settings.pokajan,
+          me.id,
+          body.type,
+          cardUid
         );
-        if (mySeatIdx < 0) {
+        if (!step.ok) {
           return NextResponse.json(
-            { error: "Kamu tidak terdaftar di meja Pokajan." },
-            { status: 403 }
+            { error: step.error },
+            { status: step.status }
           );
-        }
-
-        let finished = false;
-        if (body.type === "pokajan_draw") {
-          if (pk.turnPhase !== "WAIT_DRAW" || pk.activeSeatIndex !== mySeatIdx) {
-            return NextResponse.json(
-              { error: "Bukan giliran kamu untuk menarik kartu." },
-              { status: 409 }
-            );
-          }
-          const drawn = pk.deck.pop();
-          if (!drawn) {
-            finished = true;
-          } else {
-            pk.seats[mySeatIdx].hand.push(drawn);
-            pk.turnPhase = "WAIT_DISCARD";
-            pk.lastCallBanner = null;
-          }
-        } else if (body.type === "pokajan_discard") {
-          if (pk.turnPhase !== "WAIT_DISCARD" || pk.activeSeatIndex !== mySeatIdx) {
-            return NextResponse.json(
-              { error: "Bukan fase membuang kartu." },
-              { status: 409 }
-            );
-          }
-          const cardUid =
-            typeof body.cardUid === "string" ? body.cardUid.trim() : "";
-          const seat = pk.seats[mySeatIdx];
-          const card = seat.hand.find((c) => c.uid === cardUid);
-          if (!card) {
-            return NextResponse.json(
-              { error: "Kartu tidak ditemukan di tanganmu." },
-              { status: 400 }
-            );
-          }
-          seat.hand = seat.hand.filter((c) => c.uid !== cardUid);
-          seat.discards.push(card);
-          pk.lastDiscard = { seatId: seat.seatId, card };
-
-          const eligible = pk.seats
-            .filter((_, idx) => idx !== mySeatIdx)
-            .filter(
-              (s) =>
-                evaluatePokajanHand([...s.hand, card], pk.bonusCharacter.id)
-                  .matched
-            )
-            .map((s) => s.seatId);
-
-          if (eligible.length > 0) {
-            pk.ronEligibleSeatIds = eligible;
-            pk.turnPhase = "RON_WINDOW";
-          } else {
-            pk.activeSeatIndex = (mySeatIdx + 1) % 4;
-            pk.turnPhase = "WAIT_DRAW";
-            pk.ronEligibleSeatIds = [];
-          }
-          finished = advancePokajanBots(pk);
-        } else if (body.type === "pokajan_call") {
-          if (pk.turnPhase === "WAIT_DISCARD" && pk.activeSeatIndex === mySeatIdx) {
-            const winEval = evaluatePokajanHand(
-              pk.seats[mySeatIdx].hand,
-              pk.bonusCharacter.id
-            );
-            if (!winEval.matched) {
-              return NextResponse.json(
-                { error: "Kombinasi kartu belum memenuhi syarat POKAJAN!" },
-                { status: 400 }
-              );
-            }
-            finished = applyPokajanWin(pk, mySeatIdx, "tsumo", winEval);
-            if (!finished) {
-              finished = advancePokajanBots(pk);
-            }
-          } else if (
-            pk.turnPhase === "RON_WINDOW" &&
-            pk.ronEligibleSeatIds.includes(me.id) &&
-            pk.lastDiscard
-          ) {
-            const winEval = evaluatePokajanHand(
-              [...pk.seats[mySeatIdx].hand, pk.lastDiscard.card],
-              pk.bonusCharacter.id
-            );
-            if (!winEval.matched) {
-              return NextResponse.json(
-                { error: "Kombinasi Ron belum valid." },
-                { status: 400 }
-              );
-            }
-            const discarderIdx = pk.seats.findIndex(
-              (s) => s.seatId === pk.lastDiscard?.seatId
-            );
-            finished = applyPokajanWin(
-              pk,
-              mySeatIdx,
-              "ron",
-              winEval,
-              discarderIdx >= 0 ? discarderIdx : undefined
-            );
-            if (!finished) {
-              finished = advancePokajanBots(pk);
-            }
-          } else {
-            return NextResponse.json(
-              { error: "Tidak ada peluang POKAJAN! saat ini." },
-              { status: 409 }
-            );
-          }
-        } else if (body.type === "pokajan_pass") {
-          if (
-            pk.turnPhase !== "RON_WINDOW" ||
-            !pk.ronEligibleSeatIds.includes(me.id)
-          ) {
-            return NextResponse.json({ ok: true });
-          }
-          pk.ronEligibleSeatIds = pk.ronEligibleSeatIds.filter(
-            (id) => id !== me.id
-          );
-          if (pk.ronEligibleSeatIds.length === 0) {
-            const discarderIdx = pk.seats.findIndex(
-              (s) => s.seatId === pk.lastDiscard?.seatId
-            );
-            pk.activeSeatIndex =
-              ((discarderIdx >= 0 ? discarderIdx : pk.activeSeatIndex) + 1) % 4;
-            pk.turnPhase = "WAIT_DRAW";
-          }
-          finished = advancePokajanBots(pk);
         }
 
         const nextSettings: RoomSettings = {
           ...settings,
-          pokajan: compactPokajanState(pk),
+          pokajan: step.nextStored,
         };
-        const activeSeat = pk.seats[pk.activeSeatIndex];
-        const nextActiveTurnPlayerId =
-          !finished && activeSeat && !activeSeat.isBot
-            ? activeSeat.seatId
-            : null;
 
-        if (finished) {
-          const rankedHumans = pk.seats
+        if (step.finished) {
+          const rankedHumans = step.hydrated.seats
             .filter((s) => !s.isBot)
             .slice()
             .sort((a, b) => b.coins - a.coins);
           await Promise.all([
-            ...rankedHumans.map((h, idx) =>
-              sql`
-                UPDATE room_players
-                SET finished_rank = ${idx + 1}
-                WHERE id = ${h.seatId}
-              `
-            ),
+            ...rankedHumans.map((h, idx) => {
+              const pRow = players.find((p) => p.id === h.seatId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${h.seatId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `Pokajan · ${step.hydrated.bonusCharacter.name}`,
+                  characterOrigin: `${h.coins} Koin Akhir`,
+                  characterImageUrl: step.hydrated.bonusCharacter.imageUrl,
+                  rank: idx + 1,
+                  points: 0,
+                  outcome: idx === 0 ? "won" : "eliminated",
+                }),
+              ]);
+            }),
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  turn_started_at = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                active_turn_player_id = ${step.nextActiveTurnPlayerId},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      case "impostor_clue":
+      case "impostor_vote": {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "impostor" ||
+          !settings.impostor
+        ) {
+          return NextResponse.json(
+            { error: "Room tidak sedang dalam mode Undercover." },
+            { status: 409 }
+          );
+        }
+        const step = stepImpostorAction(settings.impostor, me.id, body.type, {
+          clue: typeof body.clue === "string" ? body.clue : undefined,
+          targetSeatId:
+            typeof body.targetSeatId === "string"
+              ? body.targetSeatId
+              : undefined,
+        });
+        if (!step.ok) {
+          return NextResponse.json(
+            { error: step.error },
+            { status: step.status }
+          );
+        }
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          impostor: step.nextState,
+        };
+
+        if (step.finished) {
+          const impWon = step.nextState.winner === "IMPOSTORS";
+          const humanSeats = step.nextState.seats.filter((s) => !s.isBot);
+          await Promise.all([
+            ...humanSeats.map((hs) => {
+              const isImp = step.nextState.impostorIds.includes(hs.seatId);
+              const didWin = (impWon && isImp) || (!impWon && !isImp);
+              const rank = didWin ? 1 : 2;
+              const myCard = isImp
+                ? step.nextState.impostor
+                : step.nextState.civilian;
+              const pRow = players.find((p) => p.id === hs.seatId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${rank}
+                  WHERE id = ${hs.seatId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `${myCard.name} · ${isImp ? "Undercover" : "Civilian"}`,
+                  characterOrigin: myCard.origin,
+                  characterImageUrl: myCard.imageUrl,
+                  rank,
+                  points: 0,
+                  outcome: didWin ? "won" : "eliminated",
+                }),
+              ]);
+            }),
             sql`
               UPDATE rooms
               SET status = 'FINISHED',
@@ -2346,13 +2180,104 @@ export async function POST(
           await sql`
             UPDATE rooms
             SET settings = ${JSON.stringify(nextSettings)}::jsonb,
-                active_turn_player_id = ${nextActiveTurnPlayerId},
                 state_version = state_version + 1,
                 updated_at = NOW()
             WHERE code = ${code}
           `;
         }
         return NextResponse.json({ ok: true });
+      }
+
+      case "trivia_guess":
+      case "trivia_reveal_clue":
+      case "trivia_next": {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "trivia" ||
+          !settings.trivia
+        ) {
+          return NextResponse.json(
+            { error: "Room tidak sedang dalam mode Speed Trivia." },
+            { status: 409 }
+          );
+        }
+        const step = stepTriviaAction(
+          settings.trivia,
+          me.id,
+          isHost,
+          body.type,
+          typeof body.guess === "string" ? body.guess : undefined
+        );
+        if (!step.ok) {
+          return NextResponse.json(
+            { error: step.error },
+            { status: step.status }
+          );
+        }
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          trivia: step.nextState,
+        };
+
+        if (step.solvedCharacter) {
+          recordCharacterOutcome(step.solvedCharacter.id, "solved", 15).catch(
+            () => {}
+          );
+        }
+
+        if (step.finished) {
+          const ranked = step.nextState.scores
+            .slice()
+            .sort(
+              (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
+            );
+          const lastQ =
+            step.nextState.questions[step.nextState.questions.length - 1];
+          await Promise.all([
+            ...ranked.map((sc, idx) => {
+              const pRow = players.find((p) => p.id === sc.playerId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${sc.playerId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `Speed Trivia · ${sc.score} Skor`,
+                  characterOrigin: `${sc.solvedCount}/${step.nextState.totalQuestions} Terjawab`,
+                  characterImageUrl: lastQ?.imageUrl,
+                  rank: idx + 1,
+                  points: 0,
+                  outcome: idx === 0 ? "won" : "eliminated",
+                }),
+              ]);
+            }),
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+        return NextResponse.json({
+          ok: true,
+          correct: step.correct,
+          pointsAwarded: step.pointsAwarded,
+        });
       }
 
       case "rematch": {

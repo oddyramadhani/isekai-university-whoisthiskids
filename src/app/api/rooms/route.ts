@@ -64,10 +64,18 @@ export async function POST(request: NextRequest) {
       rankedAwardTimes: [],
     };
 
-    await sql`
-      INSERT INTO rooms (code, status, host_player_id, state_version, settings)
-      VALUES (${code}, 'LOBBY', ${playerId}, 1, ${JSON.stringify(defaultSettings)}::jsonb)
-    `;
+    await Promise.all([
+      sql`
+        INSERT INTO rooms (code, status, host_player_id, state_version, settings)
+        VALUES (${code}, 'LOBBY', ${playerId}, 1, ${JSON.stringify(defaultSettings)}::jsonb)
+      `,
+      // Probabilistic 1-in-5 background purge of rooms idle >24h (cascades to players, assignments & messages)
+      crypto.randomInt(0, 5) === 0
+        ? sql`DELETE FROM rooms WHERE updated_at < NOW() - INTERVAL '24 hours'`.catch(
+            () => {}
+          )
+        : Promise.resolve(),
+    ]);
 
     try {
       await sql`
