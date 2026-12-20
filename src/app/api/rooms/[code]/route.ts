@@ -12,13 +12,14 @@ import {
 import type { DraftStanding, RoomGameMode } from "@/lib/draft-battle";
 import {
   evaluatePokajanHand,
-  type PokajanRoomState,
+  hydratePokajanState,
+  type StoredPokajanState,
 } from "@/lib/pokajan-engine";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
-const ONLINE_WINDOW_MS = 25_000;
-const HEARTBEAT_WRITE_INTERVAL_MS = 12_000;
+const ONLINE_WINDOW_MS = 35_000;
+const HEARTBEAT_WRITE_INTERVAL_MS = 20_000;
 
 interface RoomSettings {
   rhythm?: "turn-based" | "free-flow";
@@ -31,7 +32,7 @@ interface RoomSettings {
   tabooWords?: string[];
   gameMode?: RoomGameMode;
   pokajanPresetId?: string;
-  pokajan?: PokajanRoomState;
+  pokajan?: StoredPokajanState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -59,7 +60,10 @@ interface DbPlayerRow {
   username_slug: string | null;
   granted_title: string | null;
   wins: number | null;
-  profile_config: Record<string, unknown> | null;
+  banner_id: string | null;
+  banner_image_url: string | null;
+  avatar_image_url: string | null;
+  accent_color: string | null;
 }
 
 export async function GET(
@@ -84,8 +88,12 @@ export async function GET(
       : null;
 
   try {
-    const rooms = (await sql`
-      SELECT code, status, host_player_id, state_version, settings, active_turn_player_id, turn_started_at
+    // Stage 1: Ultra-lean ~75-byte metadata check (zero settings JSONB transferred on unchanged polls)
+    const roomMetas = (await sql`
+      SELECT code, status, host_player_id, state_version, active_turn_player_id, turn_started_at,
+             COALESCE((settings->>'turnTimer')::int, ${DEFAULT_TURN_TIMER}) AS turn_timer_sec,
+             COALESCE(settings->>'rhythm', 'turn-based') AS rhythm_mode,
+             COALESCE(settings->>'gameMode', 'classic') AS game_mode_hint
       FROM rooms
       WHERE code = ${code}
       LIMIT 1
@@ -94,13 +102,15 @@ export async function GET(
       status: "LOBBY" | "ASSIGNING" | "PLAYING" | "FINISHED";
       host_player_id: string;
       state_version: number;
-      settings: RoomSettings | null;
       active_turn_player_id: string | null;
       turn_started_at: string | null;
+      turn_timer_sec: number;
+      rhythm_mode: string;
+      game_mode_hint: string;
     }>;
 
-    const room = rooms[0];
-    if (!room) {
+    const roomMeta = roomMetas[0];
+    if (!roomMeta) {
       return NextResponse.json(
         { error: `Room "${code}" tidak ditemukan.` },
         { status: 404 }
@@ -108,14 +118,13 @@ export async function GET(
     }
 
     const nowMs = Date.now();
-    const rawSettings = room.settings ?? {};
-    const turnTimerSec = Number(rawSettings.turnTimer ?? DEFAULT_TURN_TIMER);
-    const rhythmMode = rawSettings.rhythm ?? "turn-based";
-    const turnStartedMs = room.turn_started_at
-      ? Date.parse(room.turn_started_at)
+    const turnTimerSec = Number(roomMeta.turn_timer_sec ?? DEFAULT_TURN_TIMER);
+    const rhythmMode = roomMeta.rhythm_mode ?? "turn-based";
+    const turnStartedMs = roomMeta.turn_started_at
+      ? Date.parse(roomMeta.turn_started_at)
       : NaN;
     const isTurnExpired =
-      room.status === "PLAYING" &&
+      roomMeta.status === "PLAYING" &&
       rhythmMode === "turn-based" &&
       turnTimerSec > 0 &&
       Number.isFinite(turnStartedMs) &&
@@ -123,56 +132,93 @@ export async function GET(
     const isHeartbeatPoll = request.nextUrl.searchParams.get("hb") === "1";
     const isSpectateRequested =
       request.nextUrl.searchParams.get("spectate") === "1";
+    const tokenHash = playerToken ? hashSessionToken(playerToken) : "";
 
-    // Fast path: if client already holds this exact stateVersion, skip all heavy joins & queries
+    // Fast path: if client already holds this exact stateVersion, skip all heavy JSONB & JOIN queries
     if (
       (playerToken || isSpectateRequested) &&
       clientVersion !== null &&
-      room.state_version === clientVersion &&
-      !isTurnExpired &&
-      !isHeartbeatPoll
+      roomMeta.state_version === clientVersion &&
+      !isTurnExpired
     ) {
+      if (isHeartbeatPoll && tokenHash) {
+        await sql`
+          UPDATE rooms r
+          SET settings = jsonb_set(
+            jsonb_set(
+              COALESCE(r.settings, '{}'::jsonb),
+              '{playerLastSeen}',
+              COALESCE(r.settings->'playerLastSeen', '{}'::jsonb),
+              true
+            ),
+            ARRAY['playerLastSeen', rp.id],
+            to_jsonb(${nowMs}::bigint),
+            true
+          )
+          FROM room_players rp
+          WHERE r.code = ${code}
+            AND rp.room_code = r.code
+            AND rp.kicked_at IS NULL
+            AND rp.session_token_hash = ${tokenHash}
+            AND COALESCE((r.settings->'playerLastSeen'->>rp.id)::bigint, 0) <= ${nowMs - HEARTBEAT_WRITE_INTERVAL_MS}
+        `;
+      }
       return NextResponse.json({
         unchanged: true,
-        stateVersion: room.state_version,
+        stateVersion: roomMeta.state_version,
         serverNow: new Date(nowMs).toISOString(),
       });
     }
 
-    const needAssignments = room.status !== "LOBBY";
+    const needAssignments =
+      roomMeta.status !== "LOBBY" && roomMeta.game_mode_hint !== "pokajan";
     const needMessages =
-      room.status === "PLAYING" || room.status === "FINISHED";
+      roomMeta.status === "PLAYING" || roomMeta.status === "FINISHED";
 
-    const [rawPlayers, rawAssignments, rawMessages] = await Promise.all([
-      sql`
-        SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
-               rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
-               u.username_slug, u.granted_title, u.wins, u.profile_config
-        FROM room_players rp
-        LEFT JOIN users u ON u.id = rp.user_id
-        WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
-        ORDER BY rp.joined_at ASC
-      `,
-      needAssignments
-        ? sql`
-            SELECT ra.assigner_player_id, ra.target_player_id,
-                   c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
-                   c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url
-            FROM room_assignments ra
-            JOIN characters c ON c.id = ra.character_id
-            WHERE ra.room_code = ${code}
-          `
-        : Promise.resolve([]),
-      needMessages
-        ? sql`
-            SELECT id, sender_player_id, kind, body, votes, created_at
-            FROM room_messages
-            WHERE room_code = ${code}
-            ORDER BY created_at ASC
-            LIMIT 100
-          `
-        : Promise.resolve([]),
-    ]);
+    const [rawSettingsRows, rawPlayers, rawAssignments, rawMessages] =
+      await Promise.all([
+        sql`SELECT settings FROM rooms WHERE code = ${code} LIMIT 1`,
+        sql`
+          SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
+                 rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+                 u.username_slug, u.granted_title, u.wins,
+                 u.profile_config->>'bannerId' AS banner_id,
+                 u.profile_config->>'bannerImageUrl' AS banner_image_url,
+                 u.profile_config->>'avatarImageUrl' AS avatar_image_url,
+                 u.profile_config->>'accentColor' AS accent_color
+          FROM room_players rp
+          LEFT JOIN users u ON u.id = rp.user_id
+          WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
+          ORDER BY rp.joined_at ASC
+        `,
+        needAssignments
+          ? sql`
+              SELECT ra.assigner_player_id, ra.target_player_id,
+                     c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+                     c.kanji_mark, c.traits, LEFT(c.fact_sheet, 180) AS fact_sheet,
+                     c.crest_tone, c.rating, c.image_url
+              FROM room_assignments ra
+              JOIN characters c ON c.id = ra.character_id
+              WHERE ra.room_code = ${code}
+            `
+          : Promise.resolve([]),
+        needMessages
+          ? sql`
+              SELECT id, sender_player_id, kind, body, votes, created_at
+              FROM room_messages
+              WHERE room_code = ${code}
+              ORDER BY created_at DESC
+              LIMIT 60
+            `
+          : Promise.resolve([]),
+      ]);
+
+    const room = {
+      ...roomMeta,
+      settings:
+        (rawSettingsRows as Array<{ settings: RoomSettings | null }>)[0]
+          ?.settings ?? null,
+    };
 
     const players = rawPlayers as DbPlayerRow[];
     const assignmentRows = rawAssignments as Array<
@@ -181,16 +227,17 @@ export async function GET(
         target_player_id: string;
       }
     >;
-    const messages = rawMessages as Array<{
-      id: string;
-      sender_player_id: string;
-      kind: "question" | "guess" | "system" | "chat";
-      body: string;
-      votes: Record<string, string> | null;
-      created_at: string;
-    }>;
+    const messages = (
+      rawMessages as Array<{
+        id: string;
+        sender_player_id: string;
+        kind: "question" | "guess" | "system" | "chat";
+        body: string;
+        votes: Record<string, string> | null;
+        created_at: string;
+      }>
+    ).reverse();
 
-    const tokenHash = playerToken ? hashSessionToken(playerToken) : "";
     const me = tokenHash
       ? players.find((p) => p.session_token_hash === tokenHash) ?? null
       : null;
@@ -366,18 +413,14 @@ export async function GET(
       const assigner = assigned
         ? players.find((pl) => pl.id === assigned.assignerId)?.nickname ?? null
         : null;
-      const cfg =
-        p.profile_config && typeof p.profile_config === "object"
-          ? p.profile_config
-          : null;
       const rawBannerUrl =
-        typeof cfg?.bannerImageUrl === "string" ? cfg.bannerImageUrl : "";
+        typeof p.banner_image_url === "string" ? p.banner_image_url : "";
       const rawAvatarUrl =
-        typeof cfg?.avatarImageUrl === "string" ? cfg.avatarImageUrl : "";
+        typeof p.avatar_image_url === "string" ? p.avatar_image_url : "";
       const rawAccent =
-        typeof cfg?.accentColor === "string" &&
-        /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor)
-          ? cfg.accentColor
+        typeof p.accent_color === "string" &&
+        /^#[0-9a-fA-F]{6}$/.test(p.accent_color)
+          ? p.accent_color
           : "#41DFB3";
       const lastSeenMs = Number(lastSeenMap[p.id] ?? 0);
       const isOnline =
@@ -391,7 +434,7 @@ export async function GET(
         usernameSlug: p.username_slug ?? null,
         grantedTitle: p.granted_title ?? "",
         wins: Number(p.wins) || 0,
-        bannerId: typeof cfg?.bannerId === "string" ? cfg.bannerId : "",
+        bannerId: typeof p.banner_id === "string" ? p.banner_id : "",
         bannerImageUrl: sanitizeBannerUrl(rawBannerUrl),
         avatarImageUrl: sanitizeBannerUrl(rawAvatarUrl),
         accentColor: rawAccent,
@@ -481,7 +524,8 @@ export async function GET(
         ? settings.playerHints[me.id]
         : null;
 
-    const pk = gameMode === "pokajan" ? settings.pokajan ?? null : null;
+    const pk =
+      gameMode === "pokajan" ? hydratePokajanState(settings.pokajan) : null;
     const myPokajanSeat =
       pk && me
         ? pk.seats.find((s) => !s.isBot && s.seatId === me.id) ?? null

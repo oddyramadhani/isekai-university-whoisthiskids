@@ -215,7 +215,7 @@ export function buildPokajanDeck(
       ];
       cardColors.forEach((col, copyIdx) => {
         rawDeck.push({
-          uid: `pkj_${ch.id}_${copyIdx}_${randomInt(1000, 9999)}`,
+          uid: `p${rawDeck.length}_${copyIdx}${randomInt(10, 99)}`,
           characterId: ch.id,
           name: ch.name,
           series: seriesName,
@@ -420,4 +420,180 @@ export function chooseBotDiscard(hand: PokajanCard[]): PokajanCard {
     }
   }
   return worst;
+}
+
+export type PokajanCardTuple = [uid: string, rosterIdx: number, colorIdx: number];
+
+export interface CompactPokajanRosterItem {
+  id: string;
+  n: string;
+  s: number;
+  k: string;
+  i?: string;
+}
+
+export interface CompactPokajanRoomState {
+  v: 2;
+  presetId: string;
+  seriesList: string[];
+  bonusCharacter: PokajanRoomState["bonusCharacter"];
+  roster: CompactPokajanRosterItem[];
+  deck: PokajanCardTuple[];
+  seats: Array<{
+    seatId: string;
+    nickname: string;
+    isBot: boolean;
+    coins: number;
+    hand: PokajanCardTuple[];
+    discards: PokajanCardTuple[];
+  }>;
+  activeSeatIndex: number;
+  turnPhase: PokajanRoomState["turnPhase"];
+  lastDiscard: { seatId: string; card: PokajanCardTuple } | null;
+  ronEligibleSeatIds: string[];
+  lastCallBanner: {
+    winnerSeatId: string;
+    winnerName: string;
+    yakuName: string;
+    totalScore: number;
+    kind: "tsumo" | "ron";
+    monoColor: boolean;
+    bonusCount: number;
+    cards: PokajanCardTuple[];
+  } | null;
+}
+
+export type StoredPokajanState = PokajanRoomState | CompactPokajanRoomState;
+
+const COMPACT_COLORS: PokajanCardColor[] = ["gold", "mint", "rose"];
+
+/**
+ * Deduplicates 64 card metadata copies into a 16-item roster + 3-element tuples (~80% smaller JSONB).
+ */
+export function compactPokajanState(
+  pk: PokajanRoomState
+): CompactPokajanRoomState {
+  const seriesIndexMap = new Map<string, number>();
+  const seriesList = [...pk.seriesList];
+  seriesList.forEach((s, i) => seriesIndexMap.set(s, i));
+
+  const roster: CompactPokajanRosterItem[] = [];
+  const rosterIndexMap = new Map<string, number>();
+
+  const encodeCard = (c: PokajanCard): PokajanCardTuple => {
+    let rIdx = rosterIndexMap.get(c.characterId);
+    if (rIdx === undefined) {
+      let sIdx = seriesIndexMap.get(c.series);
+      if (sIdx === undefined) {
+        sIdx = seriesList.length;
+        seriesList.push(c.series);
+        seriesIndexMap.set(c.series, sIdx);
+      }
+      rIdx = roster.length;
+      const item: CompactPokajanRosterItem = {
+        id: c.characterId,
+        n: c.name,
+        s: sIdx,
+        k: c.kanjiMark,
+      };
+      if (c.imageUrl) item.i = c.imageUrl;
+      roster.push(item);
+      rosterIndexMap.set(c.characterId, rIdx);
+    }
+    const colIdx = Math.max(0, COMPACT_COLORS.indexOf(c.color));
+    return [c.uid, rIdx, colIdx];
+  };
+
+  return {
+    v: 2,
+    presetId: pk.presetId,
+    seriesList,
+    bonusCharacter: pk.bonusCharacter,
+    roster,
+    deck: pk.deck.map(encodeCard),
+    seats: pk.seats.map((s) => ({
+      seatId: s.seatId,
+      nickname: s.nickname,
+      isBot: s.isBot,
+      coins: s.coins,
+      hand: s.hand.map(encodeCard),
+      discards: s.discards.map(encodeCard),
+    })),
+    activeSeatIndex: pk.activeSeatIndex,
+    turnPhase: pk.turnPhase,
+    lastDiscard: pk.lastDiscard
+      ? { seatId: pk.lastDiscard.seatId, card: encodeCard(pk.lastDiscard.card) }
+      : null,
+    ronEligibleSeatIds: pk.ronEligibleSeatIds,
+    lastCallBanner: pk.lastCallBanner
+      ? {
+          ...pk.lastCallBanner,
+          cards: pk.lastCallBanner.cards.map(encodeCard),
+        }
+      : null,
+  };
+}
+
+export function hydratePokajanState(
+  stored: StoredPokajanState | null | undefined
+): PokajanRoomState | null {
+  if (!stored || typeof stored !== "object") return null;
+  if (!("v" in stored) || stored.v !== 2) {
+    return stored as PokajanRoomState;
+  }
+
+  const decodeCard = (t: PokajanCardTuple): PokajanCard => {
+    const r = stored.roster[t[1]];
+    const color = COMPACT_COLORS[t[2]] ?? "gold";
+    if (!r) {
+      return {
+        uid: t[0],
+        characterId: "unknown",
+        name: "Unknown",
+        series: stored.seriesList[0] ?? "Unknown",
+        color,
+        kanjiMark: "星",
+      };
+    }
+    const card: PokajanCard = {
+      uid: t[0],
+      characterId: r.id,
+      name: r.n,
+      series: stored.seriesList[r.s] ?? "All-Star",
+      color,
+      kanjiMark: r.k,
+    };
+    if (r.i) card.imageUrl = r.i;
+    return card;
+  };
+
+  return {
+    presetId: stored.presetId,
+    seriesList: stored.seriesList,
+    bonusCharacter: stored.bonusCharacter,
+    deck: stored.deck.map(decodeCard),
+    seats: stored.seats.map((s) => ({
+      seatId: s.seatId,
+      nickname: s.nickname,
+      isBot: s.isBot,
+      coins: s.coins,
+      hand: s.hand.map(decodeCard),
+      discards: s.discards.map(decodeCard),
+    })),
+    activeSeatIndex: stored.activeSeatIndex,
+    turnPhase: stored.turnPhase,
+    lastDiscard: stored.lastDiscard
+      ? {
+          seatId: stored.lastDiscard.seatId,
+          card: decodeCard(stored.lastDiscard.card),
+        }
+      : null,
+    ronEligibleSeatIds: stored.ronEligibleSeatIds,
+    lastCallBanner: stored.lastCallBanner
+      ? {
+          ...stored.lastCallBanner,
+          cards: stored.lastCallBanner.cards.map(decodeCard),
+        }
+      : null,
+  };
 }

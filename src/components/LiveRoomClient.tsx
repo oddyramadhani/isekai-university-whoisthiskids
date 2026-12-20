@@ -399,6 +399,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
   const [tabooNotice, setTabooNotice] = useState("");
 
   const stateVersionRef = useRef<number | null>(null);
+  const liveStatusRef = useRef<string>("LOBBY");
   const pollInFlightRef = useRef(false);
   const pollTickRef = useRef(0);
   const serverOffsetMsRef = useRef(0);
@@ -585,6 +586,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
           }
         } else {
           stateVersionRef.current = data.room?.stateVersion ?? null;
+          liveStatusRef.current = data.room?.status ?? "LOBBY";
           if (!draftHydratedRef.current && data.room?.settings) {
             setDraftSettings({
               gameMode: data.room.settings.gameMode ?? "classic",
@@ -631,10 +633,13 @@ export default function LiveRoomClient({ code }: { code: string }) {
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         pollTickRef.current += 1;
-        const shouldHeartbeat = pollTickRef.current % 7 === 0;
+        const st = liveStatusRef.current;
+        if (st === "FINISHED" && pollTickRef.current % 3 !== 0) return;
+        if (st === "LOBBY" && pollTickRef.current % 2 !== 0) return;
+        const shouldHeartbeat = pollTickRef.current % 10 === 0;
         fetchRoomState(false, shouldHeartbeat);
       }
-    }, 1500);
+    }, 2000);
     return () => window.clearInterval(timer);
   }, [tokenReady, fetchRoomState]);
 
@@ -3250,44 +3255,76 @@ export default function LiveRoomClient({ code }: { code: string }) {
                       );
                       const canCallPokajan = canTsumo || pk.canRon;
                       const activeYaku = pk.canRon ? pk.myRonEval : pk.myEval;
+                      const glowUidSet = new Set(activeYaku?.yakuCardUids ?? []);
+                      const sortedRanks = pk.seats
+                        .map((s) => ({ seatId: s.seatId, coins: s.coins }))
+                        .sort((a, b) => b.coins - a.coins);
+                      const getRankLabel = (seatId: string) => {
+                        const r = sortedRanks.findIndex((x) => x.seatId === seatId);
+                        return r === 0 ? "1st" : r === 1 ? "2nd" : r === 2 ? "3rd" : "4th";
+                      };
 
-                      const renderOpponentSeat = (
+                      const renderFloatingBadge = (
                         seat: PokajanClientDTO["seats"][number],
                         seatIndex: number,
-                        posClass: string
+                        alignRight = false,
+                        showDiscards = true
                       ) => {
                         const isSeatActive = pk.activeSeatIndex === seatIndex;
+                        const rankLbl = getRankLabel(seat.seatId);
                         return (
                           <div
-                            key={seat.seatId}
-                            className={`rounded-xl border px-3 py-2 backdrop-blur-sm transition-all ${
-                              isSeatActive
-                                ? "border-[#F0C457] bg-[#0d111c]/92 shadow-[0_0_18px_rgba(240,196,87,0.35)]"
-                                : "border-white/15 bg-[#0d111c]/82"
-                            } ${posClass}`}
+                            className={`flex flex-col gap-0.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                              alignRight ? "items-end text-right" : "items-start"
+                            }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate text-xs font-extrabold text-[#F6F3EC]">
-                                {seat.nickname}
-                                {seat.isBot ? " · Bot" : ""}
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`flex h-9 w-9 items-center justify-center rounded-full border-2 bg-[#161f36] text-xs font-black ${
+                                  isSeatActive
+                                    ? "border-[#F0C457] text-[#F0C457] shadow-[0_0_12px_rgba(240,196,87,0.65)]"
+                                    : "border-white text-[#F6F3EC]"
+                                }`}
+                              >
+                                {seat.nickname.slice(0, 2).toUpperCase()}
                               </span>
-                              <span className="rounded-full bg-[#F0C457]/18 px-2 py-0.5 font-mono text-[11px] font-black text-[#F0C457]">
-                                {seat.coins} Koin
+                              <span
+                                className={`font-display text-lg font-black italic leading-none ${
+                                  rankLbl === "1st"
+                                    ? "text-[#ffe052]"
+                                    : "text-[#a6e3ff]"
+                                }`}
+                              >
+                                {rankLbl}
                               </span>
                             </div>
-                            <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#9CA8C2]">
-                              <span>Tangan: {seat.handCount} kartu</span>
-                              <span>Buangan: {seat.discards.length}</span>
-                            </div>
-                            {seat.discards.length > 0 ? (
-                              <div className="mt-1.5 flex flex-wrap gap-1">
-                                {seat.discards.slice(-6).map((d) => (
+                            <span className="text-[11px] font-black text-[#F6F3EC]">
+                              {seat.nickname}
+                              {seat.isBot ? " · Bot" : ""}
+                            </span>
+                            <span className="flex items-center gap-1 text-sm font-black tabular-nums text-[#F6F3EC]">
+                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#fff3b0] bg-[#f0c457] text-[9px] font-black text-[#5c3200]">
+                                P
+                              </span>
+                              {seat.coins}
+                            </span>
+                            {showDiscards && seat.discards.length > 0 ? (
+                              <div className="mt-0.5 flex flex-wrap gap-1">
+                                {seat.discards.slice(-5).map((d) => (
                                   <span
                                     key={d.uid}
                                     title={`${d.name} · ${d.series}`}
-                                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold ring-1 ${POKAJAN_COLOR_STYLES[d.color].ring} bg-[#161f36] text-[#F6F3EC]`}
+                                    className={`inline-flex h-6 w-5 items-center justify-center overflow-hidden rounded border border-white/85 bg-[#161f36] text-[8px] font-black ring-1 ${POKAJAN_COLOR_STYLES[d.color].ring}`}
                                   >
-                                    {d.name.split(" ")[0]}
+                                    {d.imageUrl ? (
+                                      <img
+                                        src={d.imageUrl}
+                                        alt={d.name}
+                                        className="h-full w-full object-cover object-top"
+                                      />
+                                    ) : (
+                                      d.kanjiMark
+                                    )}
                                   </span>
                                 ))}
                               </div>
@@ -3296,166 +3333,193 @@ export default function LiveRoomClient({ code }: { code: string }) {
                         );
                       };
 
+                      const renderCardBacks = (
+                        count: number,
+                        variant: "top" | "left" | "right"
+                      ) => {
+                        const cls =
+                          variant === "left"
+                            ? "[transform:perspective(460px)_rotateY(48deg)_skewY(-28deg)]"
+                            : variant === "right"
+                              ? "[transform:perspective(460px)_rotateY(-48deg)_skewY(28deg)]"
+                              : "";
+                        const sizeCls =
+                          variant === "top" ? "h-12 w-8" : "h-16 w-8";
+                        return (
+                          <div className={`flex items-center gap-0.5 ${cls}`}>
+                            {Array.from({
+                              length: Math.min(8, Math.max(0, count)),
+                            }).map((_, idx) => (
+                              <span
+                                key={idx}
+                                className={`flex ${sizeCls} shrink-0 items-center justify-center rounded-md border-2 border-white bg-gradient-to-br from-[#2fb5ff] via-[#0d7be0] to-[#0959ad] text-[7px] font-black italic text-white/95 shadow-md`}
+                              >
+                                PK
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      };
+
                       return (
                         <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-3.5 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:p-5">
-                          <div className="flex justify-center pt-1 min-[600px]:pt-7">
+                          {/* Floating Watermark on Felt */}
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 top-[20%] hidden text-center font-display text-5xl font-black italic tracking-widest text-black/15 min-[600px]:block [transform:rotate(180deg)]"
+                          >
+                            POKAJAN!
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 bottom-[26%] hidden text-center font-display text-5xl font-black italic tracking-widest text-black/15 min-[600px]:block"
+                          >
+                            POKAJAN!
+                          </div>
+
+                          {/* Top Opponent Hand + Floating Badge */}
+                          <div className="relative z-10 flex flex-wrap items-start justify-center gap-4 pt-1 min-[600px]:pt-3">
                             {topSeat
-                              ? renderOpponentSeat(
+                              ? renderCardBacks(topSeat.handCount, "top")
+                              : null}
+                            {topSeat
+                              ? renderFloatingBadge(
                                   topSeat,
                                   (myIdx + 2) % 4,
-                                  "w-full max-w-[260px]"
+                                  false,
+                                  false
                                 )
                               : null}
                           </div>
 
-                          <div className="grid grid-cols-1 items-center gap-3 min-[600px]:grid-cols-[200px_1fr_200px]">
-                            <div>
+                          {/* Middle Row: Left Badge + Cards | Center Oval Pit | Right Cards + Badge */}
+                          <div className="relative z-10 grid grid-cols-1 items-center gap-3 min-[600px]:grid-cols-[190px_1fr_190px]">
+                            <div className="flex items-center justify-between gap-2 min-[600px]:justify-start">
                               {leftSeat
-                                ? renderOpponentSeat(
-                                    leftSeat,
-                                    (myIdx + 1) % 4,
-                                    "w-full"
-                                  )
+                                ? renderFloatingBadge(leftSeat, (myIdx + 1) % 4)
+                                : null}
+                              {leftSeat
+                                ? renderCardBacks(leftSeat.handCount, "left")
                                 : null}
                             </div>
 
-                            <div className="mx-auto flex w-full max-w-[460px] flex-col items-center gap-2.5 rounded-3xl border border-[#F0C457]/35 bg-[#0d111c]/85 p-3 shadow-2xl">
+                            <div className="mx-auto flex w-full max-w-[460px] flex-col items-center gap-2">
                               {pk.lastCallBanner ? (
-                                <div className="w-full rounded-xl border border-[#41DFB3]/60 bg-[#41DFB3]/14 px-3 py-2 text-center">
-                                  <p className="font-display text-sm font-black text-[#41DFB3]">
+                                <div className="w-full rounded-2xl border-2 border-[#F0C457] bg-[#0a111e]/92 px-3 py-2 text-center shadow-2xl">
+                                  <p className="font-display text-sm font-black italic text-[#F0C457]">
                                     POKAJAN! · {pk.lastCallBanner.winnerName}
                                   </p>
-                                  <p className="text-[11px] font-bold text-[#F6F3EC]">
+                                  <p className="text-[11px] font-bold text-[#41DFB3]">
                                     {pk.lastCallBanner.yakuName} · +{pk.lastCallBanner.totalScore} Koin
                                   </p>
                                 </div>
                               ) : null}
 
-                              <div className="grid w-full grid-cols-[88px_1fr_88px] items-center gap-2.5">
-                                <button
-                                  type="button"
-                                  disabled={
-                                    actionBusy ||
-                                    !isMyPokajanTurn ||
-                                    pk.turnPhase !== "WAIT_DRAW"
-                                  }
-                                  onClick={() =>
-                                    runAction({ type: "pokajan_draw" })
-                                  }
-                                  className={`flex aspect-[5/7] flex-col items-center justify-center rounded-xl border-2 text-center transition-all ${
-                                    isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
-                                      ? "animate-pulse border-[#F0C457] bg-[#1a2744] text-[#F0C457] shadow-[0_0_20px_rgba(240,196,87,0.4)] hover:scale-[1.03]"
-                                      : "border-white/20 bg-[#121a2d] text-[#9CA8C2] opacity-80"
-                                  }`}
-                                >
-                                  <span className="font-display text-xs font-black">
-                                    DEK
+                              <div className="grid w-full grid-cols-[74px_1fr_74px] items-center gap-3 rounded-full border-2 border-[#b9e060]/55 bg-black/30 px-5 py-3 shadow-inner">
+                                <div className="flex flex-col items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      actionBusy ||
+                                      !isMyPokajanTurn ||
+                                      pk.turnPhase !== "WAIT_DRAW"
+                                    }
+                                    onClick={() =>
+                                      runAction({ type: "pokajan_draw" })
+                                    }
+                                    className={`flex h-20 w-14 flex-col items-center justify-center rounded-lg border-2 text-center transition-all ${
+                                      isMyPokajanTurn &&
+                                      pk.turnPhase === "WAIT_DRAW"
+                                        ? "animate-bounce border-[#F0C457] bg-gradient-to-br from-[#32b9ff] to-[#074f9c] text-white shadow-[0_0_20px_rgba(240,196,87,0.85)]"
+                                        : "border-white/85 bg-gradient-to-br from-[#2fb5ff] to-[#0959ad] text-white opacity-90"
+                                    }`}
+                                  >
+                                    <span className="font-display text-[10px] font-black italic leading-tight [transform:rotate(-10deg)]">
+                                      POKA
+                                      <br />
+                                      JAN!
+                                    </span>
+                                  </button>
+                                  <span className="text-[11px] font-black text-[#F6F3EC] drop-shadow">
+                                    Sisa {pk.deckCount}
                                   </span>
-                                  <span className="mt-1 font-mono text-sm font-black">
-                                    {pk.deckCount}
-                                  </span>
-                                  <span className="mt-0.5 text-[9px] font-bold uppercase">
-                                    {isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
-                                      ? "Tarik"
-                                      : "Sisa"}
-                                  </span>
-                                </button>
-
-                                <div className="space-y-1">
-                                  <p className="text-center text-[10px] font-black uppercase tracking-wider text-[#F0C457]">
-                                    4 Series Aktif
-                                  </p>
-                                  <div className="grid grid-cols-1 gap-1">
-                                    {pk.seriesList.map((sr, i) => (
-                                      <div
-                                        key={sr}
-                                        className="truncate rounded-md bg-[#161f36] px-2 py-0.5 text-[10px] font-bold text-[#F6F3EC] ring-1 ring-white/10"
-                                      >
-                                        {i + 1}. {sr}
-                                      </div>
-                                    ))}
-                                  </div>
                                 </div>
 
-                                <div className="flex aspect-[5/7] flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-[#41DFB3]/70 bg-[#161f36] p-1 text-center">
-                                  <span className="w-full rounded bg-[#41DFB3] py-0.5 text-[8px] font-black uppercase text-[#091512]">
-                                    Bonus +100
-                                  </span>
-                                  {pk.bonusCharacter.imageUrl ? (
-                                    <img
-                                      src={pk.bonusCharacter.imageUrl}
-                                      alt={pk.bonusCharacter.name}
-                                      className="h-12 w-full rounded object-cover"
-                                    />
-                                  ) : (
-                                    <span className="font-display text-lg font-black text-[#41DFB3]">
-                                      {pk.bonusCharacter.kanjiMark}
+                                <div className="space-y-1">
+                                  {pk.seriesList.map((sr, i) => (
+                                    <div
+                                      key={sr}
+                                      className="flex items-center justify-between gap-2 rounded bg-black/35 px-2.5 py-0.5 text-[10px] font-extrabold text-[#F6F3EC]"
+                                    >
+                                      <span className="truncate">{sr}</span>
+                                      <span className="text-[#F0C457]">
+                                        S{i + 1}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="flex flex-col items-center gap-1">
+                                  <div
+                                    title={`Bonus Card: ${pk.bonusCharacter.name} (+100)`}
+                                    className="relative h-20 w-14 overflow-hidden rounded-lg border-2 border-white bg-white shadow-lg"
+                                  >
+                                    {pk.bonusCharacter.imageUrl ? (
+                                      <img
+                                        src={pk.bonusCharacter.imageUrl}
+                                        alt={pk.bonusCharacter.name}
+                                        className="h-full w-full object-cover object-top"
+                                      />
+                                    ) : (
+                                      <div className="flex h-full w-full items-center justify-center bg-[#161f36] font-display text-lg font-black text-[#41DFB3]">
+                                        {pk.bonusCharacter.kanjiMark}
+                                      </div>
+                                    )}
+                                    <span className="absolute left-0.5 top-0.5 rounded bg-white/90 px-1 text-[8px] font-black text-[#161f36]">
+                                      +100
                                     </span>
-                                  )}
-                                  <span className="w-full truncate text-[9px] font-extrabold text-[#F6F3EC]">
-                                    {pk.bonusCharacter.name}
+                                  </div>
+                                  <span className="text-[9px] font-black tracking-widest text-[#a8d994]">
+                                    BONUS
                                   </span>
                                 </div>
                               </div>
+
+                              {pk.lastDiscard ? (
+                                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0a101c]/85 px-3 py-1 text-[11px] font-bold text-[#F6F3EC]">
+                                  <span>
+                                    Buangan: {pk.lastDiscard.card.name}
+                                  </span>
+                                </div>
+                              ) : null}
                             </div>
 
-                            <div>
+                            <div className="flex items-center justify-between gap-2 min-[600px]:justify-end">
                               {rightSeat
-                                ? renderOpponentSeat(
+                                ? renderCardBacks(rightSeat.handCount, "right")
+                                : null}
+                              {rightSeat
+                                ? renderFloatingBadge(
                                     rightSeat,
                                     (myIdx + 3) % 4,
-                                    "w-full"
+                                    true
                                   )
                                 : null}
                             </div>
                           </div>
 
-                          <div className="rounded-2xl border border-white/15 bg-[#0d111c]/90 p-2.5 backdrop-blur-md">
-                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-[#F0C457]/18 px-2.5 py-0.5 font-mono text-xs font-black text-[#F0C457]">
-                                  {bottomSeat?.coins ?? 1000} Koin
-                                </span>
-                                <span className="text-xs font-bold text-[#C4CADB]">
-                                  {pk.canRon
-                                    ? `Peluang Ron! ${pk.lastDiscard?.card.name} (${activeYaku?.yakuName ?? ""})`
-                                    : isMyPokajanTurn && pk.turnPhase === "WAIT_DRAW"
-                                      ? "Giliranmu: klik Dek untuk tarik 1 kartu"
-                                      : isMyPokajanTurn && pk.turnPhase === "WAIT_DISCARD"
-                                        ? "Giliranmu: klik 1 kartu untuk dibuang"
-                                        : `Menunggu ${pk.seats[pk.activeSeatIndex]?.nickname ?? "pemain lain"}`}
-                                </span>
-                              </div>
+                          {/* Bottom: Floating My Badge + Full-Art Hand Directly on Felt + Call Buttons */}
+                          <div className="relative z-10 flex flex-wrap items-end justify-between gap-3 pb-1">
+                            {bottomSeat
+                              ? renderFloatingBadge(
+                                  bottomSeat,
+                                  myIdx,
+                                  false,
+                                  false
+                                )
+                              : null}
 
-                              <div className="flex items-center gap-2">
-                                {canCallPokajan ? (
-                                  <button
-                                    type="button"
-                                    disabled={actionBusy}
-                                    onClick={() =>
-                                      runAction({ type: "pokajan_call" })
-                                    }
-                                    className="min-h-[38px] animate-pulse rounded-xl bg-[#41DFB3] px-4 text-xs font-black text-[#091512] shadow-[0_0_20px_rgba(65,223,179,0.55)] hover:bg-[#5ce8c2]"
-                                  >
-                                    POKAJAN! · {activeYaku?.totalScore ?? 0}
-                                  </button>
-                                ) : null}
-                                {pk.canRon ? (
-                                  <button
-                                    type="button"
-                                    disabled={actionBusy}
-                                    onClick={() =>
-                                      runAction({ type: "pokajan_pass" })
-                                    }
-                                    className="min-h-[38px] rounded-xl bg-white/10 px-3 text-xs font-bold text-[#F6F3EC] hover:bg-white/20"
-                                  >
-                                    Lewati
-                                  </button>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            <div className="flex gap-2 overflow-x-auto pb-1">
+                            <div className="flex max-w-full flex-1 items-end justify-center gap-1 overflow-x-auto px-2 py-2">
                               {pk.myHand.map((card) => {
                                 const cStyle = POKAJAN_COLOR_STYLES[card.color];
                                 const canDiscard =
@@ -3464,6 +3528,7 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                   !actionBusy;
                                 const isBonus =
                                   card.characterId === pk.bonusCharacter.id;
+                                const isGlow = glowUidSet.has(card.uid);
                                 return (
                                   <button
                                     key={card.uid}
@@ -3475,46 +3540,70 @@ export default function LiveRoomClient({ code }: { code: string }) {
                                         cardUid: card.uid,
                                       })
                                     }
-                                    className={`group relative flex w-[84px] shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-[#161f36] text-left transition-all sm:w-[94px] ${
-                                      canDiscard
-                                        ? "cursor-pointer border-[#F0C457]/60 hover:-translate-y-1.5 hover:border-[#F0C457]"
-                                        : "cursor-default border-white/15"
+                                    className={`group relative h-[116px] w-[82px] shrink-0 overflow-hidden rounded-lg border-[3px] bg-white text-left shadow-xl transition-all sm:h-[126px] sm:w-[90px] ${
+                                      isGlow
+                                        ? "border-[#ffe866] shadow-[0_0_18px_rgba(255,232,102,0.9)]"
+                                        : canDiscard
+                                          ? "cursor-pointer border-white hover:-translate-y-2.5 hover:border-[#F0C457]"
+                                          : "cursor-default border-white"
                                     }`}
                                   >
-                                    <div className="relative aspect-[5/6] w-full overflow-hidden bg-[#0D111C]">
-                                      {card.imageUrl ? (
-                                        <img
-                                          src={card.imageUrl}
-                                          alt={card.name}
-                                          className="h-full w-full object-cover object-top"
-                                        />
-                                      ) : (
-                                        <div className="flex h-full w-full items-center justify-center font-display text-2xl font-black text-[#F0C457]">
-                                          {card.kanjiMark}
-                                        </div>
-                                      )}
-                                      <span
-                                        className={`absolute left-1 top-1 rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${cStyle.badge}`}
-                                      >
-                                        {cStyle.label}
+                                    {card.imageUrl ? (
+                                      <img
+                                        src={card.imageUrl}
+                                        alt={card.name}
+                                        className="h-full w-full object-cover object-top"
+                                      />
+                                    ) : (
+                                      <div className="flex h-full w-full items-center justify-center bg-[#161f36] font-display text-2xl font-black text-[#F0C457]">
+                                        {card.kanjiMark}
+                                      </div>
+                                    )}
+                                    <span
+                                      className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[8px] font-black uppercase ${cStyle.badge}`}
+                                    >
+                                      {cStyle.label}
+                                    </span>
+                                    {isBonus ? (
+                                      <span className="absolute right-1 top-1 rounded bg-[#0D111C]/90 px-1 py-0.5 text-[8px] font-black text-[#41DFB3] ring-1 ring-[#41DFB3]/70">
+                                        +100
                                       </span>
-                                      {isBonus ? (
-                                        <span className="absolute right-1 top-1 rounded bg-[#0D111C]/90 px-1 py-0.5 text-[8px] font-black text-[#41DFB3] ring-1 ring-[#41DFB3]/70">
-                                          +100
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                    <div className="p-1.5">
-                                      <p className="truncate text-[10px] font-extrabold text-[#F6F3EC]">
+                                    ) : null}
+                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-white/95 via-white/85 to-transparent px-1.5 pb-1 pt-3">
+                                      <p className="truncate text-[9px] font-black text-[#16243d]">
                                         {card.name}
-                                      </p>
-                                      <p className="truncate text-[9px] font-semibold text-[#9CA8C2]">
-                                        {card.series}
                                       </p>
                                     </div>
                                   </button>
                                 );
                               })}
+                            </div>
+
+                            <div className="flex flex-col items-end gap-1.5">
+                              {canCallPokajan ? (
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() =>
+                                    runAction({ type: "pokajan_call" })
+                                  }
+                                  className="min-h-[40px] animate-pulse rounded-xl border-2 border-white bg-gradient-to-r from-[#ffe259] to-[#ffa726] px-4 text-sm font-black italic text-[#261200] shadow-[0_0_24px_rgba(255,214,70,0.85)]"
+                                >
+                                  POKAJAN! · {activeYaku?.totalScore ?? 0}
+                                </button>
+                              ) : null}
+                              {pk.canRon ? (
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() =>
+                                    runAction({ type: "pokajan_pass" })
+                                  }
+                                  className="min-h-[34px] rounded-full border border-white/40 bg-[#0d111c]/85 px-3 text-xs font-bold text-white hover:bg-white/20"
+                                >
+                                  Lewati
+                                </button>
+                              ) : null}
                             </div>
                           </div>
                         </div>

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   ensureExtraTables,
+  getCachedDbCharacters,
   getSql,
   mapDbCharacter,
   recordCharacterOutcome,
@@ -16,9 +17,12 @@ import {
 import {
   buildPokajanDeck,
   chooseBotDiscard,
+  compactPokajanState,
   evaluatePokajanHand,
+  hydratePokajanState,
   type PokajanRoomState,
   type PokajanYakuResult,
+  type StoredPokajanState,
 } from "@/lib/pokajan-engine";
 import { applyCharacterSolveToProfileConfig } from "@/lib/progression";
 import { syncTournamentRoomFinished } from "@/lib/tournament-engine";
@@ -51,7 +55,7 @@ interface RoomSettings {
   tabooWords?: string[];
   gameMode?: RoomGameMode;
   pokajanPresetId?: string;
-  pokajan?: PokajanRoomState;
+  pokajan?: StoredPokajanState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -571,8 +575,7 @@ export async function POST(
             ? { [responderPlayerId]: firstGuesser.id }
             : {};
         } else if (gameMode === "pokajan") {
-          const charRows = (await sql`SELECT * FROM characters`) as DbCharacterRow[];
-          const allChars = charRows.map(mapDbCharacter);
+          const allChars = await getCachedDbCharacters();
           const built = buildPokajanDeck(allChars, pokajanPresetId);
           if (built.deck.length < 28) {
             return NextResponse.json(
@@ -623,7 +626,7 @@ export async function POST(
             partyFinish,
             gameMode: "pokajan",
             pokajanPresetId,
-            pokajan: pokajanState,
+            pokajan: compactPokajanState(pokajanState),
             allowedCategories: effectiveCategories,
             allowedCharacterIds: effectiveCustomPack,
             tabooMode: false,
@@ -2162,7 +2165,14 @@ export async function POST(
             { status: 409 }
           );
         }
-        const pk: PokajanRoomState = structuredClone(settings.pokajan);
+        const hydratedPk = hydratePokajanState(settings.pokajan);
+        if (!hydratedPk) {
+          return NextResponse.json(
+            { error: "State Pokajan tidak valid." },
+            { status: 409 }
+          );
+        }
+        const pk: PokajanRoomState = structuredClone(hydratedPk);
         const mySeatIdx = pk.seats.findIndex(
           (s) => !s.isBot && s.seatId === me.id
         );
@@ -2301,7 +2311,7 @@ export async function POST(
 
         const nextSettings: RoomSettings = {
           ...settings,
-          pokajan: pk,
+          pokajan: compactPokajanState(pk),
         };
         const activeSeat = pk.seats[pk.activeSeatIndex];
         const nextActiveTurnPlayerId =

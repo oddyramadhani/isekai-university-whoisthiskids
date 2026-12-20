@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   buildPokajanDeck,
   chooseBotDiscard,
+  compactPokajanState,
   evaluatePokajanHand,
+  hydratePokajanState,
   type PokajanCard,
+  type PokajanRoomState,
 } from "./pokajan-engine.ts";
 import type { PreviewCharacter } from "../data/preview-data.ts";
 
@@ -90,4 +93,63 @@ test("chooseBotDiscard discards isolated card", () => {
     isolated,
   ];
   assert.equal(chooseBotDiscard(hand).uid, "iso");
+});
+
+test("compactPokajanState shrinks JSON payload by >70% and hydrates losslessly", () => {
+  const sampleChars: PreviewCharacter[] = [];
+  const seriesNames = [
+    "Genshin Impact",
+    "Honkai: Star Rail",
+    "Blue Archive",
+    "Fate/Grand Order",
+  ];
+  for (const s of seriesNames) {
+    for (let i = 1; i <= 4; i++) {
+      sampleChars.push({
+        id: `ani-${s.slice(0, 3)}-${i}`,
+        name: `${s} Character ${i}`,
+        aliases: [],
+        origin: s,
+        mediaType: "Game",
+        category: "game-anime",
+        categoryLabel: "Game Anime Style",
+        kanjiMark: "星",
+        traits: [],
+        factSheet: "",
+        crestTone: "#F0C457",
+        previewRating: 92,
+        imageUrl: `https://s4.anilist.co/file/anilistcdn/character/large/b1000${i}-sampleportrait.png`,
+      });
+    }
+  }
+  const built = buildPokajanDeck(sampleChars, "gacha");
+  const fullState: PokajanRoomState = {
+    presetId: "gacha",
+    seriesList: built.seriesList,
+    bonusCharacter: built.bonusCharacter,
+    deck: built.deck.slice(28),
+    seats: [0, 1, 2, 3].map((idx) => ({
+      seatId: `p_${idx}`,
+      nickname: `Player ${idx}`,
+      isBot: idx > 0,
+      coins: 1000,
+      hand: built.deck.slice(idx * 7, (idx + 1) * 7),
+      discards: [],
+    })),
+    activeSeatIndex: 0,
+    turnPhase: "WAIT_DRAW",
+    lastDiscard: null,
+    ronEligibleSeatIds: [],
+    lastCallBanner: null,
+  };
+
+  const fullBytes = JSON.stringify(fullState).length;
+  const compact = compactPokajanState(fullState);
+  const compactBytes = JSON.stringify(compact).length;
+  assert.ok(
+    compactBytes < fullBytes * 0.3,
+    `Expected compact (${compactBytes}B) < 30% of full (${fullBytes}B)`
+  );
+  const hydrated = hydratePokajanState(compact);
+  assert.deepEqual(hydrated, fullState);
 });
