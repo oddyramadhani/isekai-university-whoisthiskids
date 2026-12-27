@@ -864,21 +864,24 @@ export function HowToPlayModal({
       onClick={onClose}
     >
       <div
-        className="panel-elevated flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl ring-1 ring-white/14"
+        className="hud-panel esports-chamfer flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283248] px-5 py-4 sm:px-6">
           <div>
+            <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
+              TACTICAL BRIEFING // FIELD MANUAL
+            </p>
             <h2
               id="tutorial-modal-title"
-              className="font-display text-lg font-extrabold text-[#F6F3EC] sm:text-xl"
+              className="font-display text-lg uppercase tracking-wide text-[#F2F5FA] sm:text-xl"
             >
               Panduan Bermain{" "}
-              <span className="text-[#F0C457]">Isekai University</span>
+              <span className="text-[#FFC83B]">Isekai University</span>
             </h2>
-            <p className="text-xs text-[#C4CADB]">
-              Klik angka sorotan di gambar atau penjelasan untuk melihat fungsi tiap bagian.
+            <p className="text-xs text-[#9BA7C2]">
+              Klik angka sorotan di diagram atau panel kanan untuk mempelajari mekanik tiap fase.
             </p>
           </div>
 
@@ -887,16 +890,16 @@ export function HowToPlayModal({
             <div
               role="group"
               aria-label="Pilih tampilan panduan"
-              className="inline-flex rounded-full bg-[var(--bg-canvas)] p-1 ring-1 ring-white/12"
+              className="inline-flex rounded-sm border border-[#283248] bg-[#0B0C10] p-1"
             >
               <button
                 type="button"
                 aria-pressed={deviceView === "desktop"}
                 onClick={() => setDeviceView("desktop")}
-                className={`min-h-[34px] rounded-full px-3 text-xs transition-colors ${
+                className={`min-h-[36px] rounded-sm px-3 font-mono text-xs font-extrabold uppercase transition-colors ${
                   deviceView === "desktop"
-                    ? "bg-[#F0C457] font-black text-[#0D111C]"
-                    : "font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#2979FF] text-white"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
                 Desktop
@@ -905,10 +908,10 @@ export function HowToPlayModal({
                 type="button"
                 aria-pressed={deviceView === "mobile"}
                 onClick={() => setDeviceView("mobile")}
-                className={`min-h-[34px] rounded-full px-3 text-xs transition-colors ${
+                className={`min-h-[36px] rounded-sm px-3 font-mono text-xs font-extrabold uppercase transition-colors ${
                   deviceView === "mobile"
-                    ? "bg-[#F0C457] font-black text-[#0D111C]"
-                    : "font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#2979FF] text-white"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
                 HP
@@ -919,7 +922,7 @@ export function HowToPlayModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup panduan"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#0B0C10] text-[#F2F5FA] transition-colors hover:border-[#FF3355] hover:bg-[#FF3355] hover:text-white"
             >
               <CrossSealIcon className="h-4 w-4" />
             </button>
@@ -930,7 +933,7 @@ export function HowToPlayModal({
         <div
           role="tablist"
           aria-label="Tahap permainan"
-          className="flex flex-wrap gap-1.5 border-b border-white/8 bg-[var(--bg-canvas)]/55 px-5 py-2.5 sm:px-6"
+          className="flex flex-wrap gap-1.5 border-b border-[#283248] bg-[#0B0C10]/80 px-5 py-2.5 sm:px-6"
         >
           {STEPS.map((item, idx) => {
             const activeTab = idx === step;
@@ -941,10 +944,10 @@ export function HowToPlayModal({
                 role="tab"
                 aria-selected={activeTab}
                 onClick={() => goStep(idx as TutorialStepIndex)}
-                className={`min-h-[36px] rounded-full px-3.5 text-xs transition-colors ${
+                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
                   activeTab
-                    ? "bg-[#41DFB3] font-black text-[#091512]"
-                    : "bg-white/6 font-bold text-[#C4CADB] hover:bg-white/12 hover:text-[#F6F3EC]"
+                    ? "bg-[#2979FF] text-white"
+                    : "border border-[#242D40] bg-[#13161F] text-[#9BA7C2] hover:border-[#2979FF]/50 hover:text-[#F2F5FA]"
                 }`}
               >
                 {item.label}
@@ -955,7 +958,7 @@ export function HowToPlayModal({
 
         {/* Body: Annotated Illustration Left + Numbered Callouts Right */}
         <div className="grid flex-1 items-center gap-6 overflow-y-auto p-5 sm:p-6 lg:grid-cols-12">
-          <div className="flex flex-col items-center justify-center rounded-2xl bg-[var(--bg-canvas)]/75 p-3 ring-1 ring-white/8 sm:p-4 lg:col-span-7">
+          <div className="flex flex-col items-center justify-center rounded-sm border border-[#283248] bg-[#0B0C10]/90 p-3 sm:p-4 lg:col-span-7">
             {deviceView === "desktop" ? (
               <DesktopIllustration
                 step={step}
@@ -973,10 +976,10 @@ export function HowToPlayModal({
 
           <div className="space-y-4 lg:col-span-5">
             <div>
-              <h3 className="font-display text-xl font-extrabold text-[#F6F3EC]">
+              <h3 className="font-display text-xl uppercase tracking-wide text-[#F2F5FA]">
                 {current.heading}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#C4CADB]">
+              <p className="mt-1 text-xs leading-relaxed text-[#9BA7C2]">
                 {current.subtitle}
               </p>
             </div>
@@ -990,26 +993,26 @@ export function HowToPlayModal({
                       type="button"
                       onClick={() => setFocusedPin(c.num)}
                       onMouseEnter={() => setFocusedPin(c.num)}
-                      className={`flex w-full items-start gap-3 rounded-2xl p-3.5 text-left transition-all ${
+                      className={`flex w-full items-start gap-3 rounded-sm border p-3.5 text-left transition-all ${
                         isSelected
-                          ? "bg-[#F0C457]/14 ring-1 ring-[#F0C457]/60"
-                          : "bg-[var(--bg-canvas)]/70 ring-1 ring-white/8 hover:ring-white/25"
+                          ? "border-[#FFC83B] bg-[#FFC83B]/12"
+                          : "border-[#242D40] bg-[#0B0C10] hover:border-[#2979FF]/50"
                       }`}
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-xs font-black ${
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-black ${
                           isSelected
-                            ? "bg-[#F0C457] text-[#0D111C]"
-                            : "bg-white/10 text-[#F0C457]"
+                            ? "bg-[#FFC83B] text-[#0B0C10]"
+                            : "border border-[#283248] bg-[#13161F] text-[#FFC83B]"
                         }`}
                       >
-                        {c.num}
+                        0{c.num}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                        <p className="font-display text-sm uppercase tracking-wide text-[#F2F5FA]">
                           {c.title}
                         </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#C4CADB]">
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#9BA7C2]">
                           {c.desc}
                         </p>
                       </div>
@@ -1022,25 +1025,25 @@ export function HowToPlayModal({
         </div>
 
         {/* Footer Prev / Next Controls */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 sm:px-6">
+        <div className="flex items-center justify-between gap-3 border-t border-[#283248] bg-[#0B0C10]/85 px-5 py-3.5 sm:px-6">
           <button
             type="button"
             disabled={step === 0}
             onClick={() => goStep((step - 1) as TutorialStepIndex)}
-            className="min-h-[42px] rounded-full bg-white/8 px-5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/12 transition-colors hover:bg-white/16 disabled:opacity-35"
+            className="esports-chamfer-sm min-h-[44px] border border-[#283248] bg-[#13161F] px-5 font-mono text-xs font-bold uppercase text-[#F2F5FA] transition-colors hover:border-[#2979FF] disabled:opacity-35"
           >
             Sebelumnya
           </button>
 
-          <span className="text-xs font-bold tabular-nums text-[#9CA8C2]">
-            {step + 1} / {STEPS.length}
+          <span className="font-mono text-xs font-bold tabular-nums text-[#9BA7C2]">
+            0{step + 1} // 0{STEPS.length}
           </span>
 
           {step < STEPS.length - 1 ? (
             <button
               type="button"
               onClick={() => goStep((step + 1) as TutorialStepIndex)}
-              className="min-h-[42px] rounded-full bg-[#F0C457] px-6 text-xs font-black text-[#0D111C] transition-colors hover:bg-[#f7d57b]"
+              className="esports-chamfer-sm min-h-[44px] bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
             >
               Lanjut
             </button>
@@ -1048,9 +1051,9 @@ export function HowToPlayModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-full bg-[#41DFB3] px-6 text-xs font-black text-[#091512] transition-colors hover:brightness-110"
+              className="esports-chamfer-sm min-h-[44px] bg-[#18E299] px-6 font-mono text-xs font-black uppercase tracking-wider text-[#071510] transition-colors hover:bg-[#34F0AC]"
             >
-              Mengerti, Ayo Main
+              Siap Bertanding
             </button>
           )}
         </div>

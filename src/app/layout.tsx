@@ -1,25 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, M_PLUS_Rounded_1c } from "next/font/google";
+import { Chakra_Petch, JetBrains_Mono, Russo_One } from "next/font/google";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
+const russoOne = Russo_One({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["400"],
   variable: "--font-display",
   display: "swap",
 });
 
-const mPlusRounded = M_PLUS_Rounded_1c({
+const chakraPetch = Chakra_Petch({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "700", "800"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Isekai University - Who is this kids??",
+  title: "Isekai University // Tactical Deduction & Tournament Arena",
   description:
-    "Game multiplayer meja kartu tebak karakter rahasia bertema anime, game anime style, streamer/VTuber, meme anime, dan kultur Jepang.",
+    "Arena deduksi kartu karakter rahasia & turnamen bracket 1v1 real-time bertema Anime, Game, dan VTuber.",
 };
 
 export const viewport: Viewport = {
@@ -35,9 +42,9 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${bricolage.variable} ${mPlusRounded.variable}`}
+      className={`${russoOne.variable} ${chakraPetch.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#0D111C] text-[#F4EFE6] antialiased">
+      <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
         {children}
       </body>
     </html>

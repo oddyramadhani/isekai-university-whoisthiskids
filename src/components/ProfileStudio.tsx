@@ -54,44 +54,44 @@ export const PROFILE_BANNERS: {
 }[] = [
   {
     id: "midnight-torii",
-    label: "Midnight Torii",
+    label: "Cobalt Broadcast",
     background:
-      "radial-gradient(circle at 82% 24%, rgba(240,196,87,0.34), transparent 52%), linear-gradient(135deg, #162244 0%, #243766 55%, #11182E 100%)",
+      "radial-gradient(circle at 82% 24%, rgba(41,121,255,0.38), transparent 54%), linear-gradient(135deg, #0D1528 0%, #16284C 55%, #0B0C10 100%)",
   },
   {
     id: "sakura-night",
-    label: "Sakura Night",
+    label: "Crimson Polarity",
     background:
-      "radial-gradient(circle at 80% 30%, rgba(242,143,176,0.38), transparent 52%), linear-gradient(135deg, #2B172B 0%, #482346 55%, #19101E 100%)",
+      "radial-gradient(circle at 80% 30%, rgba(255,51,85,0.36), transparent 54%), linear-gradient(135deg, #260E18 0%, #421526 55%, #0D0B10 100%)",
   },
   {
     id: "mint-shibuya",
-    label: "Mint Cyber",
+    label: "Emerald Telemetry",
     background:
-      "radial-gradient(circle at 78% 26%, rgba(65,223,179,0.34), transparent 52%), linear-gradient(135deg, #0E2B2B 0%, #174948 55%, #0D1B22 100%)",
+      "radial-gradient(circle at 78% 26%, rgba(24,226,153,0.32), transparent 54%), linear-gradient(135deg, #0B2220 0%, #123D37 55%, #0B0E12 100%)",
   },
   {
     id: "crimson-duel",
-    label: "Crimson Shrine",
+    label: "VCT Stage Red",
     background:
-      "radial-gradient(circle at 82% 28%, rgba(242,109,125,0.38), transparent 52%), linear-gradient(135deg, #33131C 0%, #592030 55%, #1D0F16 100%)",
+      "radial-gradient(circle at 82% 28%, rgba(255,51,85,0.42), transparent 52%), linear-gradient(135deg, #2B0D14 0%, #521623 55%, #120A0E 100%)",
   },
   {
     id: "amber-archive",
-    label: "Golden Archive",
+    label: "Grand Final Gold",
     background:
-      "radial-gradient(circle at 80% 28%, rgba(240,196,87,0.4), transparent 54%), linear-gradient(135deg, #2F2411 0%, #523D1B 55%, #1B150C 100%)",
+      "radial-gradient(circle at 80% 28%, rgba(255,200,59,0.36), transparent 54%), linear-gradient(135deg, #261E0E 0%, #463514 55%, #120F0A 100%)",
   },
   ...STREAK_BANNERS,
 ];
 
 export const PROFILE_ACCENTS: { label: string; hex: string }[] = [
-  { label: "Gold", hex: "#F0C457" },
-  { label: "Mint", hex: "#41DFB3" },
-  { label: "Sakura", hex: "#F28FB0" },
-  { label: "Sky", hex: "#68B5F0" },
-  { label: "Crimson", hex: "#F26D7D" },
-  { label: "Lavender", hex: "#B39DF2" },
+  { label: "Cobalt", hex: "#2979FF" },
+  { label: "Emerald", hex: "#18E299" },
+  { label: "Crimson", hex: "#FF3355" },
+  { label: "Amber", hex: "#FFC83B" },
+  { label: "Sky", hex: "#38BDF8" },
+  { label: "Violet", hex: "#A855F7" },
 ];
 
 export const DEFAULT_PROFILE_CONFIG: UserProfileConfig = {
@@ -251,12 +251,12 @@ export function UserProfileCard({
   return (
     <article
       id={id}
-      className="panel-soft flex h-full scroll-mt-24 flex-col overflow-hidden rounded-3xl ring-1 ring-white/8"
+      className="hud-panel esports-chamfer flex h-full scroll-mt-24 flex-col overflow-hidden"
     >
-      {/* Slim Banner Top (with dark bottom blend) */}
+      {/* Slim Tactical Banner Top */}
       <div
         style={{ background: banner.background }}
-        className="relative h-24 w-full shrink-0 overflow-hidden"
+        className="relative h-24 w-full shrink-0 overflow-hidden border-b border-[#283248]"
       >
         {safeBannerUrl && !bannerImgFailed ? (
           <img
@@ -271,14 +271,17 @@ export function UserProfileCard({
         ) : null}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-[var(--bg-surface)]/30 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13161F] via-[#13161F]/35 to-transparent"
         />
+        <span className="pointer-events-none absolute right-3 top-2.5 rounded-sm border border-white/15 bg-[#0B0C10]/75 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-[#9BA7C2]">
+          PLAYER CARD
+        </span>
       </div>
 
-      {/* osu!-Style Body: Clickable PFP & Name open full profile directly (no separate Profil button) */}
+      {/* Tactical Player Body */}
       <div className="relative z-10 flex flex-1 flex-col justify-between px-5 pb-5">
         <div>
-          <div className="-mt-10 flex items-end gap-3.5">
+          <div className="-mt-9 flex items-end gap-3.5">
             {onOpenProfilePage ? (
               <button
                 type="button"
@@ -286,10 +289,10 @@ export function UserProfileCard({
                 title={`Lihat profil ${displayName}`}
                 aria-label={`Buka profil ${displayName}`}
                 style={{
-                  borderColor: "var(--bg-surface)",
+                  borderColor: "#283248",
                   color: config.accentColor,
                 }}
-                className="group relative flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-2xl font-extrabold shadow-xl transition-transform duration-200 hover:scale-105 hover:ring-2 hover:ring-[#F0C457]"
+                className="group relative flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-2xl shadow-xl transition-transform duration-150 hover:scale-105 hover:border-[#2979FF]"
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -304,17 +307,17 @@ export function UserProfileCard({
                 ) : (
                   sigil.kanji
                 )}
-                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                  <UserProfileIcon className="h-5 w-5 text-[#F0C457]" />
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                  <UserProfileIcon className="h-5 w-5 text-[#2979FF]" />
                 </span>
               </button>
             ) : (
               <span
                 style={{
-                  borderColor: "var(--bg-surface)",
+                  borderColor: "#283248",
                   color: config.accentColor,
                 }}
-                className="flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-2xl font-extrabold shadow-xl"
+                className="flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-2xl shadow-xl"
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -332,17 +335,17 @@ export function UserProfileCard({
               </span>
             )}
 
-            <div className="min-w-0 pb-1">
+            <div className="min-w-0 pb-0.5">
               {onOpenProfilePage ? (
                 <button
                   type="button"
                   onClick={onOpenProfilePage}
-                  className="block max-w-full truncate font-display text-lg font-extrabold text-[#FFFFFF] transition-colors hover:text-[#F0C457]"
+                  className="block max-w-full truncate font-display text-lg uppercase tracking-wide text-[#F2F5FA] transition-colors hover:text-[#68A3FF]"
                 >
                   {displayName}
                 </button>
               ) : (
-                <h2 className="truncate font-display text-lg font-extrabold text-[#FFFFFF]">
+                <h2 className="truncate font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
                   {displayName}
                 </h2>
               )}
@@ -350,14 +353,14 @@ export function UserProfileCard({
                 <span
                   style={{
                     backgroundColor: config.accentColor,
-                    color: "#0D111C",
+                    color: "#0B0C10",
                   }}
-                  className="mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+                  className="mt-0.5 inline-block rounded-sm px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider"
                 >
                   {config.customTitle.trim()}
                 </span>
               ) : (
-                <p className="mt-0.5 text-[11px] font-semibold text-[#C4CADB]">
+                <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#9BA7C2]">
                   {discordConnected && discordLabel
                     ? discordLabel
                     : sigil.faculty}
@@ -367,11 +370,11 @@ export function UserProfileCard({
           </div>
 
           {showBio ? (
-            <div className="mt-3.5 text-xs leading-relaxed text-[#C4CADB]">
+            <div className="mt-3.5 text-xs leading-relaxed text-[#9BA7C2]">
               {config.bioBBCode.trim() ? (
                 <SafeBBCodeView text={config.bioBBCode} />
               ) : (
-                <p className="italic text-[#9CA8C2]">Belum ada bio profil.</p>
+                <p className="italic text-[#697796]">Belum ada bio profil.</p>
               )}
             </div>
           ) : null}
@@ -381,10 +384,10 @@ export function UserProfileCard({
               {oshiList.slice(0, 3).map((char) => (
                 <div
                   key={char.id}
-                  className="flex flex-col items-center gap-1.5 rounded-xl bg-[var(--bg-canvas)]/80 px-2 py-2.5 text-center ring-1 ring-white/8"
+                  className="flex flex-col items-center gap-1.5 rounded-sm border border-[#242D40] bg-[#0B0C10] px-2 py-2.5 text-center"
                 >
                   <CharacterThumb character={char} size="sm" />
-                  <span className="w-full truncate text-[11px] font-bold text-[#F6F3EC]">
+                  <span className="w-full truncate text-[11px] font-bold text-[#F2F5FA]">
                     {char.name}
                   </span>
                 </div>
@@ -394,20 +397,24 @@ export function UserProfileCard({
 
           {showStats ? (
             <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-xl bg-[var(--bg-canvas)]/75 py-2 ring-1 ring-white/8">
+              <div className="rounded-sm border border-[#242D40] bg-[#0B0C10] py-2">
                 <p
                   style={{ color: config.accentColor }}
-                  className="font-display text-sm font-extrabold tabular-nums"
+                  className="font-mono text-sm font-extrabold tabular-nums"
                 >
                   {wins}
                 </p>
-                <p className="text-[10px] text-[#C4CADB]">Menang</p>
-              </div>
-              <div className="rounded-xl bg-[var(--bg-canvas)]/75 py-2 ring-1 ring-white/8">
-                <p className="font-display text-sm font-extrabold tabular-nums text-[#F6F3EC]">
-                  {points} pt
+                <p className="font-mono text-[10px] uppercase text-[#9BA7C2]">
+                  WIN
                 </p>
-                <p className="text-[10px] text-[#C4CADB]">Poin</p>
+              </div>
+              <div className="rounded-sm border border-[#242D40] bg-[#0B0C10] py-2">
+                <p className="font-mono text-sm font-extrabold tabular-nums text-[#F2F5FA]">
+                  {points} PT
+                </p>
+                <p className="font-mono text-[10px] uppercase text-[#9BA7C2]">
+                  SCORE
+                </p>
               </div>
             </div>
           ) : null}
@@ -415,7 +422,7 @@ export function UserProfileCard({
 
         <div className="mt-4 space-y-3">
           {showTags && config.tags.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-white/8 pt-3.5">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#242D40] pt-3.5">
               {config.tags.map((tag) => (
                 <span
                   key={tag}
@@ -423,7 +430,7 @@ export function UserProfileCard({
                     borderColor: `${config.accentColor}66`,
                     color: config.accentColor,
                   }}
-                  className="rounded-full border bg-[var(--bg-canvas)]/80 px-2.5 py-0.5 text-[11px] font-bold"
+                  className="rounded-sm border bg-[#0B0C10] px-2 py-0.5 font-mono text-[10px] font-bold"
                 >
                   #{tag}
                 </span>
@@ -432,22 +439,22 @@ export function UserProfileCard({
           ) : null}
 
           {(!discordConnected && onToggleDiscord) || onOpenStudio ? (
-            <div className="flex flex-wrap items-center justify-center gap-2 border-t border-white/8 pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 border-t border-[#242D40] pt-3">
               {!discordConnected && onToggleDiscord ? (
                 <button
                   type="button"
                   onClick={onToggleDiscord}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/16 transition-colors hover:bg-[#41DFB3] hover:text-[#091512]"
+                  className="esports-chamfer-sm inline-flex min-h-[42px] items-center gap-1.5 border border-[#283248] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#18E299] hover:text-[#18E299]"
                 >
                   <DiscordMarkIcon className="h-3.5 w-3.5" />
-                  Login Discord
+                  Discord
                 </button>
               ) : null}
               {onOpenStudio ? (
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  className="esports-chamfer-sm inline-flex min-h-[42px] items-center gap-1.5 bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
                 >
                   <QuillNoteIcon className="h-3.5 w-3.5" />
                   Kustomisasi
@@ -640,28 +647,27 @@ export function ProfileStudioModal({
       onClick={onClose}
     >
       <div
-        className="panel-elevated flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl ring-1 ring-white/15"
+        className="hud-panel esports-chamfer flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283248] px-5 py-4 sm:px-6">
           <div>
             <h2
               id="profile-studio-title"
-              className="font-display text-xl font-extrabold text-[#F6F3EC] sm:text-2xl"
+              className="font-display text-xl uppercase tracking-wide text-[#F2F5FA] sm:text-2xl"
             >
-              Profile Studio <span className="text-[#F0C457]">Custom Card</span>
+              Profile Studio <span className="text-[#68A3FF]">// Tactical Card</span>
             </h2>
-            <p className="text-xs text-[#C4CADB]">
-              Rancang kartu profil unikmu (Visual Builder + BBCode Aman, bebas
-              XSS).
+            <p className="text-xs text-[#9BA7C2]">
+              Rancang kartu identitas kompetitifmu (Visual Builder + BBCode Aman).
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup Profile Studio"
-            className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] hover:bg-[#F0C457] hover:text-[#0D111C]"
+            className="esports-chamfer-sm flex min-h-[42px] min-w-[42px] items-center justify-center border border-[#283248] bg-[#0B0C10] text-[#F2F5FA] hover:border-[#FF3355] hover:bg-[#FF3355] hover:text-white"
           >
             <CrossSealIcon className="h-4 w-4" />
           </button>
@@ -1200,14 +1206,14 @@ export function ProfileStudioModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 sm:px-6">
-          <p className="text-xs text-[#C4CADB]">
+        <div className="flex items-center justify-between gap-3 border-t border-[#283248] bg-[#0B0C10]/80 px-5 py-3.5 sm:px-6">
+          <p className="text-xs text-[#9BA7C2]">
             Perubahan tampilan dan Oshi langsung tersimpan ke profilmu.
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+            className="esports-chamfer-sm min-h-[44px] bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
           >
             Simpan & Tutup
           </button>
@@ -1320,12 +1326,12 @@ export function UserProfileFullPage({
 
   return (
     <section>
-      {/* Unified Compact Profile Sheet (Banner + Header + Bio/Oshi + Minat/Stats fused seamlessly) */}
-      <article className="panel-soft overflow-hidden rounded-3xl ring-1 ring-white/8">
-        {/* Banner with Hover-Only Back (top-left) & Icon-Only Copy Link (top-right) */}
+      {/* Unified Tactical Profile Sheet */}
+      <article className="hud-panel esports-chamfer overflow-hidden">
+        {/* Banner with Always-Accessible Back (top-left) & Copy Link (top-right) */}
         <div
           style={{ background: banner.background }}
-          className="hover-zone relative h-48 w-full overflow-hidden sm:h-56"
+          className="relative h-48 w-full overflow-hidden border-b border-[#283248] sm:h-56"
         >
           {safeBannerUrl && !bannerImgFailed ? (
             <img
@@ -1340,18 +1346,18 @@ export function UserProfileFullPage({
           ) : null}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-[var(--bg-surface)]/35 to-black/20"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13161F] via-[#13161F]/40 to-black/25"
           />
 
-          <div className="hover-reveal absolute inset-x-4 top-4 z-10 flex items-center justify-between">
+          <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between">
             <button
               type="button"
               onClick={onBackHome}
               aria-label="Kembali ke Beranda"
               title="Kembali ke Beranda"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-[#F6F3EC] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/80"
+              className="esports-chamfer-sm flex h-11 w-11 items-center justify-center border border-[#283248] bg-[#0B0C10]/90 text-[#F2F5FA] backdrop-blur-md transition-colors hover:border-[#2979FF] hover:text-white"
             >
-              <ChevronLeftIcon className="h-4 w-4" />
+              <ChevronLeftIcon className="h-4 w-4 text-[#2979FF]" />
             </button>
 
             <button
@@ -1359,27 +1365,28 @@ export function UserProfileFullPage({
               onClick={handleCopyProfileLink}
               aria-label={copiedLink ? "Link profil tersalin" : `Salin link ${sharePath}`}
               title={copiedLink ? "Link tersalin" : `Salin link ${sharePath}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-[#41DFB3] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/80"
+              className="esports-chamfer-sm flex h-11 items-center gap-1.5 border border-[#283248] bg-[#0B0C10]/90 px-3 font-mono text-[11px] font-bold uppercase text-[#18E299] backdrop-blur-md transition-colors hover:border-[#18E299]"
             >
               {copiedLink ? (
                 <CheckSealIcon className="h-4 w-4" />
               ) : (
                 <CopyDocIcon className="h-4 w-4" />
               )}
+              <span>{copiedLink ? "COPIED" : "SHARE"}</span>
             </button>
           </div>
         </div>
 
-        {/* Overlapping Avatar + Name + Custom Title + Pencil-Only Edit Icon */}
+        {/* Overlapping Avatar + Name + Custom Title + Edit Action */}
         <div className="relative z-10 px-5 pb-5 sm:px-7">
           <div className="-mt-12 flex items-end justify-between gap-4">
             <div className="flex min-w-0 items-end gap-4">
               <div
                 style={{
-                  borderColor: "var(--bg-surface)",
+                  borderColor: "#283248",
                   color: config.accentColor,
                 }}
-                className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 bg-[#0B0F1A] font-display text-3xl font-extrabold shadow-xl"
+                className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-3xl shadow-xl"
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -1396,17 +1403,17 @@ export function UserProfileFullPage({
                 )}
               </div>
 
-              <div className="flex min-w-0 flex-wrap items-center gap-2.5 pb-1.5">
-                <h1 className="truncate font-display text-2xl font-extrabold text-[#F6F3EC] sm:text-3xl">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5 pb-1">
+                <h1 className="truncate font-display text-2xl uppercase tracking-wide text-[#F2F5FA] sm:text-3xl">
                   {displayName}
                 </h1>
                 {config.customTitle.trim() ? (
                   <span
                     style={{
                       backgroundColor: config.accentColor,
-                      color: "#0D111C",
+                      color: "#0B0C10",
                     }}
-                    className="rounded-full px-3 py-0.5 text-xs font-extrabold"
+                    className="rounded-sm px-2.5 py-0.5 font-mono text-xs font-black uppercase tracking-wider"
                   >
                     {config.customTitle.trim()}
                   </span>
@@ -1419,7 +1426,7 @@ export function UserProfileFullPage({
                 <button
                   type="button"
                   onClick={onToggleDiscord}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-[#41DFB3] hover:text-[#091512]"
+                  className="esports-chamfer-sm inline-flex min-h-[44px] items-center gap-1.5 border border-[#283248] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold uppercase text-[#F2F5FA] hover:border-[#18E299] hover:text-[#18E299]"
                 >
                   <DiscordMarkIcon className="h-3.5 w-3.5" />
                   Login Discord
@@ -1432,9 +1439,10 @@ export function UserProfileFullPage({
                   onClick={onOpenStudio}
                   aria-label="Edit Profile Studio"
                   title="Edit Profile Studio"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white/8 text-[#F0C457] ring-1 ring-white/14 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                  className="esports-chamfer-sm flex h-11 items-center gap-1.5 bg-[#2979FF] px-3.5 font-mono text-xs font-extrabold uppercase text-white transition-colors hover:bg-[#448AFF]"
                 >
                   <QuillNoteIcon className="h-4 w-4" />
+                  <span className="hidden sm:inline">Studio</span>
                 </button>
               ) : null}
             </div>

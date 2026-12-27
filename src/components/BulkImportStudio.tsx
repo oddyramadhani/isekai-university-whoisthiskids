@@ -11,6 +11,7 @@ import {
   ToriiCrestIcon,
 } from "./Icons";
 import { CharacterThumb } from "./StudentTarotCard";
+import { ThemeBackdrop } from "./ThemeBackdrop";
 
 interface StagedCharacter extends PreviewCharacter {
   externalId: string;
@@ -487,29 +488,31 @@ export default function BulkImportStudio({
   }
 
   return (
-    <div className="min-h-screen bg-[#0D111C] text-[#F6F3EC]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0D111C]/90 backdrop-blur-md">
+    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <ThemeBackdrop themeId="aizome" />
+
+      <header className="hud-header-bar sticky top-0 z-40">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/admin"
-            className="flex min-h-[44px] items-center gap-2.5 rounded-full pr-2"
+            className="flex min-h-[44px] items-center gap-2.5 pr-2"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F0C457] text-[#0D111C]">
+            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white">
               <ToriiCrestIcon className="h-5 w-5" />
             </span>
             <span>
-              <span className="block font-display text-base font-extrabold leading-tight">
+              <span className="block font-display text-base uppercase tracking-wide leading-tight text-[#F2F5FA]">
                 Bulk Import Studio
               </span>
-              <span className="block text-xs text-[#41DFB3]">
-                Preview & Kurasi Sebelum Masuk Database
+              <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#18E299]">
+                MAPPOOL CURATION // ZERO DUPLICATE
               </span>
             </span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1.5 text-xs font-extrabold text-[#41DFB3] tabular-nums">
-              Total DB: {totalInDb} karakter
+            <span className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/12 px-3 py-1.5 font-mono text-xs font-extrabold tabular-nums text-[#18E299]">
+              DB: {totalInDb} KARAKTER
             </span>
             {isLiveMode ? (
               <button
@@ -517,22 +520,22 @@ export default function BulkImportStudio({
                 disabled={fixingVtuberCats}
                 onClick={handleFixVtuberCategories}
                 title="Pindahkan karakter Holo no Graffiti dan VTuber lain yang masih di kategori Anime ke VTuber"
-                className="inline-flex min-h-[40px] items-center rounded-full bg-[#41DFB3]/16 px-4 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/40 transition-colors hover:bg-[#41DFB3] hover:text-[#0B1512] disabled:opacity-55"
+                className="esports-chamfer-sm inline-flex min-h-[42px] items-center border border-[#18E299]/45 bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#071510] disabled:opacity-55"
               >
                 {fixingVtuberCats
                   ? "Memperbaiki..."
-                  : "Perbaiki Kategori VTuber"}
+                  : "Fix Kategori VTuber"}
               </button>
             ) : null}
             <Link
               href="/admin"
-              className="inline-flex min-h-[40px] items-center rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
+              className="esports-chamfer-sm inline-flex min-h-[42px] items-center border border-[#283248] bg-[#13161F] px-4 font-mono text-xs font-bold uppercase text-[#F2F5FA] hover:border-[#2979FF]"
             >
-              Kembali ke Admin
+              Admin
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-[40px] items-center rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+              className="esports-chamfer-sm inline-flex min-h-[42px] items-center bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase text-white hover:bg-[#448AFF]"
             >
               Beranda
             </Link>
@@ -540,49 +543,47 @@ export default function BulkImportStudio({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {/* Step 1: Fetch Preview Control Panel */}
-        <section className="panel-soft rounded-3xl p-6">
+        <section className="hud-panel esports-chamfer p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h1 className="font-display text-2xl font-extrabold sm:text-3xl">
+              <h1 className="font-display text-2xl uppercase tracking-wide text-[#F2F5FA] sm:text-3xl">
                 Tarik & Kurasi{" "}
-                <span className="text-[#F0C457]">Game, Anime & VTuber</span>
+                <span className="text-[#68A3FF]">Game, Anime & VTuber</span>
               </h1>
-              <p className="mt-1 text-xs text-[#C4CADB] sm:text-sm">
-                Tarik langsung dari API khusus game, Holodex VTuber, atau AniList
-                ke layar preview dulu, cek otomatis duplikat, lalu pilih mana
-                yang mau dimasukkan ke database.
+              <p className="mt-1 text-xs text-[#9BA7C2] sm:text-sm">
+                Tarik langsung dari API game, Holodex VTuber, atau AniList ke staging preview, saring duplikat otomatis, lalu komit ke database.
               </p>
             </div>
 
             <div
               role="tablist"
               aria-label="Sumber Bulk Import"
-              className="inline-flex shrink-0 flex-wrap rounded-full bg-[#0D111C] p-1 ring-1 ring-white/12"
+              className="inline-flex shrink-0 flex-wrap rounded-sm border border-[#283248] bg-[#0B0C10] p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={sourceMode === "game"}
                 onClick={() => setSourceMode("game")}
-                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
                   sourceMode === "game"
-                    ? "bg-[#F0C457] text-[#0D111C]"
-                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#2979FF] text-white"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
-                Database Game
+                Game
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={sourceMode === "vtuber"}
                 onClick={() => setSourceMode("vtuber")}
-                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
                   sourceMode === "vtuber"
-                    ? "bg-[#41DFB3] text-[#0B1512]"
-                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#18E299] text-[#071510]"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
                 VTuber
@@ -592,23 +593,23 @@ export default function BulkImportStudio({
                 role="tab"
                 aria-selected={sourceMode === "franchise"}
                 onClick={() => setSourceMode("franchise")}
-                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
                   sourceMode === "franchise"
-                    ? "bg-[#F28FB0] text-[#0D111C]"
-                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#FF3355] text-white"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
-                Anime Per Series
+                Per Series
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={sourceMode === "top"}
                 onClick={() => setSourceMode("top")}
-                className={`min-h-[38px] rounded-full px-4 text-xs font-bold transition-colors ${
+                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
                   sourceMode === "top"
-                    ? "bg-[#68B5F0] text-[#0D111C]"
-                    : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                    ? "bg-[#FFC83B] text-[#0B0C10]"
+                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
                 Top Populer
@@ -960,8 +961,8 @@ export default function BulkImportStudio({
         {/* Step 2: Staging Review & Selective Commit */}
         {stagedList.length > 0 ? (
           <section className="space-y-4">
-            {/* Sticky Action & Filter Bar */}
-            <div className="panel-elevated sticky top-[72px] z-30 flex flex-col gap-3 rounded-3xl p-4 ring-1 ring-white/14 lg:flex-row lg:items-center lg:justify-between">
+            {/* Responsive Action & Filter Bar (only sticky on lg: so mobile cards are never covered!) */}
+            <div className="hud-panel flex flex-col gap-3 rounded-sm border-[#2979FF]/45 p-4 lg:sticky lg:top-[72px] lg:z-30 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-1">
                 <p className="font-display text-lg font-extrabold text-[#F6F3EC]">
                   {batchLabel}

@@ -60,7 +60,7 @@ import {
 } from "./StudentTarotCard";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 
-type StageId = "landing" | "profile" | "lobby" | "assign" | "play" | "reveal";
+export type StageId = "landing" | "profile" | "lobby" | "assign" | "play" | "reveal";
 type RhythmMode = "turn-based" | "free-flow";
 type PartyFinishMode = "first-winner" | "full-ranking";
 type QuickAnswer = "Ya" | "Tidak" | "Mendekati" | "Tidak Tahu";
@@ -151,6 +151,7 @@ export interface LiveLeaderboardRow {
 
 interface PreviewAppProps {
   initialBackendMode?: "preview" | "live";
+  initialStage?: StageId;
   initialLiveUser?: LiveUserDTO | null;
   initialLiveLeaderboard?: LiveLeaderboardRow[];
   initialLiveCatalog?: PreviewCharacter[];
@@ -213,13 +214,14 @@ function mergeLiveProfileConfig(
 
 export default function PreviewApp({
   initialBackendMode = "preview",
+  initialStage = "landing",
   initialLiveUser = null,
   initialLiveLeaderboard = [],
   initialLiveCatalog = [],
   initialTotalCharacters = 0,
 }: PreviewAppProps) {
   const router = useRouter();
-  const [stage, setStage] = useState<StageId>("landing");
+  const [stage, setStage] = useState<StageId>(initialStage);
   const [backendMode, setBackendMode] = useState<"preview" | "live">(
     initialBackendMode
   );
@@ -463,6 +465,7 @@ export default function PreviewApp({
 
   // Hydrate persisted state on client mount (preview mode only for fake room reconnect)
   useEffect(() => {
+    const isDemoRoute = window.location.pathname.startsWith("/demo");
     const saved = loadPersistedState();
     if (initialBackendMode !== "live") {
       setNickname(saved.nickname);
@@ -482,9 +485,10 @@ export default function PreviewApp({
       );
       if (foundOpp) setSelectedOpponentCard(foundOpp);
       if (
-        saved.activeRoom.stage === "lobby" ||
-        saved.activeRoom.stage === "assign" ||
-        saved.activeRoom.stage === "play"
+        !isDemoRoute &&
+        (saved.activeRoom.stage === "lobby" ||
+          saved.activeRoom.stage === "assign" ||
+          saved.activeRoom.stage === "play")
       ) {
         setStage(saved.activeRoom.stage);
         setReconnectedBanner(true);
@@ -521,7 +525,9 @@ export default function PreviewApp({
           initialBackendMode === "live" && initialLiveCatalog.length > 0
         );
         const [meRes, charRes] = await Promise.all([
-          fetch("/api/me", { cache: "no-store" }),
+          isDemoRoute
+            ? Promise.resolve(null)
+            : fetch("/api/me", { cache: "no-store" }),
           shouldFetchCatalog ? fetch("/api/characters?limit=30") : Promise.resolve(null),
         ]);
 
@@ -537,7 +543,7 @@ export default function PreviewApp({
           }
         }
 
-        if (!cancelled && meRes.ok) {
+        if (!cancelled && meRes && meRes.ok) {
           const meData = (await meRes.json()) as {
             mode?: "live" | "preview";
             user?: LiveUserDTO | null;
@@ -723,11 +729,16 @@ export default function PreviewApp({
         if (res.ok) {
           const data = (await res.json()) as { user?: LiveUserDTO | null };
           if (data.user) {
-            setLiveUser(data.user);
+            const incomingUser = data.user;
+            setLiveUser((prev) => ({
+              ...incomingUser,
+              collectionCharacters:
+                incomingUser.collectionCharacters ?? prev?.collectionCharacters,
+            }));
             setProfileConfig(
               mergeLiveProfileConfig(
-                data.user.profileConfig,
-                data.user.grantedTitle
+                incomingUser.profileConfig,
+                incomingUser.grantedTitle
               )
             );
           }
@@ -1159,45 +1170,45 @@ export default function PreviewApp({
   return (
     <div
       style={themeStyle}
-      className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[#F6F3EC] transition-colors duration-300"
+      className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[#F4F6FA] transition-colors duration-300"
     >
       <ThemeBackdrop themeId={currentTheme.id} />
 
       {/* Skip Link for Keyboard Users */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#F0C457] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[#0D111C]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-[#2979FF] focus:px-4 focus:py-2 focus:font-mono focus:text-sm focus:font-bold focus:text-white"
       >
         Langsung ke konten utama
       </a>
 
-      {/* Soft Floating Translucent Header: 3-Zone (Left: Brand | Center: Nav | Far-Right: Theme + PFP) */}
-      <header className="sticky top-0 z-40 bg-[var(--bg-canvas)]/82 backdrop-blur-md">
+      {/* VCT x Endfield Tactical Broadcast Header */}
+      <header className="hud-header-bar sticky top-0 z-40 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Zone 1: Brand */}
+          {/* Zone 1: Tactical Brand Mark */}
           <button
             type="button"
             onClick={() => setStage("landing")}
-            className="flex min-h-[44px] items-center gap-2.5 rounded-full pr-2 text-left transition-transform hover:scale-[1.01]"
+            className="flex min-h-[44px] items-center gap-3 pr-2 text-left transition-transform hover:scale-[1.01]"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F0C457] text-[#0D111C] shadow-[0_6px_16px_rgba(240,196,87,0.28)]">
+            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white shadow-[0_6px_18px_rgba(41,121,255,0.35)]">
               <ToriiCrestIcon className="h-5 w-5" />
             </span>
             <span>
-              <span className="block font-display text-base font-extrabold leading-tight text-[#F6F3EC]">
+              <span className="block font-display text-base uppercase tracking-wider text-[#F4F6FA]">
                 Isekai University
               </span>
-              <span className="block text-xs font-medium text-[#C4CADB]">
-                Who is this kids??
+              <span className="block font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#9BA7C2]">
+                Tactical Deduction // Arena
               </span>
             </span>
           </button>
 
-          {/* Zone 2: Centered Segmented Switcher (Preview mode only; live rooms run on /room/[code]) */}
+          {/* Zone 2: Preview Switcher */}
           {backendMode === "preview" ? (
             <nav
               aria-label="Navigasi layar preview"
-              className="order-3 flex w-full flex-wrap items-center justify-center gap-1 rounded-full bg-[var(--bg-surface)]/90 p-1 ring-1 ring-white/10 lg:order-2 lg:w-auto"
+              className="order-3 flex w-full flex-wrap items-center justify-center gap-1 border border-[#2B354B] bg-[#13161F] p-1 lg:order-2 lg:w-auto"
             >
               {STAGE_NAV.map((item) => {
                 const isActive = stage === item.id;
@@ -1207,10 +1218,10 @@ export default function PreviewApp({
                     type="button"
                     onClick={() => setStage(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                    className={`esports-chamfer-sm min-h-[38px] px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all ${
                       isActive
-                        ? "bg-[#F0C457] text-[#0D111C]"
-                        : "text-[#C4CADB] hover:bg-white/8 hover:text-[#F6F3EC]"
+                        ? "bg-[#2979FF] text-white"
+                        : "text-[#9BA7C2] hover:bg-white/8 hover:text-[#F4F6FA]"
                     }`}
                   >
                     {item.label}
@@ -1220,26 +1231,32 @@ export default function PreviewApp({
             </nav>
           ) : null}
 
-          {/* Zone 3: Far-Right Daily + Tournament + Tutorial + Theme Toggle + User PFP */}
+          {/* Zone 3: Tactical Nav + HUD Theme + Account */}
           <div className="order-2 flex items-center gap-2 lg:order-3">
             <Link
-              href="/daily"
-              className="hidden min-h-[40px] items-center rounded-full bg-[#41DFB3]/14 px-3.5 text-xs font-extrabold text-[#41DFB3] ring-1 ring-[#41DFB3]/35 transition-colors hover:bg-[#41DFB3] hover:text-[#091512] sm:inline-flex"
-            >
-              Daily Challenge
-            </Link>
-            <Link
               href="/tournaments"
-              className="hidden min-h-[40px] items-center rounded-full bg-[#F0C457]/14 px-3.5 text-xs font-extrabold text-[#F0C457] ring-1 ring-[#F0C457]/35 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C] md:inline-flex"
+              className="esports-chamfer-sm hidden min-h-[40px] items-center border border-[#FF3355]/55 bg-[#FF3355]/14 px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF3355] transition-colors hover:bg-[#FF3355] hover:text-white md:inline-flex"
             >
               Turnamen
+            </Link>
+            <Link
+              href="/daily"
+              className="esports-chamfer-sm hidden min-h-[40px] items-center border border-[#18E299]/45 bg-[#18E299]/12 px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#07150F] sm:inline-flex"
+            >
+              Daily
+            </Link>
+            <Link
+              href="/characters"
+              className="esports-chamfer-sm hidden min-h-[40px] items-center border border-[#2B354B] bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#C8D3EA] transition-colors hover:border-[#2979FF] hover:text-white lg:inline-flex"
+            >
+              Mappool
             </Link>
             <button
               type="button"
               onClick={() => setTutorialOpen(true)}
               title="Panduan cara main"
               aria-label="Buka panduan cara main"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)]/90 text-[#41DFB3] ring-1 ring-white/14 transition-colors hover:bg-[#41DFB3] hover:text-[#091512]"
+              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#2B354B] bg-[#13161F] text-[#2979FF] transition-colors hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white"
             >
               <HelpGuideIcon className="h-4 w-4" />
             </button>
@@ -1247,11 +1264,11 @@ export default function PreviewApp({
             <button
               type="button"
               onClick={handleCycleTheme}
-              title={`Tema: ${currentTheme.name} (${themeIndex + 1}/10). Klik untuk ganti`}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)]/90 px-3 py-1.5 text-xs font-semibold text-[#C4CADB] ring-1 ring-white/14 transition-colors hover:text-[#F6F3EC] hover:ring-[#F0C457]/60"
+              title={`HUD Palette: ${currentTheme.name} (${themeIndex + 1}/10). Klik untuk ganti`}
+              className="esports-chamfer-sm inline-flex min-h-[40px] items-center gap-1.5 border border-[#2B354B] bg-[#13161F] px-2.5 py-1.5 font-mono text-xs font-bold text-[#9BA7C2] transition-colors hover:border-[#2979FF] hover:text-[#F4F6FA]"
             >
-              <ShuffleThemeIcon className="h-3.5 w-3.5 text-[#F0C457]" />
-              <span className="tabular-nums text-[#F0C457]">
+              <ShuffleThemeIcon className="h-3.5 w-3.5 text-[#2979FF]" />
+              <span className="tabular-nums text-[#F4F6FA]">
                 {themeIndex + 1}/10
               </span>
             </button>
@@ -1264,10 +1281,10 @@ export default function PreviewApp({
                 aria-haspopup="menu"
                 aria-label={`Menu akun ${activePlayerName}`}
                 title={`Akun ${activePlayerName}`}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-bold transition-all ${
+                className={`esports-chamfer-sm inline-flex min-h-[44px] items-center gap-2 border py-1 pl-1.5 pr-3 text-xs font-bold transition-all ${
                   accountMenuOpen || stage === "profile"
-                    ? "bg-[#F0C457]/18 text-[#F0C457] ring-2 ring-[#F0C457]"
-                    : "bg-[var(--bg-surface)]/95 text-[#F6F3EC] ring-1 ring-white/18 hover:ring-[#F0C457]/75"
+                    ? "border-[#2979FF] bg-[#2979FF]/18 text-white"
+                    : "border-[#2B354B] bg-[#13161F] text-[#F4F6FA] hover:border-[#2979FF]"
                 }`}
               >
                 <span
@@ -1275,7 +1292,7 @@ export default function PreviewApp({
                     borderColor: profileConfig.accentColor,
                     color: profileConfig.accentColor,
                   }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-[#0B0F1A] font-display text-sm font-extrabold"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm border bg-[#0B0C10] font-display text-sm"
                 >
                   {safeNavAvatarUrl && !navAvatarFailed ? (
                     <img
@@ -1300,14 +1317,14 @@ export default function PreviewApp({
                 <div
                   role="menu"
                   aria-label="Menu akun"
-                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl bg-[#12192A] p-1.5 shadow-2xl ring-1 ring-white/16"
+                  className="esports-chamfer-sm absolute right-0 mt-2 w-56 overflow-hidden border border-[#2D3852] bg-[#13161F] p-1.5 shadow-2xl"
                 >
-                  <div className="border-b border-white/10 px-3 py-2">
-                    <p className="truncate font-display text-sm font-extrabold text-[#F6F3EC]">
+                  <div className="border-b border-[#283248] px-3 py-2">
+                    <p className="truncate font-display text-sm text-[#F4F6FA]">
                       {activePlayerName}
                     </p>
-                    <p className="text-[11px] font-semibold text-[#C4CADB]">
-                      {discordConnected ? "Terhubung dengan Discord" : "Mode Tamu"}
+                    <p className="font-mono text-[10.5px] font-bold uppercase text-[#9BA7C2]">
+                      {discordConnected ? "DISCORD // LINKED" : "GUEST // MODE"}
                     </p>
                   </div>
 
@@ -1319,7 +1336,7 @@ export default function PreviewApp({
                         setAccountMenuOpen(false);
                         setStage("profile");
                       }}
-                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                      className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#F4F6FA] transition-colors hover:bg-white/10"
                     >
                       Lihat Profil
                     </button>
@@ -1330,33 +1347,33 @@ export default function PreviewApp({
                         setAccountMenuOpen(false);
                         setStudioOpen(true);
                       }}
-                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                      className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#F4F6FA] transition-colors hover:bg-white/10"
                     >
-                      Edit Profil
+                      Edit Profil Studio
                     </button>
-                    <Link
-                      href="/daily"
-                      role="menuitem"
-                      onClick={() => setAccountMenuOpen(false)}
-                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#41DFB3] transition-colors hover:bg-white/10"
-                    >
-                      Daily Challenge
-                    </Link>
                     <Link
                       href="/tournaments"
                       role="menuitem"
                       onClick={() => setAccountMenuOpen(false)}
-                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F0C457] transition-colors hover:bg-white/10"
+                      className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#FF3355] transition-colors hover:bg-white/10"
                     >
                       Turnamen Mingguan
+                    </Link>
+                    <Link
+                      href="/daily"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#18E299] transition-colors hover:bg-white/10"
+                    >
+                      Daily Challenge
                     </Link>
                     <Link
                       href="/characters"
                       role="menuitem"
                       onClick={() => setAccountMenuOpen(false)}
-                      className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-white/10"
+                      className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#2979FF] transition-colors hover:bg-white/10"
                     >
-                      Daftar Karakter
+                      Arsip Karakter
                     </Link>
                     {backendMode === "preview" ||
                     liveUser?.role === "SUPER_ADMIN" ? (
@@ -1364,14 +1381,14 @@ export default function PreviewApp({
                         href="/admin"
                         role="menuitem"
                         onClick={() => setAccountMenuOpen(false)}
-                        className="flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-bold text-[#F0C457] transition-colors hover:bg-white/10"
+                        className="flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-bold text-[#FFC83B] transition-colors hover:bg-white/10"
                       >
-                        Admin Panel
+                        Admin Console
                       </Link>
                     ) : null}
                   </div>
 
-                  <div className="border-t border-white/10 pt-1">
+                  <div className="border-t border-[#283248] pt-1">
                     <button
                       type="button"
                       role="menuitem"
@@ -1379,10 +1396,10 @@ export default function PreviewApp({
                         setAccountMenuOpen(false);
                         void handleToggleDiscordPreview();
                       }}
-                      className={`flex min-h-[42px] w-full items-center rounded-xl px-3 text-left text-xs font-extrabold transition-colors ${
+                      className={`flex min-h-[42px] w-full items-center rounded-sm px-3 text-left text-xs font-extrabold transition-colors ${
                         discordConnected
-                          ? "text-[#F47C87] hover:bg-[#F47C87]/14"
-                          : "text-[#9EB3FF] hover:bg-[#5865F2]/20"
+                          ? "text-[#FF3355] hover:bg-[#FF3355]/14"
+                          : "text-[#6EA6FF] hover:bg-[#2979FF]/20"
                       }`}
                     >
                       {discordConnected ? "Keluar Akun" : "Login Discord"}
@@ -1419,19 +1436,19 @@ export default function PreviewApp({
         {backendMode === "live" && reconnectRoom ? (
           <div
             role="status"
-            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#16273B]/95 px-4 py-3 ring-1 ring-[#41DFB3]/45 shadow-lg"
+            className="esports-chamfer-sm mb-6 flex flex-wrap items-center justify-between gap-3 border border-[#18E299]/50 bg-[#131A26] px-4 py-3 shadow-lg"
           >
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#41DFB3]">
-                Room Aktif Terdeteksi · {reconnectRoom.code}
+              <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299]">
+                ACTIVE SESSION // ROOM {reconnectRoom.code}
               </p>
-              <p className="mt-0.5 text-xs font-medium text-[#D6DCEB]">
+              <p className="mt-0.5 text-xs font-medium text-[#C8D3EA]">
                 Status:{" "}
                 {reconnectRoom.status === "PLAYING"
-                  ? "Sedang Bermain"
+                  ? "Pertandingan Berlangsung"
                   : reconnectRoom.status === "ASSIGNING"
-                    ? "Pilih Kartu"
-                    : "Menunggu di Lobby"}
+                    ? "Fase Pemilihan Kartu"
+                    : "Standby di Lobby"}
                 {reconnectRoom.playerCount > 0
                   ? ` · ${reconnectRoom.playerCount} pemain`
                   : ""}
@@ -1442,15 +1459,15 @@ export default function PreviewApp({
                 type="button"
                 disabled={leavingReconnectRoom}
                 onClick={handleLeaveReconnectRoom}
-                className="min-h-[38px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-[#F47C87]/25 hover:text-[#F47C87] disabled:opacity-60"
+                className="esports-chamfer-sm min-h-[42px] border border-[#2D3852] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold uppercase text-[#F4F6FA] transition-colors hover:border-[#FF3355] hover:text-[#FF3355] disabled:opacity-60"
               >
-                {leavingReconnectRoom ? "Keluar..." : "Keluar Room"}
+                {leavingReconnectRoom ? "Keluar..." : "Putuskan"}
               </button>
               <Link
                 href={`/room/${reconnectRoom.code}`}
-                className="inline-flex min-h-[38px] items-center rounded-full bg-[#41DFB3] px-4 text-xs font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2]"
+                className="esports-chamfer-sm inline-flex min-h-[42px] items-center bg-[#18E299] px-4 font-mono text-xs font-extrabold uppercase text-[#06150E] transition-colors hover:bg-[#3CEBB0]"
               >
-                Masuk Kembali
+                Sambung Kembali
               </Link>
             </div>
           </div>
@@ -1460,7 +1477,7 @@ export default function PreviewApp({
         {reconnectedBanner && stage !== "landing" && stage !== "profile" ? (
           <div
             role="status"
-            className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#41DFB3]/14 px-4 py-2.5 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/45"
+            className="esports-chamfer-sm mb-5 flex flex-wrap items-center justify-between gap-2 border border-[#18E299]/45 bg-[#18E299]/12 px-4 py-2.5 text-xs font-bold text-[#18E299]"
           >
             <span>
               Sesi tersambung kembali ke Room {roomCode} setelah refresh.
@@ -1472,53 +1489,59 @@ export default function PreviewApp({
                   setReconnectedBanner(false);
                   setStage("landing");
                 }}
-                className="min-h-[32px] rounded-full bg-white/10 px-3 text-[11px] font-bold text-[#F6F3EC] hover:bg-white/20"
+                className="min-h-[36px] rounded-sm bg-white/10 px-3 text-[11px] font-bold text-[#F4F6FA] hover:bg-white/20"
               >
                 Keluar Room
               </button>
               <button
                 type="button"
                 onClick={() => setReconnectedBanner(false)}
-                className="min-h-[32px] rounded-full bg-[#41DFB3] px-3 text-[11px] font-extrabold text-[#0B1512]"
+                className="min-h-[36px] rounded-sm bg-[#18E299] px-3 text-[11px] font-extrabold text-[#06150E]"
               >
                 Tutup
               </button>
             </div>
           </div>
         ) : null}
-        {/* ==================== STAGE 1: HOME (COMPACT OSU! PLAYER CARD + PODIUM LEADERBOARD) ==================== */}
+        {/* ==================== STAGE 1: TACTICAL ESPORTS COMMAND DECK + LEADERBOARD ==================== */}
         {stage === "landing" ? (
-          <div className="space-y-9">
+          <div className="space-y-8">
             {/* Hero Stage */}
             <section className="relative grid items-center gap-8 lg:grid-cols-12">
-              {/* Left 7 Cols: Headline + Unified Play Command Bar */}
+              {/* Left 7 Cols: Tactical Headline + Split Play Command Console */}
               <div className="relative z-10 space-y-5 lg:col-span-7">
                 <div>
-                  <h1 className="font-display text-4xl font-extrabold leading-[1.05] text-[#F6F3EC] sm:text-5xl">
-                    Isekai <span className="text-[#F0C457]">University</span>
+                  <h1 className="font-display text-4xl uppercase leading-[1.04] tracking-wide text-[#F4F6FA] sm:text-5xl">
+                    Isekai <span className="text-[#2979FF]">University</span>
                   </h1>
-                  <p className="mt-1.5 font-display text-xl font-bold text-[#41DFB3]">
-                    Who is this kids??
+                  <p className="mt-1.5 font-mono text-base font-extrabold uppercase tracking-[0.14em] text-[#FF3355] sm:text-lg">
+                    Who Is This Kids?? // Tactical Arena
                   </p>
-                  <p className="mt-2.5 max-w-[48ch] text-sm leading-relaxed text-[#C4CADB]">
-                    Duduk melingkar di meja kartu, biarkan lawan menyegel
-                    karakter rahasia untukmu, lalu tebak identitasmu lewat
-                    tanya-jawab cepat.
+                  <p className="mt-2.5 max-w-[54ch] text-sm leading-relaxed text-[#9BA7C2]">
+                    Masuk ke meja deduksi kartu multiplayer real-time: segel
+                    karakter lawan, interogasi giliran cepat, adu strategi Draft
+                    Battle, Pokajan, Undercover, hingga bracket Turnamen 1v1
+                    siap-broadcast.
                   </p>
                 </div>
 
-                {/* Unified Play Command Bar */}
-                <form onSubmit={handleCreateRoom} className="space-y-3">
-                  <div className="panel-soft flex flex-col gap-2 rounded-2xl p-2 ring-1 ring-white/8 sm:flex-row sm:items-center">
-                    <button
-                      type="submit"
-                      disabled={roomSubmitting}
-                      className="min-h-[46px] shrink-0 rounded-xl bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] shadow-[0_8px_20px_rgba(240,196,87,0.22)] transition-colors hover:bg-[#f7d57b] active:translate-y-[1px] disabled:opacity-60"
-                    >
-                      {roomSubmitting ? "Membuka Room..." : "Buat Room Privat"}
-                    </button>
+                {/* Split Command Console: Separate Create Form & Join Code Form (Fixes Enter Bug!) */}
+                <div className="hud-panel esports-chamfer space-y-3 p-3.5 sm:p-4">
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
+                    <form onSubmit={handleCreateRoom} className="shrink-0">
+                      <button
+                        type="submit"
+                        disabled={roomSubmitting}
+                        className="esports-chamfer-sm min-h-[48px] w-full bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white shadow-[0_8px_22px_rgba(41,121,255,0.32)] transition-colors hover:bg-[#4D91FF] active:translate-y-[1px] disabled:opacity-60 sm:w-auto"
+                      >
+                        {roomSubmitting ? "MEMBUKA..." : "+ BUAT LOBBY DUEL"}
+                      </button>
+                    </form>
 
-                    <div className="flex flex-1 items-center gap-1 rounded-xl bg-[var(--bg-canvas)]/90 p-1 ring-1 ring-white/10 focus-within:ring-2 focus-within:ring-[#F0C457]">
+                    <form
+                      onSubmit={handleJoinRoom}
+                      className="flex flex-1 items-center gap-1.5 border border-[#2C3750] bg-[#0B0C10] p-1 focus-within:border-[#FF3355]"
+                    >
                       <label htmlFor="room-code-input" className="sr-only">
                         Kode Room
                       </label>
@@ -1530,81 +1553,80 @@ export default function PreviewApp({
                           setJoinCode(e.target.value.toUpperCase());
                           if (entryError) setEntryError("");
                         }}
-                        placeholder="Kode: ISU-742"
-                        className="min-h-[38px] w-full bg-transparent px-3 text-xs font-bold uppercase tracking-wider text-[#F6F3EC] placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#C4CADB]/65 focus:outline-none sm:text-sm"
+                        placeholder="MASUKKAN KODE: ISU-742"
+                        className="min-h-[40px] w-full bg-transparent px-3 font-mono text-xs font-bold uppercase tracking-widest text-[#F4F6FA] placeholder:font-normal placeholder:tracking-normal placeholder:text-[#9BA7C2]/65 focus:outline-none sm:text-sm"
                       />
                       <button
-                        type="button"
+                        type="submit"
                         disabled={roomSubmitting}
-                        onClick={handleJoinRoom}
-                        className="min-h-[38px] shrink-0 rounded-lg bg-white/12 px-4 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-white/20 disabled:opacity-60"
+                        className="esports-chamfer-sm min-h-[40px] shrink-0 bg-[#FF3355] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#FF526F] disabled:opacity-60"
                       >
-                        Masuk
+                        CONNECT
                       </button>
-                    </div>
+                    </form>
                   </div>
 
                   {entryError ? (
                     <p
                       role="alert"
-                      className="inline-block rounded-full bg-[#F47C87]/15 px-3.5 py-1.5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/50"
+                      className="inline-block rounded-sm border border-[#FF3355]/55 bg-[#FF3355]/15 px-3 py-1.5 font-mono text-xs font-bold text-[#FF6B84]"
                     >
                       {entryError}
                     </p>
                   ) : null}
-                </form>
+                </div>
 
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-semibold text-[#C4CADB]">
+                {/* Quick Telemetry Feature Strip */}
+                <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
+                  <Link
+                    href="/tournaments"
+                    className="esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1.5 border border-[#FF3355]/45 bg-[#FF3355]/12 px-3 text-[#FF6B84] transition-colors hover:bg-[#FF3355] hover:text-white"
+                  >
+                    BRACKET TURNAMEN 1V1
+                  </Link>
+                  <Link
+                    href="/daily"
+                    className="esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1.5 border border-[#18E299]/40 bg-[#18E299]/10 px-3 text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#07150F]"
+                  >
+                    DAILY DECRYPT
+                  </Link>
                   <Link
                     href="/characters"
-                    className="inline-flex items-center gap-1 text-[#F0C457] underline-offset-4 hover:underline"
+                    className="esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1.5 border border-[#2B354B] bg-[#13161F] px-3 text-[#C8D3EA] transition-colors hover:border-[#2979FF] hover:text-white"
                   >
-                    <strong className="tabular-nums text-[#F6F3EC]">
+                    <strong className="tabular-nums text-[#2979FF]">
                       {initialTotalCharacters > 0
                         ? `${initialTotalCharacters.toLocaleString("id-ID")}+`
                         : `${fullCatalog.length}+`}
                     </strong>{" "}
-                    Daftar Karakter
+                    MAPPOOL
                   </Link>
-                  <Link
-                    href="/daily"
-                    className="font-bold text-[#41DFB3] underline-offset-4 hover:underline"
-                  >
-                    Daily Challenge
-                  </Link>
-                  <Link
-                    href="/tournaments"
-                    className="font-bold text-[#F0C457] underline-offset-4 hover:underline"
-                  >
-                    Bracket Turnamen
-                  </Link>
-                  <span>Mode Klasik · Reverse · Draft Battle</span>
                   <button
                     type="button"
                     onClick={() => setTutorialOpen(true)}
-                    className="inline-flex items-center gap-1 font-bold text-[#41DFB3] underline-offset-4 hover:underline"
+                    className="esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1 border border-[#2B354B] bg-[#13161F] px-3 text-[#9BA7C2] transition-colors hover:border-[#2979FF] hover:text-[#F4F6FA]"
                   >
-                    <HelpGuideIcon className="h-3.5 w-3.5" />
-                    Cara Main
+                    <HelpGuideIcon className="h-3.5 w-3.5 text-[#2979FF]" />
+                    BRIEFING
                   </button>
                 </div>
               </div>
 
-              {/* Right 5 Cols: Fanned 2-Card Preview with Hover-Only Shuffle Icon */}
+              {/* Right 5 Cols: Tactical Dual-Card Telemetry Display */}
               <div className="hover-zone relative z-10 flex items-center justify-center gap-3.5 lg:col-span-5">
                 <button
                   type="button"
                   onClick={() =>
                     setShowcaseIndex((prev) => (prev + 1) % fullCatalog.length)
                   }
-                  title="Acak kartu contoh"
-                  aria-label="Acak kartu contoh"
-                  className="hover-reveal absolute right-3 top-0 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-[#F0C457] ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                  title="Ganti sampel unit karakter"
+                  aria-label="Ganti sampel unit karakter"
+                  className="hover-reveal esports-chamfer-sm absolute right-2 top-0 z-20 flex h-10 w-10 items-center justify-center border border-[#2979FF]/60 bg-[#0B0C10]/90 text-[#2979FF] transition-colors hover:bg-[#2979FF] hover:text-white"
                 >
                   <ShuffleThemeIcon className="h-4 w-4" />
                 </button>
 
-                <div className="transition-transform duration-300 sm:-rotate-3 sm:hover:rotate-0">
+                <div className="transition-transform duration-300 sm:-rotate-2 sm:hover:rotate-0">
                   <SealedIdentityCard
                     ownerName={activePlayerName}
                     livesRemaining={3}
@@ -1612,17 +1634,18 @@ export default function PreviewApp({
                     size="sm"
                   />
                 </div>
-                <div className="transition-transform duration-300 sm:translate-y-3 sm:rotate-3 sm:hover:rotate-0">
+                <div className="transition-transform duration-300 sm:translate-y-2.5 sm:rotate-2 sm:hover:rotate-0">
                   <RevealedIdentityCard
-                    ownerName="Kartu Lawan"
+                    ownerName="TARGET // LAWAN"
                     character={showcaseCard}
+                    highlightSelected
                     size="sm"
                   />
                 </div>
               </div>
             </section>
 
-            {/* Second Band: Cleanly Separated osu! Player Card (4 cols) + Centered Podium & Column Leaderboard (8 cols) */}
+            {/* Second Band: Player Telemetry Card (4 cols) + Championship Standings (8 cols) */}
             <section className="grid items-stretch gap-5 lg:grid-cols-12">
               <div className="lg:col-span-4">
                 <UserProfileCard
@@ -1643,8 +1666,8 @@ export default function PreviewApp({
                 />
               </div>
 
-              {/* Spacious Season Leaderboard (No Live Neon pill, Centered Podium, Column-Aligned #4+) */}
-              <div className="panel-soft flex flex-col justify-between rounded-3xl p-5 ring-1 ring-white/8 sm:p-6 lg:col-span-8">
+              {/* Tactical Esports Season Leaderboard */}
+              <div className="hud-panel esports-chamfer flex flex-col justify-between p-5 sm:p-6 lg:col-span-8">
                 {(() => {
                   const displayRows =
                     backendMode === "live"
@@ -1699,26 +1722,29 @@ export default function PreviewApp({
 
                   return (
                     <div>
-                      <div className="pb-5">
-                        <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-[#F6F3EC]">
-                          <TrophyRankIcon className="h-5 w-5 text-[#F0C457]" />
-                          Leaderboard Musim Ini
+                      <div className="flex items-center justify-between border-b border-[#263046] pb-4 mb-4">
+                        <h2 className="flex items-center gap-2 font-display text-lg uppercase tracking-wider text-[#F4F6FA]">
+                          <TrophyRankIcon className="h-5 w-5 text-[#FFC83B]" />
+                          Season Standings // Top Ranking
                         </h2>
+                        <span className="font-mono text-[11px] font-bold uppercase text-[#2979FF]">
+                          LIVE LADDER
+                        </span>
                       </div>
 
                       {displayRows.length === 0 ? (
-                        <div className="rounded-2xl bg-[var(--bg-canvas)]/70 p-6 text-center ring-1 ring-white/8">
-                          <p className="text-sm font-bold text-[#F6F3EC]">
+                        <div className="esports-chamfer-sm border border-[#263046] bg-[#0B0C10]/80 p-6 text-center">
+                          <p className="text-sm font-bold text-[#F4F6FA]">
                             Belum ada pemenang tercatat di musim ini.
                           </p>
-                          <p className="mt-1 text-xs text-[#C4CADB]">
-                            Login Discord lalu main di room multiplayer untuk mulai
-                            mengumpulkan skor.
+                          <p className="mt-1 text-xs text-[#9BA7C2]">
+                            Login Discord lalu menangkan duel multiplayer untuk
+                            mencatat skor di papan klasemen.
                           </p>
                         </div>
                       ) : (
                         <>
-                          {/* Top 3 Centered Podium */}
+                          {/* Top 3 Tactical Podium */}
                           <div
                             className={`grid items-end gap-2.5 sm:gap-3 ${
                               podiumSlots.length === 1
@@ -1744,50 +1770,48 @@ export default function PreviewApp({
                                   style={{
                                     background: presetBanner.background,
                                   }}
-                                  className={`group relative flex flex-col items-center overflow-hidden rounded-2xl px-3 text-center transition-transform hover:-translate-y-0.5 ${
+                                  className={`esports-chamfer-sm group relative flex flex-col items-center overflow-hidden px-3 text-center transition-transform hover:-translate-y-0.5 ${
                                     isFirst
-                                      ? "py-5 ring-1 ring-[#F0C457]/75 shadow-[0_14px_30px_rgba(240,196,87,0.16)]"
-                                      : "py-4 ring-1 ring-white/14 hover:ring-white/35"
+                                      ? "py-5 ring-2 ring-[#FFC83B] shadow-[0_14px_30px_rgba(255,200,59,0.18)]"
+                                      : slot.rank === 2
+                                        ? "py-4 ring-1 ring-[#2979FF]/60 hover:ring-[#2979FF]"
+                                        : "py-4 ring-1 ring-[#FF3355]/50 hover:ring-[#FF3355]"
                                   }`}
                                 >
-                                  {/* Player's Profile Banner Background */}
                                   {slot.bannerUrl ? (
                                     <img
                                       src={slot.bannerUrl}
                                       alt=""
                                       width={320}
                                       height={200}
+                                      loading="lazy"
+                                      decoding="async"
                                       referrerPolicy="no-referrer"
                                       className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-300 group-hover:scale-105"
                                     />
                                   ) : null}
-                                  {/* Smooth Dark Readability Scrim */}
                                   <span
                                     aria-hidden="true"
-                                    className={`pointer-events-none absolute inset-0 ${
-                                      isFirst
-                                        ? "bg-gradient-to-t from-[#090D18]/92 via-[#090D18]/62 to-[#1C160A]/45"
-                                        : "bg-gradient-to-t from-[#090D18]/94 via-[#090D18]/68 to-[#090D18]/45"
-                                    }`}
+                                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0C10]/95 via-[#0B0C10]/72 to-[#0B0C10]/45"
                                   />
 
                                   <span
-                                    className={`relative z-10 rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums shadow-sm ${
+                                    className={`relative z-10 rounded-sm px-2 py-0.5 font-mono text-[11px] font-black tabular-nums ${
                                       isFirst
-                                        ? "bg-[#F0C457] text-[#0D111C]"
+                                        ? "bg-[#FFC83B] text-[#0B0C10]"
                                         : slot.rank === 2
-                                          ? "bg-black/55 text-[#E2E8F0] ring-1 ring-white/15 backdrop-blur-sm"
-                                          : "bg-black/55 text-[#E8B88A] ring-1 ring-white/15 backdrop-blur-sm"
+                                          ? "bg-[#2979FF] text-white"
+                                          : "bg-[#FF3355] text-white"
                                     }`}
                                   >
                                     #{slot.rank}
                                   </span>
 
                                   <span
-                                    className={`relative z-10 mt-2.5 flex items-center justify-center overflow-hidden rounded-xl bg-[#0B0F1A]/90 font-display font-extrabold shadow-lg ${
+                                    className={`relative z-10 mt-2.5 flex items-center justify-center overflow-hidden rounded-sm bg-[#0B0C10]/95 font-display shadow-lg ${
                                       isFirst
-                                        ? "h-12 w-12 text-base text-[#F0C457] ring-2 ring-[#F0C457]/75"
-                                        : "h-10 w-10 text-sm text-[#41DFB3] ring-1 ring-white/25"
+                                        ? "h-12 w-12 text-base text-[#FFC83B] ring-2 ring-[#FFC83B]"
+                                        : "h-10 w-10 text-sm text-[#2979FF] ring-1 ring-white/25"
                                     }`}
                                   >
                                     {slot.avatarUrl ? (
@@ -1796,6 +1820,8 @@ export default function PreviewApp({
                                         alt=""
                                         width={48}
                                         height={48}
+                                        loading="lazy"
+                                        decoding="async"
                                         referrerPolicy="no-referrer"
                                         className="h-full w-full object-cover"
                                       />
@@ -1805,58 +1831,60 @@ export default function PreviewApp({
                                   </span>
 
                                   <p
-                                    className={`relative z-10 mt-2 w-full truncate font-display font-extrabold text-[#FFFFFF] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] group-hover:text-[#F0C457] ${
+                                    className={`relative z-10 mt-2 w-full truncate font-bold text-white group-hover:text-[#6EA6FF] ${
                                       isFirst ? "text-base" : "text-sm"
                                     }`}
                                   >
                                     {slot.name}
                                   </p>
-                                  <p className="relative z-10 mt-0.5 text-[11px] font-semibold tabular-nums text-[#E2E8F0]/90">
-                                    {slot.wins} menang
+                                  <p className="relative z-10 mt-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums text-[#9BA7C2]">
+                                    {slot.wins}W
                                   </p>
                                   <p
-                                    className={`relative z-10 mt-1.5 font-display font-extrabold tabular-nums text-[#F0C457] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] ${
-                                      isFirst ? "text-base" : "text-sm"
+                                    className={`relative z-10 mt-1 font-mono font-extrabold tabular-nums ${
+                                      isFirst
+                                        ? "text-base text-[#FFC83B]"
+                                        : "text-sm text-[#F4F6FA]"
                                     }`}
                                   >
-                                    {slot.points.toLocaleString("id-ID")} pt
+                                    {slot.points.toLocaleString("id-ID")} PT
                                   </p>
                                 </Link>
                               );
                             })}
                           </div>
 
-                          {/* Column-Aligned Ranks #4+ */}
+                          {/* Mobile-Friendly Column-Aligned Ranks #4+ */}
                           {restRows.length > 0 ? (
                             <div className="mt-5">
-                              <div className="grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center border-b border-white/10 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-[#9CA8C2]">
-                                <span>Rank</span>
-                                <span>Pemain</span>
-                                <span className="text-right">Menang</span>
-                                <span className="text-right">Poin</span>
+                              <div className="grid grid-cols-[40px_minmax(0,1fr)_54px_76px] sm:grid-cols-[48px_minmax(0,1fr)_84px_92px] items-center border-b border-[#263046] pb-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                                <span>RK</span>
+                                <span>OPERATOR</span>
+                                <span className="text-right">WIN</span>
+                                <span className="text-right">PTS</span>
                               </div>
-                              <div className="divide-y divide-white/8 text-xs">
+                              <div className="divide-y divide-[#222A3D] text-xs">
                                 {restRows.map((row) => (
                                   <div
                                     key={row.key}
-                                    className={`grid grid-cols-[44px_minmax(0,1fr)_90px_84px] items-center py-2.5 ${
-                                      row.isMe ? "text-[#F0C457]" : ""
+                                    className={`grid grid-cols-[40px_minmax(0,1fr)_54px_76px] sm:grid-cols-[48px_minmax(0,1fr)_84px_92px] items-center py-2.5 ${
+                                      row.isMe ? "text-[#2979FF]" : ""
                                     }`}
                                   >
-                                    <span className="font-bold tabular-nums text-[#9CA8C2]">
+                                    <span className="font-mono font-bold tabular-nums text-[#9BA7C2]">
                                       #{row.rank}
                                     </span>
                                     <Link
                                       href={`/u/${row.slug}`}
-                                      className="truncate pr-2 font-bold text-[#F6F3EC] transition-colors hover:text-[#F0C457]"
+                                      className="truncate pr-2 font-bold text-[#F4F6FA] transition-colors hover:text-[#2979FF]"
                                     >
                                       {row.name}
                                     </Link>
-                                    <span className="text-right tabular-nums text-[#C4CADB]">
-                                      {row.wins} menang
+                                    <span className="text-right font-mono tabular-nums text-[#9BA7C2]">
+                                      {row.wins}W
                                     </span>
-                                    <span className="text-right font-display font-extrabold tabular-nums text-[#F6F3EC]">
-                                      {row.points.toLocaleString("id-ID")} pt
+                                    <span className="text-right font-mono font-extrabold tabular-nums text-[#F4F6FA]">
+                                      {row.points.toLocaleString("id-ID")}
                                     </span>
                                   </div>
                                 ))}

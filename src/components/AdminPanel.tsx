@@ -24,6 +24,7 @@ import {
   ToriiCrestIcon,
 } from "./Icons";
 import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
+import { ThemeBackdrop } from "./ThemeBackdrop";
 
 interface AdminCurrentUser {
   id: string;
@@ -524,22 +525,24 @@ export default function AdminPanel({
   }
 
   return (
-    <div className="min-h-screen bg-[#0D111C] text-[#F6F3EC]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0D111C]/88 backdrop-blur-md">
+    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <ThemeBackdrop themeId="aizome" />
+
+      <header className="hud-header-bar sticky top-0 z-40">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="flex min-h-[44px] items-center gap-2.5 rounded-full pr-2"
+            className="flex min-h-[44px] items-center gap-2.5 pr-2"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F0C457] text-[#0D111C]">
+            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white">
               <ToriiCrestIcon className="h-5 w-5" />
             </span>
             <span>
-              <span className="block font-display text-base font-extrabold leading-tight">
+              <span className="block font-display text-base uppercase tracking-wide leading-tight text-[#F2F5FA]">
                 Isekai University
               </span>
-              <span className="block text-xs text-[#F0C457]">
-                Panel Super Admin
+              <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5C77]">
+                SUPER ADMIN // COMMAND
               </span>
             </span>
           </Link>
@@ -547,69 +550,71 @@ export default function AdminPanel({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/admin/import"
-              className="inline-flex min-h-[40px] items-center rounded-full bg-[#41DFB3] px-4 text-xs font-extrabold text-[#0B1512] hover:bg-[#5ce8c0]"
+              className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#18E299] px-4 font-mono text-xs font-black uppercase tracking-wider text-[#071510] hover:bg-[#34F0AC]"
             >
               Bulk Import Studio
             </Link>
             <Link
               href={`/u/${currentUserSlug}`}
-              className="inline-flex min-h-[40px] items-center rounded-full bg-white/10 px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15 hover:bg-white/18"
+              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#283248] bg-[#13161F] px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] hover:border-[#2979FF]"
             >
               Profil Saya
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-[40px] items-center rounded-full bg-[#F0C457] px-4 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+              className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
             >
-              Kembali ke Game
+              Beranda
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
-              Konsol <span className="text-[#F0C457]">Super Admin</span>
+            <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
+              TOURNAMENT & DATABASE OPERATIONS
+            </p>
+            <h1 className="font-display text-3xl uppercase tracking-wide text-[#F2F5FA] sm:text-4xl">
+              Konsol <span className="text-[#FFC83B]">Super Admin</span>
             </h1>
-            <p className="mt-1 text-sm text-[#C4CADB]">
-              Berikan gelar khusus (Custom Title) ke pemain dan kelola katalog
-              karakter lintas API (AniList + Game/VTuber/Meme).
+            <p className="mt-1 text-sm text-[#9BA7C2]">
+              Kelola gelar kompetitif pemain (Custom Title), database katalog lintas API, dan telemetri kesulitan kartu.
             </p>
           </div>
 
           <div
             role="tablist"
             aria-label="Menu Super Admin"
-            className="inline-flex rounded-full bg-[#151B2C] p-1 ring-1 ring-white/12"
+            className="inline-flex flex-wrap rounded-sm border border-[#283248] bg-[#13161F] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "titles"}
               onClick={() => setActiveTab("titles")}
-              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
                 activeTab === "titles"
-                  ? "bg-[#F0C457] text-[#0D111C]"
-                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                  ? "bg-[#2979FF] text-white"
+                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
               }`}
             >
-              Kelola Custom Title
+              Custom Title
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "catalog"}
               onClick={() => setActiveTab("catalog")}
-              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
                 activeTab === "catalog"
-                  ? "bg-[#F0C457] text-[#0D111C]"
-                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                  ? "bg-[#2979FF] text-white"
+                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
               }`}
             >
-              Katalog & Import AniList{" "}
-              <span className="ml-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] tabular-nums">
+              Katalog & AniList{" "}
+              <span className="ml-1 rounded-sm bg-black/30 px-2 py-0.5 text-[10px] tabular-nums">
                 {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
               </span>
             </button>
@@ -618,13 +623,13 @@ export default function AdminPanel({
               role="tab"
               aria-selected={activeTab === "stats"}
               onClick={() => setActiveTab("stats")}
-              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
                 activeTab === "stats"
-                  ? "bg-[#F0C457] text-[#0D111C]"
-                  : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                  ? "bg-[#2979FF] text-white"
+                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
               }`}
             >
-              Statistik
+              Telemetri
             </button>
           </div>
         </div>
