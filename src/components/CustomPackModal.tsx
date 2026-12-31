@@ -154,40 +154,42 @@ export function CustomPackModal({
       aria-modal="true"
       aria-label="Susun Custom Room Pack"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060912]/82 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-[#12192A] ring-1 ring-white/16 shadow-2xl"
+        className="hud-panel esports-chamfer flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden shadow-2xl"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283248] px-5 py-4">
           <div>
-            <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+            <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
+              CUSTOM MAPPOOL // ROOM DECK
+            </p>
+            <h2 className="font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
               Custom Room Pack
             </h2>
-            <p className="text-xs text-[#C4CADB]">
-              Pilih 12 sampai 60 karakter favoritmu. Room cuma bakal pakai daftar
-              ini pas fase Pilih Kartu.
+            <p className="text-xs text-[#9BA7C2]">
+              Pilih 12 sampai 60 karakter. Room hanya memakai daftar ini saat fase Pilih Kartu.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <span
-              className={`rounded-full px-3 py-1 text-xs font-extrabold tabular-nums ring-1 ${
+              className={`rounded-sm px-3 py-1 font-mono text-xs font-extrabold tabular-nums ring-1 ${
                 selectedIds.length === 0
-                  ? "bg-white/8 text-[#C4CADB] ring-white/14"
+                  ? "bg-[#0B0C10] text-[#9BA7C2] ring-[#283248]"
                   : selectedIds.length >= MIN_PACK
-                    ? "bg-[#41DFB3]/16 text-[#41DFB3] ring-[#41DFB3]/40"
-                    : "bg-[#F0C457]/16 text-[#F0C457] ring-[#F0C457]/45"
+                    ? "bg-[#18E299]/16 text-[#18E299] ring-[#18E299]/45"
+                    : "bg-[#FFC83B]/16 text-[#FFC83B] ring-[#FFC83B]/45"
               }`}
             >
-              {selectedIds.length} / {MAX_PACK} kartu
+              {selectedIds.length} / {MAX_PACK}
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Tutup Custom Pack"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] hover:bg-white/20"
+              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#0B0C10] text-[#F2F5FA] hover:border-[#FF3355] hover:bg-[#FF3355] hover:text-white"
             >
               <CrossSealIcon className="h-4 w-4" />
             </button>
@@ -195,16 +197,20 @@ export function CustomPackModal({
         </div>
 
         {/* Search & Quick Controls */}
-        <div className="space-y-3 border-b border-white/10 bg-[#0D111C]/65 px-5 py-3.5">
+        <div className="space-y-3 border-b border-[#283248] bg-[#0B0C10]/85 px-5 py-3.5">
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="relative flex flex-1 items-center">
-              <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9CA8C2]" />
+              <span className="sr-only">
+                Cari karakter atau series untuk Custom Pack
+              </span>
+              <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#68A3FF]" />
               <input
                 type="search"
+                aria-label="Cari karakter atau series untuk Custom Pack"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari karakter atau series buat ditambahin..."
-                className="min-h-[42px] w-full rounded-xl bg-[#0D111C] pl-10 pr-3 text-xs text-[#F6F3EC] placeholder:text-[#8E9AB8] ring-1 ring-white/14 focus:outline-none focus:ring-2 focus:ring-[#F0C457]"
+                placeholder="Cari karakter atau series untuk ditambahkan..."
+                className="min-h-[44px] w-full rounded-sm border border-[#283248] bg-[#13161F] pl-10 pr-3 text-xs text-[#F2F5FA] placeholder:text-[#697796] focus:border-[#2979FF] focus:outline-none"
               />
             </label>
 
@@ -213,18 +219,18 @@ export function CustomPackModal({
                 type="button"
                 disabled={randomizing}
                 onClick={handleRandomFill}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#41DFB3]/16 px-3.5 text-xs font-bold text-[#41DFB3] ring-1 ring-[#41DFB3]/40 transition-colors hover:bg-[#41DFB3] hover:text-[#091512] disabled:opacity-50"
+                className="esports-chamfer-sm inline-flex min-h-[44px] items-center gap-1.5 border border-[#18E299]/45 bg-[#18E299]/14 px-3.5 font-mono text-xs font-extrabold uppercase text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#071510] disabled:opacity-50"
               >
                 <ShuffleThemeIcon className="h-3.5 w-3.5" />
-                {randomizing ? "Mengacak..." : "Acak 20 Kartu"}
+                {randomizing ? "MENGACAK..." : "ACAK 20"}
               </button>
               {selectedIds.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => onChangeSelectedIds([])}
-                  className="min-h-[42px] rounded-xl bg-white/8 px-3.5 text-xs font-bold text-[#F47C87] ring-1 ring-white/12 hover:bg-[#B42336]/25"
+                  className="esports-chamfer-sm min-h-[44px] border border-[#FF3355]/45 bg-[#FF3355]/14 px-3.5 font-mono text-xs font-extrabold uppercase text-[#FF5C77] hover:bg-[#FF3355] hover:text-white"
                 >
-                  Hapus Pack
+                  Reset
                 </button>
               ) : null}
             </div>
@@ -234,10 +240,10 @@ export function CustomPackModal({
             <button
               type="button"
               onClick={() => setCategory("all")}
-              className={`min-h-[34px] rounded-full px-3 text-xs font-bold ${
+              className={`min-h-[38px] rounded-sm px-3 font-mono text-xs font-extrabold uppercase ${
                 category === "all"
-                  ? "bg-[#F0C457] text-[#0D111C]"
-                  : "bg-[#0D111C] text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                  ? "bg-[#2979FF] text-white"
+                  : "border border-[#283248] bg-[#13161F] text-[#9BA7C2] hover:text-[#F2F5FA]"
               }`}
             >
               Semua
@@ -247,10 +253,10 @@ export function CustomPackModal({
                 key={cat.id}
                 type="button"
                 onClick={() => setCategory(cat.id)}
-                className={`min-h-[34px] rounded-full px-3 text-xs font-bold ${
+                className={`min-h-[38px] rounded-sm px-3 font-mono text-xs font-extrabold uppercase ${
                   category === cat.id
-                    ? "bg-[#F0C457] text-[#0D111C]"
-                    : "bg-[#0D111C] text-[#C4CADB] ring-1 ring-white/12 hover:text-[#F6F3EC]"
+                    ? "bg-[#2979FF] text-white"
+                    : "border border-[#283248] bg-[#13161F] text-[#9BA7C2] hover:text-[#F2F5FA]"
                 }`}
               >
                 {cat.id === "anime-japan"
@@ -271,7 +277,7 @@ export function CustomPackModal({
             </p>
           ) : results.length === 0 ? (
             <p className="py-10 text-center text-xs text-[#9CA8C2]">
-              Karakter nggak ketemu. Coba kata kunci lain, yuk.
+              Karakter tidak ditemukan. Coba kata kunci lain.
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -304,19 +310,19 @@ export function CustomPackModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0D111C]/75 px-5 py-3.5">
-          <p className="text-xs font-semibold text-[#C4CADB]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#283248] bg-[#0B0C10]/90 px-5 py-3.5">
+          <p className="text-xs font-semibold text-[#9BA7C2]">
             {selectedIds.length === 0
-              ? "Kalau kosong, room bakal pakai semua katalog sesuai Paket Kategori."
+              ? "Kosong berarti memakai seluruh katalog sesuai Paket Kategori."
               : selectedIds.length < MIN_PACK
-                ? `Tambah ${MIN_PACK - selectedIds.length} karakter lagi biar Custom Pack bisa dipakai.`
-                : `Siap dipakai! ${selectedIds.length} karakter udah kepilih buat ronde ini.`}
+                ? `Tambah ${MIN_PACK - selectedIds.length} karakter lagi agar Custom Pack bisa dipakai.`
+                : `Siap dipakai! ${selectedIds.length} karakter terkunci untuk ronde ini.`}
           </p>
           <button
             type="button"
             disabled={!isValidPack}
             onClick={onClose}
-            className="min-h-[42px] rounded-full bg-[#F0C457] px-6 text-xs font-black text-[#0D111C] transition-colors hover:bg-[#f7d57b] disabled:opacity-45"
+            className="esports-chamfer-sm min-h-[44px] bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF] disabled:opacity-45"
           >
             Simpan Pack
           </button>

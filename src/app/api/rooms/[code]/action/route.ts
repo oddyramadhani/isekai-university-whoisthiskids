@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   ensureExtraTables,
+  getCachedDbCharacters,
   getSql,
   mapDbCharacter,
   recordCharacterOutcome,
@@ -10,9 +11,25 @@ import {
 import { checkPreviewFuzzyGuess, type PreviewCharacter } from "@/data/preview-data";
 import {
   evaluateDraftBattle,
+  isValidRoomGameMode,
   type DraftStanding,
   type RoomGameMode,
 } from "@/lib/draft-battle";
+import type { StoredPokajanState } from "@/lib/pokajan-engine";
+import {
+  createInitialPokajanState,
+  stepPokajanAction,
+} from "@/lib/modes/pokajan-mode";
+import {
+  createInitialImpostorState,
+  stepImpostorAction,
+  type ImpostorRoomState,
+} from "@/lib/modes/impostor-mode";
+import {
+  createInitialTriviaState,
+  stepTriviaAction,
+  type TriviaRoomState,
+} from "@/lib/modes/trivia-mode";
 import { applyCharacterSolveToProfileConfig } from "@/lib/progression";
 import { syncTournamentRoomFinished } from "@/lib/tournament-engine";
 import {
@@ -43,6 +60,10 @@ interface RoomSettings {
   tabooMode?: boolean;
   tabooWords?: string[];
   gameMode?: RoomGameMode;
+  pokajanPresetId?: string;
+  pokajan?: StoredPokajanState;
+  impostor?: ImpostorRoomState;
+  trivia?: TriviaRoomState;
   responderPlayerId?: string | null;
   draftPools?: Record<string, string[]>;
   draftPicks?: Record<string, string[]>;
@@ -242,9 +263,15 @@ export async function POST(
         const tabooMode = Boolean(body.tabooMode);
         const gameMode: RoomGameMode = settings.tournamentId
           ? "classic"
-          : body.gameMode === "reverse" || body.gameMode === "draft"
+          : isValidRoomGameMode(body.gameMode)
             ? body.gameMode
             : "classic";
+        const pokajanPresetId =
+          typeof body.pokajanPresetId === "string"
+            ? body.pokajanPresetId
+            : typeof settings.pokajanPresetId === "string"
+              ? settings.pokajanPresetId
+              : "gacha";
 
         const nextSettings: RoomSettings = {
           ...settings,
@@ -253,6 +280,7 @@ export async function POST(
           turnTimer,
           partyFinish,
           gameMode,
+          pokajanPresetId,
           allowedCategories: settings.tournamentId
             ? normalizeAllowedCategories(settings.allowedCategories)
             : allowedCategories,
@@ -299,12 +327,6 @@ export async function POST(
             { status: 403 }
           );
         }
-        if (players.length < 2) {
-          return NextResponse.json(
-            { error: "Minimal butuh 2 pemain di room untuk memulai." },
-            { status: 400 }
-          );
-        }
 
         const assignmentMap = buildCircularAssignments(
           players.map((p) => p.id)
@@ -313,6 +335,27 @@ export async function POST(
           body.settings && typeof body.settings === "object"
             ? (body.settings as Record<string, unknown>)
             : null;
+        const earlyMode: RoomGameMode = settings.tournamentId
+          ? "classic"
+          : isValidRoomGameMode(incoming?.gameMode)
+            ? incoming.gameMode
+            : isValidRoomGameMode(settings.gameMode)
+              ? settings.gameMode
+              : "classic";
+        const allowsSoloStart =
+          earlyMode === "pokajan" || earlyMode === "trivia";
+        if (!allowsSoloStart && players.length < 2) {
+          return NextResponse.json(
+            { error: "Minimal butuh 2 pemain di room untuk memulai." },
+            { status: 400 }
+          );
+        }
+        if (earlyMode === "pokajan" && players.length > 4) {
+          return NextResponse.json(
+            { error: "Mode Pokajan maksimal 4 pemain." },
+            { status: 400 }
+          );
+        }
         const rhythm =
           incoming?.rhythm === "free-flow"
             ? "free-flow"
@@ -355,13 +398,13 @@ export async function POST(
           incoming && "tabooMode" in incoming
             ? Boolean(incoming.tabooMode)
             : Boolean(settings.tabooMode);
-        const gameMode: RoomGameMode = settings.tournamentId
-          ? "classic"
-          : incoming?.gameMode === "reverse" || incoming?.gameMode === "draft"
-            ? incoming.gameMode
-            : settings.gameMode === "reverse" || settings.gameMode === "draft"
-              ? settings.gameMode
-              : "classic";
+        const gameMode: RoomGameMode = earlyMode;
+        const pokajanPresetId =
+          typeof incoming?.pokajanPresetId === "string"
+            ? incoming.pokajanPresetId
+            : typeof settings.pokajanPresetId === "string"
+              ? settings.pokajanPresetId
+              : "gacha";
         const effectiveCategories = settings.tournamentId
           ? normalizeAllowedCategories(settings.allowedCategories)
           : allowedCategories;
@@ -380,6 +423,105 @@ export async function POST(
           finalAssignmentMap = firstGuesser
             ? { [responderPlayerId]: firstGuesser.id }
             : {};
+        } else if (
+          gameMode === "pokajan" ||
+          gameMode === "impostor" ||
+          gameMode === "trivia"
+        ) {
+          const allChars = await getCachedDbCharacters();
+          const filteredCatalog = allChars.filter((c) => {
+            if (
+              effectiveCustomPack.length >= MIN_CUSTOM_PACK_SIZE &&
+              !effectiveCustomPack.includes(c.id)
+            ) {
+              return false;
+            }
+            if (effectiveCategories.length > 0) {
+              const norm =
+                c.category === "meme-anime" ? "anime-japan" : c.category;
+              if (!effectiveCategories.includes(norm)) return false;
+            }
+            return true;
+          });
+          const modePool =
+            filteredCatalog.length >= 12 ? filteredCatalog : allChars;
+
+          let modePatch: Partial<RoomSettings> = {};
+          let initialActivePlayerId: string | null = null;
+
+          if (gameMode === "pokajan") {
+            const pkInit = createInitialPokajanState(
+              allChars,
+              pokajanPresetId,
+              players
+            );
+            if (!pkInit.ok) {
+              return NextResponse.json({ error: pkInit.error }, { status: 400 });
+            }
+            modePatch = { pokajan: pkInit.state };
+            initialActivePlayerId = players[0].id;
+          } else if (gameMode === "impostor") {
+            const impInit = createInitialImpostorState(modePool, players);
+            if (!impInit.ok) {
+              return NextResponse.json(
+                { error: impInit.error },
+                { status: 400 }
+              );
+            }
+            modePatch = { impostor: impInit.state };
+          } else if (gameMode === "trivia") {
+            const trvInit = createInitialTriviaState(modePool, players);
+            if (!trvInit.ok) {
+              return NextResponse.json(
+                { error: trvInit.error },
+                { status: 400 }
+              );
+            }
+            modePatch = { trivia: trvInit.state };
+          }
+
+          const partySettings: RoomSettings = {
+            ...settings,
+            rhythm,
+            maxLives,
+            turnTimer,
+            partyFinish,
+            gameMode,
+            pokajanPresetId,
+            pokajan: undefined,
+            impostor: undefined,
+            trivia: undefined,
+            ...modePatch,
+            playingStartedAt: new Date().toISOString(),
+            allowedCategories: effectiveCategories,
+            allowedCharacterIds: effectiveCustomPack,
+            tabooMode: false,
+            tabooWords: [],
+            callouts: {},
+            playerHints: {},
+            assignmentMap: {},
+          };
+
+          await Promise.all([
+            sql`DELETE FROM room_assignments WHERE room_code = ${code}`,
+            sql`DELETE FROM room_messages WHERE room_code = ${code}`,
+            sql`
+              UPDATE room_players
+              SET has_assigned = TRUE, finished_rank = NULL, lives_remaining = ${maxLives}
+              WHERE room_code = ${code} AND kicked_at IS NULL
+            `,
+            sql`
+              UPDATE rooms
+              SET status = 'PLAYING',
+                  settings = ${JSON.stringify(partySettings)}::jsonb,
+                  active_turn_player_id = ${initialActivePlayerId},
+                  turn_started_at = ${initialActivePlayerId ? new Date().toISOString() : null},
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+          return NextResponse.json({ ok: true });
         } else if (gameMode === "draft") {
           const dbCats = effectiveCategories.includes("anime-japan")
             ? [...effectiveCategories, "meme-anime"]
@@ -1878,6 +2020,264 @@ export async function POST(
           WHERE code = ${code}
         `;
         return NextResponse.json({ ok: true, hint: hintText });
+      }
+
+      case "pokajan_draw":
+      case "pokajan_discard":
+      case "pokajan_call":
+      case "pokajan_pass": {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "pokajan" ||
+          !settings.pokajan
+        ) {
+          return NextResponse.json(
+            { error: "Room tidak sedang dalam mode Pokajan." },
+            { status: 409 }
+          );
+        }
+        const cardUid =
+          typeof body.cardUid === "string" ? body.cardUid.trim() : undefined;
+        const step = stepPokajanAction(
+          settings.pokajan,
+          me.id,
+          body.type,
+          cardUid
+        );
+        if (!step.ok) {
+          return NextResponse.json(
+            { error: step.error },
+            { status: step.status }
+          );
+        }
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          pokajan: step.nextStored,
+        };
+
+        if (step.finished) {
+          const rankedHumans = step.hydrated.seats
+            .filter((s) => !s.isBot)
+            .slice()
+            .sort((a, b) => b.coins - a.coins);
+          await Promise.all([
+            ...rankedHumans.map((h, idx) => {
+              const pRow = players.find((p) => p.id === h.seatId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${h.seatId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `Pokajan · ${step.hydrated.bonusCharacter.name}`,
+                  characterOrigin: `${h.coins} Koin Akhir`,
+                  characterImageUrl: step.hydrated.bonusCharacter.imageUrl,
+                  rank: idx + 1,
+                  points: 0,
+                  outcome: idx === 0 ? "won" : "eliminated",
+                }),
+              ]);
+            }),
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  turn_started_at = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                active_turn_player_id = ${step.nextActiveTurnPlayerId},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      case "impostor_clue":
+      case "impostor_vote": {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "impostor" ||
+          !settings.impostor
+        ) {
+          return NextResponse.json(
+            { error: "Room tidak sedang dalam mode Undercover." },
+            { status: 409 }
+          );
+        }
+        const step = stepImpostorAction(settings.impostor, me.id, body.type, {
+          clue: typeof body.clue === "string" ? body.clue : undefined,
+          targetSeatId:
+            typeof body.targetSeatId === "string"
+              ? body.targetSeatId
+              : undefined,
+        });
+        if (!step.ok) {
+          return NextResponse.json(
+            { error: step.error },
+            { status: step.status }
+          );
+        }
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          impostor: step.nextState,
+        };
+
+        if (step.finished) {
+          const impWon = step.nextState.winner === "IMPOSTORS";
+          const humanSeats = step.nextState.seats.filter((s) => !s.isBot);
+          await Promise.all([
+            ...humanSeats.map((hs) => {
+              const isImp = step.nextState.impostorIds.includes(hs.seatId);
+              const didWin = (impWon && isImp) || (!impWon && !isImp);
+              const rank = didWin ? 1 : 2;
+              const myCard = isImp
+                ? step.nextState.impostor
+                : step.nextState.civilian;
+              const pRow = players.find((p) => p.id === hs.seatId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${rank}
+                  WHERE id = ${hs.seatId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `${myCard.name} · ${isImp ? "Undercover" : "Civilian"}`,
+                  characterOrigin: myCard.origin,
+                  characterImageUrl: myCard.imageUrl,
+                  rank,
+                  points: 0,
+                  outcome: didWin ? "won" : "eliminated",
+                }),
+              ]);
+            }),
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      case "trivia_guess":
+      case "trivia_reveal_clue":
+      case "trivia_next": {
+        if (
+          room.status !== "PLAYING" ||
+          settings.gameMode !== "trivia" ||
+          !settings.trivia
+        ) {
+          return NextResponse.json(
+            { error: "Room tidak sedang dalam mode Speed Trivia." },
+            { status: 409 }
+          );
+        }
+        const step = stepTriviaAction(
+          settings.trivia,
+          me.id,
+          isHost,
+          body.type,
+          typeof body.guess === "string" ? body.guess : undefined
+        );
+        if (!step.ok) {
+          return NextResponse.json(
+            { error: step.error },
+            { status: step.status }
+          );
+        }
+
+        const nextSettings: RoomSettings = {
+          ...settings,
+          trivia: step.nextState,
+        };
+
+        if (step.solvedCharacter) {
+          recordCharacterOutcome(step.solvedCharacter.id, "solved", 15).catch(
+            () => {}
+          );
+        }
+
+        if (step.finished) {
+          const ranked = step.nextState.scores
+            .slice()
+            .sort(
+              (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
+            );
+          const lastQ =
+            step.nextState.questions[step.nextState.questions.length - 1];
+          await Promise.all([
+            ...ranked.map((sc, idx) => {
+              const pRow = players.find((p) => p.id === sc.playerId);
+              return Promise.all([
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${sc.playerId}
+                `,
+                recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `Speed Trivia · ${sc.score} Skor`,
+                  characterOrigin: `${sc.solvedCount}/${step.nextState.totalQuestions} Terjawab`,
+                  characterImageUrl: lastQ?.imageUrl,
+                  rank: idx + 1,
+                  points: 0,
+                  outcome: idx === 0 ? "won" : "eliminated",
+                }),
+              ]);
+            }),
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
+          ]);
+        } else {
+          await sql`
+            UPDATE rooms
+            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+          `;
+        }
+        return NextResponse.json({
+          ok: true,
+          correct: step.correct,
+          pointsAwarded: step.pointsAwarded,
+        });
       }
 
       case "rematch": {

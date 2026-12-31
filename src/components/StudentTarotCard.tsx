@@ -17,7 +17,7 @@ interface SealedCardProps {
 }
 
 /**
- * Minecraft-style crisp pixel-art heart row for player life indicators.
+ * Crisp pixel/tactical heart pips for player life indicators.
  */
 export function PixelHeartRow({
   lives,
@@ -30,8 +30,8 @@ export function PixelHeartRow({
 }) {
   if (maxLives <= 0) {
     return (
-      <span className="rounded bg-[#41DFB3]/18 px-1.5 py-0.5 text-[10px] font-extrabold text-[#41DFB3]">
-        Bebas
+      <span className="rounded-sm bg-[#18E299]/18 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#18E299]">
+        FREE
       </span>
     );
   }
@@ -43,9 +43,9 @@ export function PixelHeartRow({
     >
       {Array.from({ length: maxLives }).map((_, idx) => {
         const filled = idx < safeLives;
-        const fill = filled ? "#E03C4B" : "#283147";
-        const border = filled ? "#111829" : "#151c2b";
-        const shine = filled ? "#FFD6DB" : "#3a4563";
+        const fill = filled ? "#FF3355" : "#252D40";
+        const border = filled ? "#0B0C10" : "#151924";
+        const shine = filled ? "#FFD1D9" : "#38435E";
         return (
           <svg
             key={idx}
@@ -79,8 +79,7 @@ const CARD_WIDTH: Record<"xs" | "sm" | "md" | "lg", string> = {
 };
 
 /**
- * Full-art TCG collector card back (5:7 portrait ratio)
- * for the player's fully anonymous secret identity.
+ * Tactical Classified Card Back (5:7 portrait ratio)
  */
 export function SealedIdentityCard({
   ownerName,
@@ -91,19 +90,19 @@ export function SealedIdentityCard({
 }: SealedCardProps) {
   if (hideHeader) {
     return (
-      <div className="mx-auto flex w-full flex-col items-center select-none">
-        <div className="tcg-back-frame relative aspect-[5/7] w-full rounded-[13px] p-[2.5px] shadow-[0_10px_24px_rgba(0,0,0,0.48)] transition-transform duration-200 hover:-translate-y-1">
-          <div className="tarot-seal-surface relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[10.5px] border border-[#F0C457]/65 px-2 py-2.5 text-center text-[#F6F3EC]">
-            <span className="h-1 w-6 rounded-full bg-[#F0C457]/35" />
+      <div className="mx-auto flex w-full select-none flex-col items-center">
+        <div className="tcg-back-frame esports-chamfer-sm relative aspect-[5/7] w-full p-[2px] shadow-[0_10px_24px_rgba(0,0,0,0.55)] transition-transform duration-200 hover:-translate-y-1">
+          <div className="tarot-seal-surface esports-chamfer-sm relative flex h-full w-full flex-col items-center justify-between overflow-hidden border border-[#2979FF]/60 px-1.5 py-2 text-center text-[#F4F6FA]">
+            <span className="h-1 w-5 rounded-full bg-[#2979FF]/50" />
             <div className="flex flex-col items-center">
-              <p className="font-display text-lg font-extrabold leading-none tracking-wider text-[#F0C457] sm:text-xl">
+              <p className="font-mono text-sm font-black leading-none tracking-widest text-[#2979FF] sm:text-base">
                 ???
               </p>
-              <p className="mt-1 text-[10px] font-semibold text-[#C4CADB]">
-                Tersegel
+              <p className="mt-1 font-mono text-[9px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                Sealed
               </p>
             </div>
-            <span className="w-full truncate border-t border-[#F0C457]/25 pt-1.5 text-[10.5px] font-extrabold text-[#F6F3EC]">
+            <span className="w-full truncate border-t border-[#2979FF]/30 pt-1 font-mono text-[9.5px] font-extrabold uppercase text-[#F4F6FA]">
               Kartumu
             </span>
           </div>
@@ -118,40 +117,38 @@ export function SealedIdentityCard({
         hideHeader ? "w-full" : CARD_WIDTH[size]
       }`}
     >
-      <div className="tcg-back-frame relative aspect-[5/7] w-full rounded-[16px] p-[6px] transition-transform duration-300 hover:-translate-y-1">
-        <div className="tarot-seal-surface relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[11px] border border-[#F0C457]/75 p-3 text-[#F6F3EC]">
-          <div className="flex items-center justify-between">
-            <span className="font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#F0C457]">
-              Isekai TCG
+      <div className="tcg-back-frame esports-chamfer relative aspect-[5/7] w-full p-[3px] transition-transform duration-200 hover:-translate-y-1">
+        <div className="tarot-seal-surface esports-chamfer relative flex h-full w-full flex-col justify-between overflow-hidden border border-[#2979FF]/55 p-3 text-[#F4F6FA]">
+          <div className="flex items-center justify-between border-b border-[#2979FF]/25 pb-1.5">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#2979FF]">
+              ISU // CLASSIFIED
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#0D111C]/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#F6F3EC]">
-              <EyeHiddenIcon className="h-2.5 w-2.5 text-[#F0C457]" />
-              Secret
+            <span className="inline-flex items-center gap-1 rounded-sm bg-[#FF3355]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FF3355] ring-1 ring-[#FF3355]/45">
+              <EyeHiddenIcon className="h-2.5 w-2.5" />
+              LOCKED
             </span>
           </div>
 
           <div className="relative flex flex-1 flex-col items-center justify-center text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#F0C457] bg-[#0D111C]/90 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-[#F0C457]/75 bg-[#1B2B52]">
-                <span className="font-display text-3xl font-extrabold text-[#F7D57B]">
-                  ?
-                </span>
+            <div className="esports-chamfer-sm flex h-20 w-20 items-center justify-center border border-[#2979FF] bg-[#0B0C10]/90 shadow-[0_10px_24px_rgba(0,0,0,0.5)]">
+              <div className="flex h-14 w-14 items-center justify-center border border-dashed border-[#2979FF]/70 bg-[#141D33]">
+                <span className="font-display text-3xl text-[#2979FF]">?</span>
               </div>
             </div>
-            <p className="mt-2.5 font-display text-xl font-extrabold tracking-widest text-[#F6F3EC]">
-              ???
+            <p className="mt-2.5 font-mono text-lg font-extrabold tracking-[0.2em] text-[#F4F6FA]">
+              [ ??? ]
             </p>
-            <p className="mt-0.5 text-[11px] font-medium text-[#C4CADB]">
-              Who is this kids??
+            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#9BA7C2]">
+              Target Rahasia
             </p>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#F0C457]/30 pt-2">
-            <span className="max-w-[75%] truncate text-[11px] font-bold text-[#F7D57B]">
+          <div className="flex items-center justify-between border-t border-[#2979FF]/25 pt-1.5">
+            <span className="max-w-[75%] truncate text-[11px] font-bold text-[#F4F6FA]">
               {ownerName}
             </span>
-            <span className="font-display text-[10px] font-bold text-[#C4CADB]">
-              ISU
+            <span className="font-mono text-[10px] font-bold text-[#2979FF]">
+              UNIT-01
             </span>
           </div>
         </div>
@@ -159,10 +156,10 @@ export function SealedIdentityCard({
 
       {typeof livesRemaining === "number" && typeof maxLives === "number" ? (
         <div
-          className="mt-2.5 flex items-center gap-1.5 rounded-full bg-[#0D111C]/85 px-3 py-1 text-[11px] font-medium tabular-nums ring-1 ring-white/15"
+          className="mt-2 flex items-center gap-1.5 rounded-sm border border-[#2B354B] bg-[#0F131D] px-3 py-1 font-mono text-[11px] font-bold tabular-nums"
           aria-label={`${livesRemaining} dari ${maxLives} nyawa tersisa`}
         >
-          <span className="text-[#C4CADB]">Nyawa</span>
+          <span className="text-[#9BA7C2]">HP</span>
           {maxLives > 0 ? (
             <span className="flex items-center gap-1">
               {Array.from({ length: maxLives }).map((_, idx) => {
@@ -172,14 +169,14 @@ export function SealedIdentityCard({
                     key={idx}
                     filled={active}
                     className={`h-3.5 w-3.5 ${
-                      active ? "text-[#F47C87]" : "text-[#667AA8]"
+                      active ? "text-[#FF3355]" : "text-[#323C54]"
                     }`}
                   />
                 );
               })}
             </span>
           ) : (
-            <span className="font-bold text-[#41DFB3]">Bebas</span>
+            <span className="font-bold text-[#18E299]">FREE</span>
           )}
         </div>
       ) : null}
@@ -210,38 +207,46 @@ const FULL_ART_BACKDROP: Record<
   MediaType,
   {
     artGradient: string;
-    orbBg: string;
+    accentHex: string;
+    code: string;
   }
 > = {
   Game: {
     artGradient:
-      "radial-gradient(circle at 65% 28%, rgba(104, 164, 230, 0.42), transparent 55%), linear-gradient(160deg, #16294B 0%, #233E6E 45%, #111A30 100%)",
-    orbBg: "#2557A7",
+      "radial-gradient(circle at 60% 28%, rgba(255, 200, 59, 0.24), transparent 58%), linear-gradient(160deg, #151B2A 0%, #1E2840 50%, #0D1018 100%)",
+    accentHex: "#FFC83B",
+    code: "GME",
   },
   Streamer: {
     artGradient:
-      "radial-gradient(circle at 65% 28%, rgba(92, 194, 232, 0.42), transparent 55%), linear-gradient(160deg, #0E2F3D 0%, #19536A 45%, #0D1E28 100%)",
-    orbBg: "#0D7087",
+      "radial-gradient(circle at 60% 28%, rgba(24, 226, 153, 0.24), transparent 58%), linear-gradient(160deg, #0E1F28 0%, #14323E 50%, #0B1218 100%)",
+    accentHex: "#18E299",
+    code: "VTB",
   },
   Meme: {
     artGradient:
-      "radial-gradient(circle at 65% 28%, rgba(240, 196, 87, 0.42), transparent 55%), linear-gradient(160deg, #3B2B11 0%, #5E4318 45%, #1F170B 100%)",
-    orbBg: "#9A660A",
+      "radial-gradient(circle at 60% 28%, rgba(255, 51, 85, 0.24), transparent 58%), linear-gradient(160deg, #24131D 0%, #381B2B 50%, #120B10 100%)",
+    accentHex: "#FF3355",
+    code: "MEM",
   },
   Anime: {
     artGradient:
-      "radial-gradient(circle at 65% 28%, rgba(168, 140, 232, 0.42), transparent 55%), linear-gradient(160deg, #271E42 0%, #433273 45%, #171229 100%)",
-    orbBg: "#57409E",
+      "radial-gradient(circle at 60% 28%, rgba(41, 121, 255, 0.26), transparent 58%), linear-gradient(160deg, #111A30 0%, #1A2B4E 50%, #0B0F1A 100%)",
+    accentHex: "#2979FF",
+    code: "ANM",
   },
 };
 
+const CATALOG_INDEX_MAP = new Map<string, number>(
+  PREVIEW_CHARACTERS.map((c, idx) => [c.id, idx + 1])
+);
+
 /**
- * Full-Art Pokémon TCG (Illustration Rare style) portrait card (5:7):
- * - Full-bleed character artwork covering the entire card
- * - Text overlaid cleanly on top & bottom dark scrims for guaranteed WCAG AA contrast
- * - No top-left category pill: pure focus on Character Name + Rating/Kanji orb
- * - Full character name pops up cleanly on hover/focus when truncated
- * - Friendly rounded typography (M PLUS Rounded 1c) for lore & traits
+ * VCT x Endfield Tactical Esports Character Card (5:7):
+ * - Dedicated top plated header bar (Name + RT score + type crest) ABOVE portrait
+ * - Unobstructed full-bleed portrait window in center (zero muddy dual scrims hiding face)
+ * - Clean plated dossier bar BELOW portrait (Origin + primary trait)
+ * - No dead keyboard tabIndex on non-interactive wrapper
  */
 export function RevealedIdentityCard({
   ownerName,
@@ -259,9 +264,8 @@ export function RevealedIdentityCard({
   size = "md",
 }: RevealedCardProps) {
   const palette = FULL_ART_BACKDROP[character.mediaType];
-  const aniMatch = character.id.match(/^ani-(\d+)$/);
-  const catalogNum =
-    PREVIEW_CHARACTERS.findIndex((c) => c.id === character.id) + 1;
+  const aniMatch = character.id.match(/^ani(?:list)?-(\d+)$/);
+  const catalogNum = CATALOG_INDEX_MAP.get(character.id) ?? 0;
   const formattedNum = aniMatch
     ? `#${aniMatch[1]}`
     : catalogNum > 0
@@ -271,39 +275,46 @@ export function RevealedIdentityCard({
   const isMini = size === "xs";
   const isTabletopMini = isMini && hideOwnerHeader;
   const isCompact = size === "sm" || size === "xs";
-  const canClickCard = Boolean(onInspectFacts && (isTabletopMini || inspectOnCardClick));
+  const canClickCard = Boolean(
+    onInspectFacts && (isTabletopMini || inspectOnCardClick)
+  );
+  const [imgFailed, setImgFailed] = useState(false);
   const cardFrameRef = useRef<HTMLDivElement | null>(null);
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const nameTextRef = useRef<HTMLSpanElement | null>(null);
   const [overflowPx, setOverflowPx] = useState(0);
 
   useEffect(() => {
+    setImgFailed(false);
+  }, [character.imageUrl]);
+
+  useEffect(() => {
     if (disableMarquee) {
       setOverflowPx(0);
       return;
     }
+    const container = nameContainerRef.current;
+    const textEl = nameTextRef.current;
+    if (!container || !textEl) return;
+
     const measure = () => {
-      const container = nameContainerRef.current;
-      const textEl = nameTextRef.current;
-      if (!container || !textEl) return;
       const diff = Math.ceil(textEl.scrollWidth - container.clientWidth);
       setOverflowPx(diff > 2 ? diff + 6 : 0);
     };
 
     measure();
-    const raf = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", measure);
-    };
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(measure);
+      ro.observe(container);
+      return () => ro.disconnect();
+    }
   }, [character.name, size, disableMarquee]);
 
   const hasOverflow = overflowPx > 0;
   const marqueeStyle = hasOverflow
     ? ({
         "--marquee-shift": `-${overflowPx}px`,
-        "--marquee-duration": `${Math.max(1.2, Math.min(3.6, overflowPx / 38)).toFixed(2)}s`,
+        "--marquee-duration": `${Math.max(1.2, Math.min(3.4, overflowPx / 38)).toFixed(2)}s`,
       } as React.CSSProperties)
     : undefined;
 
@@ -315,38 +326,40 @@ export function RevealedIdentityCard({
     >
       {ownerName && !hideOwnerHeader ? (
         <div className="mb-1.5 flex w-full flex-col items-center text-center">
-          <div className="flex max-w-full items-center justify-center gap-1">
+          <div className="flex max-w-full items-center justify-center gap-1.5">
             <p
-              className={`truncate font-bold text-[#F6F3EC] ${
+              className={`truncate font-bold text-[#F4F6FA] ${
                 isMini ? "text-[11px]" : "text-xs"
               }`}
             >
               {ownerName}
             </p>
             {isActiveTurn ? (
-              <span className="shrink-0 rounded-full bg-[#F0C457] px-1.5 py-[1px] text-[9px] font-extrabold text-[#0D111C]">
-                Bertanya
+              <span className="shrink-0 rounded-sm bg-[#FF3355] px-1.5 py-[1px] font-mono text-[9px] font-extrabold uppercase text-white">
+                ACTIVE
               </span>
             ) : null}
             {typeof finishedRank === "number" ? (
-              <span className="shrink-0 rounded-full bg-[#41DFB3] px-1.5 py-[1px] text-[9px] font-extrabold text-[#0B1512]">
+              <span className="shrink-0 rounded-sm bg-[#18E299] px-1.5 py-[1px] font-mono text-[9px] font-extrabold text-[#081510]">
                 #{finishedRank}
               </span>
             ) : null}
           </div>
           {assignedBy && !isMini ? (
-            <p className="truncate text-[11px] text-[#C4CADB]">
-              dari {assignedBy}
+            <p className="truncate font-mono text-[10px] text-[#9BA7C2]">
+              BY // {assignedBy}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {/* Outer Metallic Foil Bevel Frame */}
+      {/* Tactical Chamfered Outer Bevel Frame */}
       <div
         ref={cardFrameRef}
-        tabIndex={0}
+        title={character.name}
         role={canClickCard ? "button" : undefined}
+        tabIndex={canClickCard ? 0 : undefined}
+        aria-label={canClickCard ? `Lihat detail ${character.name}` : undefined}
         onClick={
           canClickCard
             ? () =>
@@ -369,298 +382,166 @@ export function RevealedIdentityCard({
               }
             : undefined
         }
-        title={
-          canClickCard
-            ? `${character.name} (${character.origin}) — Klik untuk Fact Sheet`
-            : character.name
-        }
-        aria-label={`${character.name}, ${character.mediaType} ${character.origin}, Rating ${character.previewRating}`}
         className={`${
           highlightSelected || isActiveTurn
             ? "tcg-gold-frame"
             : playerStatus === "solved"
-              ? "bg-[#41DFB3]/70"
+              ? "bg-[#18E299]"
               : playerStatus === "forfeit" || playerStatus === "eliminated"
-                ? "bg-[#F47C87]/55 opacity-65 grayscale-[35%]"
+                ? "bg-[#FF3355]/65 opacity-70 grayscale-[45%]"
                 : neutralIdleBorder
-                  ? "bg-white/25"
+                  ? "bg-[#2C364D]"
                   : "tcg-silver-frame"
-        } ${
-          canClickCard
-            ? "cursor-pointer hover:ring-2 hover:ring-[#F0C457]/75"
-            : ""
-        } card-cq relative aspect-[5/7] w-full shadow-[0_10px_22px_rgba(0,0,0,0.42)] transition-transform duration-300 ease-out group-hover/card:-translate-y-1.5 ${
-          isMini ? "rounded-[13px] p-[2.5px]" : "rounded-[16px] p-[6px]"
-        }`}
+        } card-cq esports-chamfer-sm relative aspect-[5/7] w-full transition-transform duration-200 ease-out group-hover/card:-translate-y-1 ${
+          canClickCard ? "cursor-pointer" : ""
+        } ${isMini ? "p-[2px]" : "p-[3px]"}`}
       >
-        {/* Full-Card Edge-to-Edge Artwork Canvas */}
-        <div
-          style={{ background: palette.artGradient }}
-          className={`relative flex h-full w-full flex-col justify-between overflow-hidden text-[#F6F3EC] ${
-            isMini ? "rounded-[10px]" : "rounded-[11px]"
-          }`}
-        >
-          {typeof finishedRank === "number" ? (
-            <span className="card-stamp-fluid absolute left-1 top-1 z-20 inline-flex items-center truncate rounded bg-[#41DFB3] font-black text-[#091512] shadow">
-              JUARA #{finishedRank}
-            </span>
-          ) : playerStatus === "forfeit" || playerStatus === "eliminated" ? (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#090d16]/55 px-1">
-              <span className="card-stamp-fluid inline-flex items-center justify-center truncate rounded bg-[#F47C87] font-black text-[#0d111c] shadow">
-                {playerStatus === "forfeit" ? "MENYERAH" : "ELIMINASI"}
-              </span>
-            </div>
-          ) : null}
-          {/* Full-bleed Character Portrait Image (or stylized full-card art placeholder in preview) */}
-          {character.imageUrl ? (
-            <img
-              src={character.imageUrl}
-              alt={character.name}
-              width={280}
-              height={392}
-              className="absolute inset-0 h-full w-full object-cover object-top"
-            />
-          ) : isTabletopMini ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-1.5 top-1.5 bottom-[36%] flex flex-col items-center justify-center rounded-[8px] border border-white/10 bg-[#0B101D]/75 px-1"
-            >
-              <span
-                style={{ color: character.crestTone }}
-                className="font-display text-2xl font-extrabold leading-none drop-shadow"
-              >
-                {character.kanjiMark}
-              </span>
-              <span className="mt-1 truncate text-[9px] font-semibold text-[#C4CADB]">
-                {character.mediaType === "Streamer"
-                  ? "VTuber"
-                  : character.mediaType}
-              </span>
-            </div>
-          ) : (
-            <div
-              aria-hidden="true"
-              className="tcg-holo-sheen absolute inset-0 flex flex-col items-center justify-center"
-            >
-              <span
-                style={{ color: character.crestTone }}
-                className={`pointer-events-none select-none font-display font-extrabold leading-none opacity-[0.16] ${
-                  isMini ? "text-[92px]" : "text-[138px]"
-                }`}
-              >
-                {character.kanjiMark}
-              </span>
-              <div
-                className={`absolute inset-0 flex flex-col items-center justify-center ${
-                  isMini ? "pb-4" : "pb-8"
-                }`}
-              >
-                <div
-                  style={{
-                    borderColor: character.crestTone,
-                    color: character.crestTone,
-                  }}
-                  className={`flex items-center justify-center rounded-full border-2 bg-[#0B0F1A]/60 shadow-[0_8px_24px_rgba(0,0,0,0.4)] ${
-                    isMini ? "h-11 w-11" : "h-16 w-16"
-                  }`}
-                >
-                  <span
-                    className={`font-display font-extrabold ${
-                      isMini ? "text-xl" : "text-3xl"
-                    }`}
-                  >
-                    {character.kanjiMark}
-                  </span>
-                </div>
-                {!isMini ? (
-                  <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#0B0F1A]/75 px-2.5 py-0.5 text-[10px] font-medium text-[#F6F3EC] ring-1 ring-white/15">
-                    <PortraitFrameIcon className="h-3 w-3 text-[#F0C457]" />
-                    Full-Art API Portrait
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          )}
-
-          {/* Top Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
-          {!isTabletopMini ? (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[36%] bg-gradient-to-b from-[#090D18]/92 via-[#090D18]/60 to-transparent"
-            />
-          ) : null}
-
-          {/* Bottom Dark Scrim for Guaranteed Contrast Over Any Full-Art Image */}
+        <div className="esports-chamfer-sm relative flex h-full w-full flex-col overflow-hidden bg-[#0F131D] text-[#F4F6FA]">
+          {/* 1. PLATED TOP HEADER BAR (Outside Artwork!) */}
           <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 ${
-              isTabletopMini
-                ? character.imageUrl
-                  ? "h-[52%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/80 to-transparent"
-                  : "h-[36%] bg-[#090D18]/85"
-                : "h-[56%] bg-gradient-to-t from-[#090D18]/96 via-[#090D18]/84 to-transparent"
+            className={`relative z-10 flex shrink-0 items-center justify-between gap-1 border-b border-[#283248] bg-[#0D1018] ${
+              isMini ? "px-1.5 py-1" : "px-2.5 py-1.5"
             }`}
-          />
-
-          {isTabletopMini ? (
-            <>
-              <div className="relative z-10 flex justify-end p-1.5">
-                {character.imageUrl ? (
-                  <span
-                    style={{ backgroundColor: palette.orbBg }}
-                    className="flex h-4 w-4 items-center justify-center rounded-full border border-white/75 font-display text-[8px] font-bold text-white shadow-sm"
-                    title={character.categoryLabel}
-                  >
-                    {character.kanjiMark}
-                  </span>
-                ) : null}
-              </div>
-              <div className="relative z-10 px-2 pb-1.5 text-left">
-                <div
-                  ref={nameContainerRef}
-                  className={`min-w-0 overflow-hidden whitespace-nowrap ${
-                    hasOverflow ? "tcg-name-fade" : ""
-                  }`}
-                >
-                  <h3 className="font-display text-[11px] font-extrabold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                    <span
-                      ref={nameTextRef}
-                      data-overflow={hasOverflow ? "true" : "false"}
-                      style={marqueeStyle}
-                      className="tcg-name-track"
-                    >
-                      {character.name}
-                    </span>
-                  </h3>
-                </div>
-                <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#C4CADB]">
-                  {character.origin}
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* 1. TOP OVERLAY: Character Name (Hover-Only Running Text if overflowing) + RT Orb */}
-              <div className={`relative z-10 ${isMini ? "px-2 pt-2" : "px-2.5 pt-2.5"}`}>
-            <div className="flex items-center justify-between gap-1">
-              <div
-                ref={nameContainerRef}
-                className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap ${
-                  hasOverflow ? "tcg-name-fade" : ""
+          >
+            <div
+              ref={nameContainerRef}
+              className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap ${
+                hasOverflow ? "tcg-name-fade" : ""
+              }`}
+            >
+              <h3
+                className={`font-bold leading-tight text-[#F4F6FA] ${
+                  isMini
+                    ? "text-[11px]"
+                    : isCompact
+                      ? "text-[12.5px]"
+                      : "text-[14px]"
                 }`}
               >
-                <h3
-                  className={`font-display font-extrabold leading-tight text-[#FFFFFF] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] ${
-                    isMini
-                      ? "text-[12px]"
-                      : isCompact
-                        ? "text-[14px]"
-                        : "text-[16px]"
-                  }`}
-                >
-                  <span
-                    ref={nameTextRef}
-                    data-overflow={hasOverflow ? "true" : "false"}
-                    style={marqueeStyle}
-                    className="tcg-name-track"
-                  >
-                    {character.name}
-                  </span>
-                </h3>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-0.5">
-                {!isMini ? (
-                  <span className="text-[9px] font-bold uppercase text-[#C4CADB]">
-                    RT
-                  </span>
-                ) : null}
                 <span
-                  className={`font-display font-extrabold leading-none tabular-nums text-[#F7D57B] ${
-                    isMini
-                      ? "text-[11px]"
-                      : isCompact
-                        ? "text-[13px]"
-                        : "text-[15px]"
-                  }`}
+                  ref={nameTextRef}
+                  data-overflow={hasOverflow ? "true" : "false"}
+                  style={marqueeStyle}
+                  className="tcg-name-track"
                 >
-                  {character.previewRating}
+                  {character.name}
                 </span>
-                <span
-                  style={{ backgroundColor: palette.orbBg }}
-                  className={`flex items-center justify-center rounded-full border border-white/80 font-display font-bold text-white shadow-sm ${
-                    isMini ? "h-4 w-4 text-[8px]" : "h-4.5 w-4.5 text-[9px]"
-                  }`}
-                  title={character.categoryLabel}
-                >
-                  {character.kanjiMark}
-                </span>
-              </div>
+              </h3>
             </div>
 
-            {!isMini ? (
-              <div className="mt-1 flex justify-end">
-                <span className="max-w-[82%] truncate rounded-full bg-[#090D18]/85 px-2 py-[2px] text-[9.5px] font-bold text-[#F7D57B] ring-1 ring-[#F0C457]/55">
-                  {character.origin}
+            <div className="flex shrink-0 items-center gap-1">
+              <span
+                style={{
+                  backgroundColor: `${palette.accentHex}22`,
+                  color: palette.accentHex,
+                  borderColor: `${palette.accentHex}66`,
+                }}
+                className={`rounded-sm border font-mono font-extrabold leading-none tabular-nums ${
+                  isMini
+                    ? "px-1 py-0.5 text-[9.5px]"
+                    : "px-1.5 py-0.5 text-[10.5px]"
+                }`}
+              >
+                {character.previewRating}
+              </span>
+            </div>
+          </div>
+
+          {/* 2. UNOBSTRUCTED PORTRAIT WINDOW */}
+          <div
+            style={{ background: palette.artGradient }}
+            className="relative min-h-0 flex-1 w-full overflow-hidden"
+          >
+            {typeof finishedRank === "number" ? (
+              <span className="card-stamp-fluid absolute left-1.5 top-1.5 z-20 inline-flex items-center truncate rounded-sm bg-[#18E299] font-mono font-black uppercase text-[#07150F] shadow">
+                RANK #{finishedRank}
+              </span>
+            ) : playerStatus === "forfeit" || playerStatus === "eliminated" ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0B0C10]/65 px-1">
+                <span className="card-stamp-fluid -rotate-6 inline-flex items-center justify-center truncate rounded-sm border border-white/25 bg-[#FF3355] font-mono font-black uppercase tracking-wider text-white shadow-lg">
+                  {playerStatus === "forfeit" ? "FORFEIT" : "ELIMINATED"}
                 </span>
               </div>
             ) : null}
+
+            {character.imageUrl && !imgFailed ? (
+              <img
+                src={character.imageUrl}
+                alt={character.name}
+                width={280}
+                height={340}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="h-full w-full object-cover object-top"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="tcg-holo-sheen flex h-full w-full flex-col items-center justify-center p-2"
+              >
+                <div
+                  style={{
+                    borderColor: palette.accentHex,
+                    color: palette.accentHex,
+                  }}
+                  className={`esports-chamfer-sm flex items-center justify-center border bg-[#0B0C10]/80 ${
+                    isMini ? "h-10 w-10 text-lg" : "h-14 w-14 text-2xl"
+                  } font-display`}
+                >
+                  {character.kanjiMark}
+                </div>
+                {!isMini ? (
+                  <span className="mt-2 inline-flex items-center gap-1 rounded-sm bg-[#0B0C10]/85 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[#9BA7C2] ring-1 ring-white/10">
+                    <PortraitFrameIcon className="h-3 w-3 text-[#2979FF]" />
+                    {palette.code} // {formattedNum}
+                  </span>
+                ) : null}
+              </div>
+            )}
+
+            {/* Subtle corner type code tag */}
+            {!isMini ? (
+              <span
+                style={{ backgroundColor: "#0B0C10CC", color: palette.accentHex }}
+                className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-sm border border-white/15 px-1.5 py-[1px] font-mono text-[9px] font-extrabold tracking-wider"
+              >
+                {palette.code}
+              </span>
+            ) : null}
           </div>
 
-          {/* 2. BOTTOM OVERLAY: Friendly Rounded Lore / Ciri + Collector Footer */}
-          <div className={`relative z-10 ${isMini ? "px-2 pb-2" : "px-2.5 pb-2.5"}`}>
-            {isMini ? (
-              <>
-                <p className="truncate text-[10px] font-bold text-[#F6F3EC]">
-                  {character.traits[0]}
-                </p>
-                <div className="mt-1 flex items-center justify-between gap-1 border-t border-white/15 pt-1">
-                  <span className="truncate rounded-full bg-white/12 px-1.5 py-[1px] text-[8.5px] font-bold text-[#F7D57B]">
-                    {character.origin}
-                  </span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 rounded-full bg-[#B42336] px-2 py-[1px] text-[8.5px] font-bold uppercase tracking-wide text-white">
-                    Ciri
-                  </span>
-                  <span
-                    className={`truncate font-bold leading-snug text-[#F6F3EC] ${
-                      isCompact ? "text-[11px]" : "text-[12px]"
-                    }`}
-                  >
-                    {character.traits[0]}
-                  </span>
-                </div>
+          {/* 3. PLATED BOTTOM DOSSIER STRIP */}
+          <div
+            className={`relative z-10 shrink-0 border-t border-[#283248] bg-[#0D1018] ${
+              isMini ? "px-1.5 py-1" : "px-2.5 py-1.5"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span
+                style={{ color: palette.accentHex }}
+                className={`truncate font-bold ${
+                  isMini ? "text-[9.5px]" : "text-[10.5px]"
+                }`}
+              >
+                {character.origin}
+              </span>
+              {!isMini ? (
+                <span className="shrink-0 font-mono text-[9px] font-bold text-[#9BA7C2] tabular-nums">
+                  {formattedNum}
+                </span>
+              ) : null}
+            </div>
 
-                <p
-                  className={`mt-1 leading-relaxed text-[#E3E7F2] ${
-                    isCompact
-                      ? "line-clamp-2 text-[10.5px]"
-                      : "line-clamp-3 text-[11.5px]"
-                  }`}
-                >
-                  {isCompact
-                    ? character.traits.slice(1).join(" · ") ||
-                      character.factSheet
-                    : character.factSheet}
-                </p>
-
-                <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-white/15 pt-1.5">
-                  <span className="text-[9px] font-bold text-[#C4CADB] tabular-nums">
-                    ISU {formattedNum}
-                  </span>
-                  <span className="truncate rounded-full bg-white/12 px-2 py-[1px] text-[9px] font-bold text-[#F7D57B]">
-                    {character.mediaType} · {character.origin}
-                  </span>
-                </div>
-              </>
-            )}
-              </div>
-            </>
-          )}
+            {!isMini ? (
+              <p
+                className={`mt-0.5 truncate font-medium text-[#D5DDF0] ${
+                  isCompact ? "text-[10px]" : "text-[11px]"
+                }`}
+              >
+                {character.traits[0] ?? character.factSheet}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -673,13 +554,13 @@ export function RevealedIdentityCard({
               cardFrameRef.current
             )
           }
-          className={`w-full rounded-full bg-[#0D111C]/85 font-bold text-[#F6F3EC] ring-1 ring-white/20 transition-all hover:bg-[#F0C457] hover:text-[#0D111C] hover:ring-[#F0C457] ${
+          className={`esports-chamfer-sm w-full border border-[#2D3852] bg-[#13161F] font-mono font-bold uppercase tracking-wider text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white ${
             isMini
-              ? "mt-1.5 min-h-[34px] px-2 py-1 text-[10.5px]"
-              : "mt-2.5 min-h-[38px] px-3 py-1.5 text-xs"
+              ? "mt-1.5 min-h-[36px] px-2 py-1 text-[10px]"
+              : "mt-2 min-h-[40px] px-3 py-1.5 text-[11px]"
           }`}
         >
-          Fact Sheet
+          Dossier // Info
         </button>
       ) : null}
     </div>
@@ -701,13 +582,13 @@ export function CharacterThumb({
 
   const boxClass =
     size === "sm"
-      ? "h-9 w-9 rounded-xl text-sm"
-      : "h-14 w-11 rounded-xl text-lg";
+      ? "h-9 w-9 rounded-md text-sm"
+      : "h-14 w-11 rounded-md text-lg";
 
   return (
     <span
       style={{ color: character.crestTone }}
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[var(--bg-canvas)]/90 font-display font-extrabold ring-1 ring-white/14 ${boxClass}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-[#2D374E] bg-[#0B0C10] font-display font-bold ${boxClass}`}
     >
       {character.imageUrl && !imgFailed ? (
         <img
@@ -732,17 +613,14 @@ const BANNER_TYPE_BADGE: Record<
   PreviewCharacter["category"],
   { code: string; color: string }
 > = {
-  "anime-japan": { code: "ANIME", color: "#68B5F0" },
-  "game-anime": { code: "GAME", color: "#F0C457" },
-  vtuber: { code: "VTUBER", color: "#41DFB3" },
-  "meme-anime": { code: "ANIME", color: "#68B5F0" },
+  "anime-japan": { code: "ANIME", color: "#2979FF" },
+  "game-anime": { code: "GAME", color: "#FFC83B" },
+  vtuber: { code: "VTUBER", color: "#18E299" },
+  "meme-anime": { code: "MEME", color: "#FF3355" },
 };
 
 /**
- * Wide full-bleed mappool-style character picker tile:
- * Character art fades smoothly on the right (focused on upper face),
- * dark left scrim guarantees crisp text readability, and top-right displays
- * a color-coded type code (ANIME / GAME / VTUBER / MEME).
+ * Tactical Mappool Character Picker Slot (osu! World Cup / VCT Mappool style)
  */
 export function CharacterBannerTile({
   character,
@@ -767,23 +645,23 @@ export function CharacterBannerTile({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`group relative flex min-h-[86px] w-full flex-col justify-between overflow-hidden rounded-2xl bg-[#0C111E] px-4 py-3 text-left transition-all motion-reduce:transition-none ${
+      className={`esports-chamfer-sm group relative flex min-h-[88px] w-full flex-col justify-between overflow-hidden bg-[#13161F] px-4 py-3 text-left transition-all motion-reduce:transition-none ${
         selected
-          ? "ring-2 ring-[#F0C457] shadow-[0_0_0_1px_rgba(240,196,87,0.35),0_10px_24px_rgba(0,0,0,0.45)]"
-          : "ring-1 ring-white/14 hover:ring-white/35"
+          ? "ring-2 ring-[#2979FF] shadow-[0_0_0_1px_rgba(41,121,255,0.4),0_12px_26px_rgba(0,0,0,0.5)]"
+          : "ring-1 ring-[#2B344A] hover:ring-[#2979FF]/70"
       }`}
     >
-      {/* Right-aligned full-bleed character artwork with soft left feather */}
+      {/* Right-aligned full-bleed character artwork with clean diagonal mask */}
       {character.imageUrl && !imgFailed ? (
         <span
           aria-hidden="true"
           style={{
             maskImage:
-              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.8) 38%, black 100%)",
+              "linear-gradient(105deg, transparent 8%, rgba(0,0,0,0.85) 42%, black 100%)",
             WebkitMaskImage:
-              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.8) 38%, black 100%)",
+              "linear-gradient(105deg, transparent 8%, rgba(0,0,0,0.85) 42%, black 100%)",
           }}
-          className="pointer-events-none absolute inset-y-0 right-0 w-[68%] overflow-hidden"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[62%] overflow-hidden"
         >
           <img
             src={character.imageUrl}
@@ -794,52 +672,54 @@ export function CharacterBannerTile({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover object-[50%_20%] opacity-85 transition-transform duration-300 group-hover:scale-105 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="h-full w-full object-cover object-[50%_18%] opacity-90 transition-transform duration-300 group-hover:scale-105 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         </span>
       ) : (
         <span
           aria-hidden="true"
-          style={{ color: character.crestTone }}
-          className="pointer-events-none absolute -right-1 top-1/2 -translate-y-1/2 select-none font-display text-6xl font-extrabold opacity-15"
+          style={{ color: badge.color }}
+          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 select-none font-display text-5xl opacity-15"
         >
           {character.kanjiMark}
         </span>
       )}
 
-      {/* Left-to-right readability scrim */}
+      {/* Left readability plate */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C111E] via-[#0C111E]/80 to-[#0C111E]/25"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#13161F] via-[#13161F]/88 to-transparent"
       />
 
-      {/* Top row: Series origin on left + Type Code badge on top-right */}
+      {/* Top telemetry row */}
       <span className="relative z-10 flex items-start justify-between gap-2">
-        <span className="min-w-0 truncate text-[11px] font-semibold text-[#C4CADB]">
+        <span className="min-w-0 truncate font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
           {character.origin}
         </span>
         <span
-          style={{ color: badge.color }}
-          className="shrink-0 rounded-md bg-[#0A0E19]/75 px-2 py-0.5 font-display text-xs font-extrabold tracking-wider ring-1 ring-white/10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+          style={{
+            color: badge.color,
+            borderColor: `${badge.color}55`,
+          }}
+          className="shrink-0 rounded-sm border bg-[#0B0C10]/85 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-widest"
         >
           {badge.code}
         </span>
       </span>
 
-      {/* Middle + bottom: Character Name + Rating / Trait */}
-      <span className="relative z-10 mt-1 block max-w-[78%]">
-        <span className="block truncate font-display text-base font-extrabold leading-tight text-[#FFFFFF] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+      {/* Character Name + Monospace Rating / Primary Trait */}
+      <span className="relative z-10 mt-1 block max-w-[76%]">
+        <span className="block truncate text-base font-bold leading-tight text-[#F4F6FA]">
           {character.name}
         </span>
-        <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-[#D6DCEB]/90">
-          <span className="tabular-nums text-[#F0C457]">
+        <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-[#C8D3EA]">
+          <span className="rounded-sm bg-[#2979FF]/20 px-1.5 py-[1px] font-mono text-[10.5px] font-extrabold tabular-nums text-[#6EA6FF]">
             RT {character.previewRating}
           </span>
           {character.traits[0] ? (
-            <>
-              <span className="text-white/30">·</span>
-              <span className="truncate">{character.traits[0]}</span>
-            </>
+            <span className="truncate text-[#9BA7C2]">
+              {character.traits[0]}
+            </span>
           ) : null}
         </span>
       </span>

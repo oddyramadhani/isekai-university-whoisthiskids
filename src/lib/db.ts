@@ -11,11 +11,36 @@ import {
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let seededChecked = false;
 let extraTablesChecked = false;
-let characterCache: { data: PreviewCharacter[]; expiresAt: number } | null = null;
-const CHARACTER_CACHE_TTL_MS = 60_000;
+let characterCache: {
+  data: PreviewCharacter[];
+  byId: Map<string, PreviewCharacter>;
+  expiresAt: number;
+} | null = null;
+let characterLoadPromise: Promise<PreviewCharacter[]> | null = null;
+let homeShowcaseCache: {
+  total: number;
+  pool: PreviewCharacter[];
+  expiresAt: number;
+} | null = null;
+
+// 30-minute in-memory TTL + 24-hour cross-lambda Next.js Data Cache (invalidated on admin edits)
+const CHARACTER_CACHE_TTL_MS = 30 * 60_000;
+const HOME_SHOWCASE_TTL_MS = 30 * 60_000;
+const CHARACTERS_CACHE_TAG = "characters-catalog";
 
 export function invalidateCharacterCache(): void {
   characterCache = null;
+  characterLoadPromise = null;
+  homeShowcaseCache = null;
+  import("next/cache")
+    .then((mod) => {
+      if (typeof mod.revalidateTag === "function") {
+        mod.revalidateTag(CHARACTERS_CACHE_TAG);
+      }
+    })
+    .catch(() => {
+      // Outside Next.js request/runtime (e.g., node --test)
+    });
 }
 
 export async function ensureExtraTables(): Promise<void> {
@@ -49,15 +74,24 @@ export async function ensureExtraTables(): Promise<void> {
     )
   `;
   try {
-    await sql`
-      ALTER TABLE room_messages
-      DROP CONSTRAINT IF EXISTS room_messages_kind_check
-    `;
-    await sql`
-      ALTER TABLE room_messages
-      ADD CONSTRAINT room_messages_kind_check
-      CHECK (kind IN ('question', 'guess', 'system', 'chat'))
-    `;
+    const existingCheck = (await sql`
+      SELECT pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE conname = 'room_messages_kind_check'
+      LIMIT 1
+    `) as Array<{ def?: string }>;
+    const def = existingCheck[0]?.def ?? "";
+    if (def && !def.includes("'chat'")) {
+      await sql`
+        ALTER TABLE room_messages
+        DROP CONSTRAINT IF EXISTS room_messages_kind_check
+      `;
+      await sql`
+        ALTER TABLE room_messages
+        ADD CONSTRAINT room_messages_kind_check
+        CHECK (kind IN ('question', 'guess', 'system', 'chat'))
+      `;
+    }
   } catch {
     // Ignore if table does not exist yet or constraint already matches
   }
@@ -111,30 +145,177 @@ export async function recordCharacterOutcome(
   }
 }
 
+async function queryCatalogFromDb(): Promise<PreviewCharacter[]> {
+  const sql = getSql();
+  if (!sql) return PREVIEW_CHARACTERS;
+
+  const runSelect = async () =>
+    (await sql`
+      SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+             c.kanji_mark, c.traits, LEFT(c.fact_sheet, 180) AS fact_sheet,
+             c.crest_tone, c.rating, c.image_url,
+             COALESCE(cs.attempts, 0)::int AS stat_attempts,
+             COALESCE(cs.solves, 0)::int AS stat_solves
+      FROM characters c
+      LEFT JOIN character_stats cs ON cs.character_id = c.id
+      ORDER BY c.rating DESC, c.name ASC
+    `) as DbCharacterRow[];
+
+  let rows: DbCharacterRow[];
+  try {
+    rows = await runSelect();
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    if (code === "42P01") {
+      await ensureExtraTables();
+      rows = await runSelect();
+    } else {
+      throw err;
+    }
+  }
+
+  if (rows.length === 0 && !seededChecked) {
+    await ensureStarterCharactersSeeded();
+    rows = await runSelect();
+  } else {
+    seededChecked = true;
+  }
+
+  return rows.map(mapDbCharacter);
+}
+
+async function fetchCatalogWithCrossLambdaCache(): Promise<PreviewCharacter[]> {
+  try {
+    const mod = await import("next/cache");
+    if (typeof mod.unstable_cache === "function") {
+      const cachedFn = mod.unstable_cache(
+        async () => queryCatalogFromDb(),
+        ["isu-characters-catalog-v1"],
+        { revalidate: 86_400, tags: [CHARACTERS_CACHE_TAG] }
+      );
+      return await cachedFn();
+    }
+  } catch {
+    // Fallback to direct DB query when outside Next.js incremental cache runtime (or if payload > 2MB)
+  }
+  return queryCatalogFromDb();
+}
+
 export async function getCachedDbCharacters(): Promise<PreviewCharacter[]> {
   if (characterCache && Date.now() < characterCache.expiresAt) {
     return characterCache.data;
   }
-  const sql = getSql();
-  if (!sql) return PREVIEW_CHARACTERS;
+  if (!getSql()) return PREVIEW_CHARACTERS;
+  if (characterLoadPromise) {
+    return characterLoadPromise;
+  }
 
-  await ensureStarterCharactersSeeded();
-  await ensureExtraTables();
-  const rows = (await sql`
-    SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
-           c.kanji_mark, c.traits, c.fact_sheet, c.crest_tone, c.rating, c.image_url,
-           COALESCE(cs.attempts, 0)::int AS stat_attempts,
-           COALESCE(cs.solves, 0)::int AS stat_solves
-    FROM characters c
-    LEFT JOIN character_stats cs ON cs.character_id = c.id
-    ORDER BY c.rating DESC, c.name ASC
-  `) as DbCharacterRow[];
-  const mapped = rows.map(mapDbCharacter);
-  characterCache = {
-    data: mapped,
-    expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+  characterLoadPromise = fetchCatalogWithCrossLambdaCache()
+    .then((mapped) => {
+      characterCache = {
+        data: mapped,
+        byId: new Map(mapped.map((c) => [c.id, c])),
+        expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+      };
+      return mapped;
+    })
+    .finally(() => {
+      characterLoadPromise = null;
+    });
+
+  return characterLoadPromise;
+}
+
+export async function getCachedCharacterMap(): Promise<
+  Map<string, PreviewCharacter>
+> {
+  if (characterCache && Date.now() < characterCache.expiresAt) {
+    return characterCache.byId;
+  }
+  const list = await getCachedDbCharacters();
+  return characterCache?.byId ?? new Map(list.map((c) => [c.id, c]));
+}
+
+export async function getHomeShowcaseData(): Promise<{
+  total: number;
+  pool: PreviewCharacter[];
+}> {
+  if (homeShowcaseCache && Date.now() < homeShowcaseCache.expiresAt) {
+    return { total: homeShowcaseCache.total, pool: homeShowcaseCache.pool };
+  }
+  // If full catalog is already warm in this lambda's RAM, derive in 0 DB queries!
+  if (characterCache && Date.now() < characterCache.expiresAt) {
+    const withArt = characterCache.data.filter((c) => Boolean(c.imageUrl));
+    const pool = (withArt.length >= 30 ? withArt : characterCache.data).slice(0, 80);
+    homeShowcaseCache = {
+      total: characterCache.data.length,
+      pool,
+      expiresAt: Date.now() + HOME_SHOWCASE_TTL_MS,
+    };
+    return { total: homeShowcaseCache.total, pool };
+  }
+
+  const sql = getSql();
+  if (!sql) {
+    return { total: PREVIEW_CHARACTERS.length, pool: PREVIEW_CHARACTERS };
+  }
+
+  const loadShowcase = async () => {
+    const [countRows, topRows] = await Promise.all([
+      sql`SELECT COUNT(*)::int AS total FROM characters`,
+      sql`
+        SELECT id, name, aliases, origin, media_type, category, category_label,
+               kanji_mark, traits, LEFT(fact_sheet, 160) AS fact_sheet,
+               crest_tone, rating, image_url
+        FROM characters
+        WHERE image_url IS NOT NULL
+        ORDER BY rating DESC
+        LIMIT 80
+      `,
+    ]);
+    const total = Number(
+      (countRows as Array<{ total?: number }>)[0]?.total ?? 0
+    );
+    const mapped = (topRows as DbCharacterRow[]).map(mapDbCharacter);
+    if (total === 0 && !seededChecked) {
+      await ensureStarterCharactersSeeded();
+      return {
+        total: PREVIEW_CHARACTERS.length,
+        pool: PREVIEW_CHARACTERS,
+      };
+    }
+    return {
+      total: total || mapped.length,
+      pool: mapped.length > 0 ? mapped : PREVIEW_CHARACTERS,
+    };
   };
-  return mapped;
+
+  let res: { total: number; pool: PreviewCharacter[] };
+  try {
+    const mod = await import("next/cache");
+    if (typeof mod.unstable_cache === "function") {
+      const cachedShowcase = mod.unstable_cache(
+        loadShowcase,
+        ["isu-home-showcase-v1"],
+        { revalidate: 3600, tags: [CHARACTERS_CACHE_TAG] }
+      );
+      res = await cachedShowcase();
+    } else {
+      res = await loadShowcase();
+    }
+  } catch {
+    res = await loadShowcase();
+  }
+
+  homeShowcaseCache = {
+    total: res.total,
+    pool: res.pool,
+    expiresAt: Date.now() + HOME_SHOWCASE_TTL_MS,
+  };
+  return res;
 }
 
 export function getBackendEnvStatus() {

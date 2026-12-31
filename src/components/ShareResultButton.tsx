@@ -34,68 +34,102 @@ export default function ShareResultButton({ spec }: { spec: ShareCardSpec }) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
+      // Obsidian Carbon Base
       const grad = ctx.createLinearGradient(0, 0, 1200, 630);
-      grad.addColorStop(0, "#0D111C");
-      grad.addColorStop(0.55, "#17223B");
-      grad.addColorStop(1, "#0F1526");
+      grad.addColorStop(0, "#0B0C10");
+      grad.addColorStop(0.55, "#13161F");
+      grad.addColorStop(1, "#0D1018");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1200, 630);
 
-      const radial = ctx.createRadialGradient(960, 140, 20, 960, 140, 420);
-      radial.addColorStop(0, "rgba(240, 196, 87, 0.22)");
-      radial.addColorStop(1, "rgba(240, 196, 87, 0)");
-      ctx.fillStyle = radial;
-      ctx.fillRect(0, 0, 1200, 630);
+      // Asymmetrical Cobalt & Crimson Broadcast Polarity Wings
+      const cobaltWing = ctx.createLinearGradient(0, 0, 520, 260);
+      cobaltWing.addColorStop(0, "rgba(41, 121, 255, 0.24)");
+      cobaltWing.addColorStop(1, "rgba(41, 121, 255, 0)");
+      ctx.fillStyle = cobaltWing;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(560, 0);
+      ctx.lineTo(360, 240);
+      ctx.lineTo(0, 240);
+      ctx.closePath();
+      ctx.fill();
 
-      ctx.strokeStyle = "rgba(240, 196, 87, 0.42)";
-      ctx.lineWidth = 3;
+      const crimsonWing = ctx.createLinearGradient(1200, 0, 740, 260);
+      crimsonWing.addColorStop(0, "rgba(255, 51, 85, 0.2)");
+      crimsonWing.addColorStop(1, "rgba(255, 51, 85, 0)");
+      ctx.fillStyle = crimsonWing;
+      ctx.beginPath();
+      ctx.moveTo(1200, 0);
+      ctx.lineTo(760, 0);
+      ctx.lineTo(960, 240);
+      ctx.lineTo(1200, 240);
+      ctx.closePath();
+      ctx.fill();
+
+      // Structural Telemetry Frame
+      ctx.strokeStyle = "#283248";
+      ctx.lineWidth = 2;
       ctx.strokeRect(36, 36, 1128, 558);
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(50, 50, 1100, 530);
+      // Top Cobalt & Crimson Dual Bar
+      ctx.fillStyle = "#2979FF";
+      ctx.fillRect(36, 36, 720, 5);
+      ctx.fillStyle = "#FF3355";
+      ctx.fillRect(756, 36, 408, 5);
 
-      ctx.fillStyle = "#F0C457";
-      ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+      // Eyebrow Telemetry Tag
+      ctx.fillStyle = "#2979FF";
+      ctx.font = "700 20px 'JetBrains Mono', monospace";
       ctx.fillText(
-        `ISEKAI UNIVERSITY · ${spec.modeLabel.toUpperCase()}`,
-        84,
-        116
+        `ISEKAI UNIVERSITY // ${spec.modeLabel.toUpperCase()}`,
+        76,
+        108
       );
 
-      ctx.fillStyle = "#F4EFE6";
-      ctx.font = "800 54px Georgia, serif";
-      ctx.fillText(spec.headline.slice(0, 38), 84, 204);
+      // Main Headline
+      ctx.fillStyle = "#F2F5FA";
+      ctx.font = "800 50px 'Russo One', system-ui, sans-serif";
+      ctx.fillText(spec.headline.toUpperCase().slice(0, 36), 76, 192);
 
-      ctx.fillStyle = "#B8C4DF";
-      ctx.font = "600 28px system-ui, -apple-system, sans-serif";
-      ctx.fillText(spec.subline.slice(0, 64), 84, 260);
+      // Subline
+      ctx.fillStyle = "#9BA7C2";
+      ctx.font = "600 26px 'Chakra Petch', system-ui, sans-serif";
+      ctx.fillText(spec.subline.slice(0, 64), 76, 248);
 
+      // Stat Readout Modules
       const cards = spec.stats.slice(0, 4);
-      const boxW = 240;
-      const boxH = 148;
-      const gap = 24;
+      const boxW = 248;
+      const boxH = 152;
+      const gap = 20;
       cards.forEach((st, idx) => {
-        const x = 84 + idx * (boxW + gap);
-        const y = 330;
-        ctx.fillStyle = "rgba(13, 17, 28, 0.78)";
+        const x = 76 + idx * (boxW + gap);
+        const y = 322;
+        ctx.fillStyle = "#13161F";
         ctx.fillRect(x, y, boxW, boxH);
-        ctx.strokeStyle = "rgba(240, 196, 87, 0.28)";
+        ctx.strokeStyle = "#283248";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x, y, boxW, boxH);
 
-        ctx.fillStyle = "#95A2C0";
-        ctx.font = "700 18px system-ui, -apple-system, sans-serif";
-        ctx.fillText(st.label.toUpperCase().slice(0, 18), x + 22, y + 44);
+        ctx.fillStyle = idx === 0 ? "#2979FF" : idx === 1 ? "#18E299" : "#FFC83B";
+        ctx.fillRect(x, y, boxW, 3);
 
-        ctx.fillStyle = "#41DFB3";
-        ctx.font = "800 40px system-ui, -apple-system, sans-serif";
-        ctx.fillText(st.value.slice(0, 12), x + 22, y + 108);
+        ctx.fillStyle = "#9BA7C2";
+        ctx.font = "700 16px 'JetBrains Mono', monospace";
+        ctx.fillText(st.label.toUpperCase().slice(0, 18), x + 20, y + 42);
+
+        ctx.fillStyle = "#F2F5FA";
+        ctx.font = "800 38px 'JetBrains Mono', monospace";
+        ctx.fillText(st.value.slice(0, 12), x + 20, y + 108);
       });
 
-      ctx.fillStyle = "#8C98B4";
-      ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-      ctx.fillText("Who is this kids?? · Tebak Identitas Karakter", 84, 548);
+      ctx.fillStyle = "#697796";
+      ctx.font = "600 18px 'JetBrains Mono', monospace";
+      ctx.fillText(
+        "WHO IS THIS KIDS?? // TACTICAL IDENTITY DEDUCTION BROADCAST",
+        76,
+        548
+      );
 
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
@@ -108,21 +142,21 @@ export default function ShareResultButton({ spec }: { spec: ShareCardSpec }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2.5">
       <button
         type="button"
         onClick={handleCopyText}
-        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#F0C457]/40 bg-[#F0C457]/12 px-4 py-2 text-xs font-bold text-[#F0C457] transition-colors hover:bg-[#F0C457]/22"
+        className="esports-chamfer-sm inline-flex min-h-[44px] items-center justify-center bg-[#2979FF] px-4 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
       >
-        {copied ? "Teks Tersalin" : "Salin Hasil"}
+        {copied ? "TEKS TERSALIN" : "SALIN HASIL"}
       </button>
       <button
         type="button"
         onClick={handleDownloadCard}
         disabled={downloading}
-        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/15 bg-[#151D2F] px-4 py-2 text-xs font-bold text-[#F4EFE6] transition-colors hover:bg-[#1E2942] disabled:opacity-50"
+        className="esports-chamfer-sm inline-flex min-h-[44px] items-center justify-center border border-[#283248] bg-[#13161F] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#2979FF] hover:text-white disabled:opacity-50"
       >
-        {downloading ? "Menyiapkan..." : "Unduh Kartu PNG"}
+        {downloading ? "MENYIAPKAN..." : "UNDUH KARTU PNG"}
       </button>
     </div>
   );

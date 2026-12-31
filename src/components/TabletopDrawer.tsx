@@ -35,7 +35,7 @@ export function TabletopDrawer<T extends string>({
   activeKey,
   onClose,
   getTitle,
-  titleClassName = "font-display text-sm font-extrabold text-[#F4EFE6]",
+  titleClassName = "font-display text-sm uppercase tracking-wider text-[#F4F6FA]",
   className = "",
   renderContent,
 }: TabletopDrawerProps<T>) {
@@ -186,12 +186,12 @@ export function TabletopDrawer<T extends string>({
       style={{ transformOrigin: "bottom left" }}
       className={`will-change-[transform,opacity] ${className}`}
     >
-      <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
+      <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2 border-b border-[#252D40] pb-2">
         <h3 className={titleClassName}>{title}</h3>
         <button
           type="button"
           onClick={() => onCloseRef.current()}
-          className="min-h-[32px] rounded-lg bg-white/10 px-2.5 text-xs font-bold text-[#F4EFE6] transition-colors hover:bg-white/20"
+          className="esports-chamfer-sm min-h-[32px] border border-[#2D3852] bg-[#171C29] px-2.5 font-mono text-[11px] font-bold uppercase text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white"
         >
           Tutup
         </button>

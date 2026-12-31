@@ -1,46 +1,67 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-torus), system-ui, sans-serif;
-  --font-display: var(--font-torus), system-ui, sans-serif;
-}
-
 :root {
-  --bg-canvas: #0d111c;
-  --bg-surface: #151b2c;
-  --bg-card: #1d253b;
-  --bg-felt: #142038;
-  --bg-rail: #2b3856;
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-control: #667aa8;
-  --text-primary: #f6f3ec;
-  --text-secondary: #c4cadb;
-  --accent-gold: #f0c457;
-  --accent-gold-hover: #f7d57b;
-  --semantic-yes: #41dfb3;
-  --semantic-no: #f47c87;
+  /* Layer 1 & 2: VCT x Arknights Endfield Tactical Esports Tokens */
+  --bg-canvas: #0b0c10;
+  --bg-surface: #13161f;
+  --bg-card: #191e2b;
+  --bg-felt: #0f131d;
+  --bg-rail: #232a3b;
+  --border-subtle: rgba(148, 168, 210, 0.16);
+  --border-control: #3a4766;
+  --text-primary: #f4f6fa;
+  --text-secondary: #9ba7c2;
+  --accent-primary: #2979ff;
+  --accent-primary-hover: #4d91ff;
+  --accent-coral: #ff3355;
+  --accent-gold: #ffc83b;
+  --accent-gold-hover: #ffd86b;
+  --semantic-yes: #18e299;
+  --semantic-no: #ff3355;
 }
 
 @layer base {
   html {
-    --font-sans: var(--font-torus), system-ui, sans-serif;
-    --font-display: var(--font-torus), system-ui, sans-serif;
-    font-family: var(--font-torus), system-ui, sans-serif;
+    font-family: var(--font-sans), system-ui, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     color-scheme: dark;
     scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(41, 121, 255, 0.45) var(--bg-canvas);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    background-image:
+      linear-gradient(
+        125deg,
+        rgba(41, 121, 255, 0.075) 0%,
+        transparent 40%,
+        rgba(255, 51, 85, 0.07) 100%
+      ),
+      repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.016) 0px,
+        rgba(255, 255, 255, 0.016) 1px,
+        transparent 1px,
+        transparent 12px
+      );
+    background-attachment: fixed;
   }
 
   h1,
   h2,
   h3,
   .font-display {
-    font-family: var(--font-torus), system-ui, sans-serif;
-    letter-spacing: -0.015em;
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: 0.01em;
   }
 
-  /* Pointer cursor on all enabled interactive controls (R-39) */
+  .font-mono {
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  }
+
   a[href],
   button:not(:disabled),
   summary,
@@ -61,23 +82,23 @@
   }
 
   ::selection {
-    background-color: #f0c457;
-    color: #0d111c;
+    background-color: #2979ff;
+    color: #ffffff;
   }
 
   input,
   textarea,
   select {
-    caret-color: #f0c457;
+    caret-color: #2979ff;
   }
 
   :focus-visible {
-    outline: 2px solid #f0c457;
+    outline: 2px solid #2979ff;
     outline-offset: 2px;
   }
 }
 
-/* Custom Academy Scrollbar */
+/* Custom Tactical Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -88,90 +109,164 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(196, 202, 219, 0.28);
-  border-radius: 999px;
+  background: rgba(155, 167, 194, 0.28);
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(240, 196, 87, 0.55);
+  background: rgba(41, 121, 255, 0.68);
 }
 
-/* Fluid tonal surface without rigid boxy 1px walls */
+/* Chamfered Mecha-Esports Geometry */
+.esports-chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.esports-chamfer-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+/* Smoked-Metal Dimensional Surfaces with Corner Calibration Ticks */
+.hud-panel,
 .panel-soft {
-  background-color: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  background-color: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+  border: 1px solid var(--border-subtle);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 38px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px rgba(0, 0, 0, 0.46);
 }
 
 .panel-elevated {
-  background-color: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  background-color: color-mix(in srgb, var(--bg-card) 95%, transparent);
+  border: 1px solid rgba(148, 168, 210, 0.2);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 12px 26px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 28px rgba(0, 0, 0, 0.42);
 }
 
-/* Full-Art Pokémon TCG metallic foil bevel frames */
+.hud-header-bar {
+  background-color: rgba(11, 12, 16, 0.92);
+  border-bottom: 1px solid rgba(148, 168, 210, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* Tactical Esports Card Bevel Frames */
 .tcg-silver-frame {
-  background: linear-gradient(145deg,
-      #e2e8f5 0%,
-      #9ca8c2 28%,
-      #f2f5fb 52%,
-      #8795b3 78%,
-      #d4dceb 100%);
+  background: linear-gradient(
+    145deg,
+    #38445e 0%,
+    #1c2231 38%,
+    #4b5b7d 68%,
+    #181d2a 100%
+  );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 18px 34px rgba(0, 0, 0, 0.52);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 16px 32px rgba(0, 0, 0, 0.55);
 }
 
 .tcg-gold-frame {
-  background: linear-gradient(145deg,
-      #fae4a4 0%,
-      #b98b34 30%,
-      #fdf0c6 54%,
-      #a27524 78%,
-      #f0d484 100%);
+  background: linear-gradient(
+    140deg,
+    #2979ff 0%,
+    #68a6ff 34%,
+    #ff3355 72%,
+    #ffc83b 100%
+  );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 18px 36px rgba(0, 0, 0, 0.56);
+    0 0 0 1px rgba(41, 121, 255, 0.35),
+    0 18px 36px rgba(0, 0, 0, 0.62);
 }
 
 .tcg-back-frame {
-  background: linear-gradient(145deg,
-      #2e4e91 0%,
-      #182952 45%,
-      #27417a 75%,
-      #132042 100%);
+  background: linear-gradient(
+    145deg,
+    #1e2c4a 0%,
+    #111624 48%,
+    #2979ff 86%,
+    #121726 100%
+  );
   box-shadow:
-    inset 0 0 0 2px rgba(240, 196, 87, 0.72),
-    0 18px 34px rgba(0, 0, 0, 0.54);
+    inset 0 0 0 1px rgba(41, 121, 255, 0.6),
+    0 18px 34px rgba(0, 0, 0, 0.56);
 }
 
 .tcg-holo-sheen {
-  background-image: linear-gradient(125deg,
-      rgba(255, 255, 255, 0.2) 0%,
-      rgba(255, 255, 255, 0) 36%,
-      rgba(255, 255, 255, 0.14) 54%,
-      rgba(255, 255, 255, 0) 100%);
+  background-image: linear-gradient(
+    125deg,
+    rgba(41, 121, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 51, 85, 0.14) 64%,
+    rgba(255, 255, 255, 0) 100%
+  );
 }
 
 .tarot-seal-surface {
-  background-color: #131f3d;
-  background-image: radial-gradient(circle at 50% 48%,
-      rgba(240, 196, 87, 0.2) 0%,
-      rgba(19, 31, 61, 0) 64%);
+  background-color: #0e1320;
+  background-image:
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(41, 121, 255, 0.22) 0%,
+      rgba(14, 19, 32, 0) 66%
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 8px
+    );
 }
 
-/* Rounded poker table felt surface */
+/* Tactical Telemetry Arena Surface (Replaces Old Casino Poker Felt) */
 .poker-table-felt {
   background-color: var(--bg-felt);
-  background-image: radial-gradient(ellipse at 50% 45%,
-      rgba(255, 255, 255, 0.06) 0%,
-      rgba(0, 0, 0, 0.28) 100%);
+  background-image:
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(41, 121, 255, 0.1) 0%,
+      rgba(0, 0, 0, 0.44) 100%
+    ),
+    linear-gradient(to right, rgba(148, 168, 210, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 168, 210, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
   box-shadow:
-    inset 0 0 0 2px rgba(240, 196, 87, 0.34),
-    inset 0 22px 48px rgba(0, 0, 0, 0.38),
-    0 24px 52px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 1px rgba(41, 121, 255, 0.32),
+    inset 0 22px 48px rgba(0, 0, 0, 0.5),
+    0 24px 52px rgba(0, 0, 0, 0.55);
+}
+
+.table-felt-emerald {
+  background-color: #0d1320;
+  background-image:
+    radial-gradient(ellipse 64% 54% at 50% 48%, rgba(41, 121, 255, 0.18), transparent 72%),
+    linear-gradient(to right, rgba(41, 121, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(41, 121, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(180deg, #111829 0%, #0d1320 55%, #090d16 100%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+}
+
+.table-felt-night {
+  background-color: #110e16;
+  background-image:
+    radial-gradient(ellipse 64% 54% at 50% 48%, rgba(255, 51, 85, 0.16), transparent 72%),
+    linear-gradient(to right, rgba(255, 51, 85, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 51, 85, 0.05) 1px, transparent 1px),
+    linear-gradient(180deg, #191220 0%, #110e16 55%, #09090e 100%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
 }
 
 /* Authored 3D Card Reveal Flip */
@@ -181,7 +276,7 @@
 
 .card-flip-inner {
   transform-style: preserve-3d;
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-flip-inner.is-revealed {
@@ -197,16 +292,16 @@
   transform: rotateY(180deg);
 }
 
-/* Hover-only measured running text for overflowing card names */
+/* Overflowing card names */
 .tcg-name-fade {
-  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 82%, transparent 100%);
 }
 
 .tcg-name-track {
   display: inline-block;
   transform: translateX(0);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .group\/card:hover .tcg-name-track[data-overflow="true"],
@@ -216,7 +311,13 @@
   transition: transform var(--marquee-duration, 2.2s) linear 0.15s;
 }
 
-/* Hover-only utility icons (Profile banner Back/Copy, Hero Shuffle, Lobby Kick) */
+.group\/card:hover .tcg-name-fade,
+.group\/card:focus-within .tcg-name-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Hover-only utility icons */
 .hover-reveal {
   opacity: 0;
   transform: translateY(-3px);
@@ -231,73 +332,47 @@
 
 @media (hover: none) {
   .hover-reveal {
-    opacity: 0.92;
+    opacity: 0.94;
     transform: none;
   }
 }
 
-/* Lobby Banner Pennant party cards + matching heraldic READY crest */
+/* Tactical Lobby Roster Bay Cards */
 .party-card-shell {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
 }
 
 .party-card-shell:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
 }
 
 .shape-pennant {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 32px), 50% 100%, 0 calc(100% - 32px));
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
 }
 
 .pennant-crest {
-  clip-path: polygon(10px 0,
-      calc(100% - 10px) 0,
-      100% 10px,
-      100% calc(100% - 26px),
-      50% 100%,
-      0 calc(100% - 26px),
-      0 10px);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
+  );
 }
 
-.group\/card:hover .tcg-name-fade,
-.group\/card:focus-within .tcg-name-fade {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .card-flip-inner,
-  .tcg-name-track {
-    transition: none;
-  }
-
-  .group\/card:hover .tcg-name-track[data-overflow="true"],
-  .group\/card:focus-within .tcg-name-track[data-overflow="true"] {
-    transform: translateX(0);
-  }
-
-  .animate-impact-wave,
-  .animate-stamp-slam,
-  .animate-turn-arrow-bob,
-  .animate-turn-arrow-echo,
-  .animate-turn-compass-pulse,
-  .animate-turn-aura-glow,
-  .animate-turn-aura-ring {
-    animation: none;
-  }
-}
-
-/* Card-local impact animations (reveal shockwave + stamp slam) */
 @keyframes impactWave {
   0% {
     transform: scale(0.78);
     opacity: 0.92;
   }
-
   100% {
     transform: scale(1.95);
     opacity: 0;
@@ -306,27 +381,17 @@
 
 @keyframes stampSlam {
   0% {
-    transform: scale(2.05) rotate(-12deg);
+    transform: scale(2.05) rotate(-10deg);
     opacity: 0;
   }
-
   70% {
-    transform: scale(0.94) rotate(2deg);
+    transform: scale(0.94) rotate(1deg);
     opacity: 1;
   }
-
   100% {
     transform: scale(1) rotate(0deg);
     opacity: 1;
   }
-}
-
-.animate-impact-wave {
-  animation: impactWave 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-stamp-slam {
-  animation: stampSlam 340ms 260ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }
 
 /* Turn-focus arrow & active-card aura animations (60fps GPU transform/opacity) */
@@ -387,6 +452,14 @@
   }
 }
 
+.animate-impact-wave {
+  animation: impactWave 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-stamp-slam {
+  animation: stampSlam 320ms 240ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
 .animate-turn-arrow-bob {
   animation: turnArrowBob 1050ms cubic-bezier(0.37, 0, 0.63, 1) infinite;
   will-change: transform;
@@ -423,14 +496,31 @@
   line-height: 1.15;
 }
 
-.table-felt-emerald {
-  background:
-    radial-gradient(ellipse 62% 54% at 50% 48%, rgba(132, 232, 138, 0.2), transparent 70%),
-    linear-gradient(180deg, #1a8334 0%, #146c29 52%, #0d501d 100%);
-}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 
-.table-felt-night {
-  background:
-    radial-gradient(ellipse 62% 54% at 50% 48%, rgba(65, 223, 179, 0.14), transparent 70%),
-    linear-gradient(180deg, #143d38 0%, #0f2c31 52%, #0a1b24 100%);
+  .card-flip-inner,
+  .tcg-name-track,
+  .hover-reveal,
+  .party-card-shell {
+    transition: none !important;
+  }
+
+  .party-card-shell:hover,
+  .group\/card:hover .tcg-name-track[data-overflow="true"],
+  .group\/card:focus-within .tcg-name-track[data-overflow="true"] {
+    transform: none !important;
+  }
+
+  .animate-impact-wave,
+  .animate-stamp-slam,
+  .animate-turn-arrow-bob,
+  .animate-turn-arrow-echo,
+  .animate-turn-compass-pulse,
+  .animate-turn-aura-glow,
+  .animate-turn-aura-ring {
+    animation: none !important;
+  }
 }

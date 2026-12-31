@@ -1,53 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Chakra_Petch, JetBrains_Mono, Russo_One } from "next/font/google";
 import "./globals.css";
 
-const torus = localFont({
-  src: [
-    {
-      path: "../assets/fonts/torus/Torus-Thin.otf",
-      weight: "100",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-Light.otf",
-      weight: "300",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-Regular.otf",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-SemiBold.otf",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-Bold.otf",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-Heavy.otf",
-      weight: "800",
-      style: "normal",
-    },
-    {
-      path: "../assets/fonts/torus/Torus-Heavy.otf",
-      weight: "900",
-      style: "normal",
-    },
-  ],
-  variable: "--font-torus",
+const russoOne = Russo_One({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const chakraPetch = Chakra_Petch({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "700", "800"],
+  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Isekai University - Who is this kids??",
+  title: "Isekai University // Tactical Deduction & Tournament Arena",
   description:
-    "Game multiplayer meja kartu tebak karakter rahasia bertema anime, game anime style, streamer/VTuber, meme anime, dan kultur Jepang.",
+    "Arena deduksi kartu karakter rahasia & turnamen bracket 1v1 real-time bertema Anime, Game, dan VTuber.",
 };
 
 export const viewport: Viewport = {
@@ -61,8 +40,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={torus.variable}>
-      <body className="min-h-screen bg-[#0D111C] text-[#F4EFE6] antialiased">
+    <html
+      lang="id"
+      className={`${russoOne.variable} ${chakraPetch.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
         {children}
       </body>
     </html>

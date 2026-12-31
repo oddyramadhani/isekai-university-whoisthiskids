@@ -13,7 +13,7 @@ export default function DemoLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="min-h-screen bg-[#0D111C] text-[#F4EFE6]">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <DemoNavBar />
       {children}
     </div>

@@ -493,7 +493,7 @@ export function CardDetailFlipModal({
       <div
         ref={backdropRef}
         aria-hidden="true"
-        className="fixed inset-0 bg-[#050811]/82 will-change-[opacity]"
+        className="fixed inset-0 bg-[#0B0C10]/85 will-change-[opacity]"
       />
 
       {/* FLIP Mover (GPU-composited translate3d + scale) */}
@@ -534,8 +534,8 @@ export function CardDetailFlipModal({
                 showingCardFront ? "pointer-events-none" : ""
               }`}
             >
-              <div className="tcg-gold-frame h-full w-full rounded-[20px] p-[5px] shadow-[0_18px_36px_rgba(0,0,0,0.65)]">
-                <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[15px] bg-gradient-to-b from-[#172038] via-[#12192b] to-[#0b101c] text-[#F6F3EC]">
+              <div className="tcg-gold-frame esports-chamfer h-full w-full p-[4px] shadow-[0_18px_36px_rgba(0,0,0,0.72)]">
+                <div className="esports-chamfer relative flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#13161F] via-[#0F131D] to-[#0B0C10] text-[#F4F6FA]">
                   {/* Subtle Kanji Crest Watermark */}
                   <span
                     aria-hidden="true"
@@ -546,25 +546,25 @@ export function CardDetailFlipModal({
                   </span>
 
                   {/* Header */}
-                  <div className="relative z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#F0C457]/20 bg-[#0d121f]/80 px-4 py-3.5">
+                  <div className="relative z-10 flex shrink-0 items-start justify-between gap-3 border-b border-[#283248] bg-[#0D1018]/90 px-4 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <CharacterThumb character={character} size="md" />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#F0C457]">
-                            Fact Sheet · {character.mediaType}
+                          <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#FFC83B]">
+                            Dossier // {character.mediaType}
                           </span>
-                          <span className="rounded-full bg-[#F0C457]/16 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#F7D57B]">
+                          <span className="rounded-sm border border-[#2979FF]/50 bg-[#2979FF]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums text-[#6EA6FF]">
                             RT {character.previewRating}
                           </span>
                         </div>
                         <h2
                           id="factsheet-title"
-                          className="mt-0.5 truncate font-display text-lg font-extrabold leading-tight text-[#F6F3EC] sm:text-xl"
+                          className="mt-0.5 truncate font-display text-lg leading-tight text-[#F4F6FA] sm:text-xl"
                         >
                           {character.name}
                         </h2>
-                        <p className="truncate text-xs font-medium text-[#C4CADB]">
+                        <p className="truncate font-mono text-xs font-medium text-[#9BA7C2]">
                           {character.origin}
                         </p>
                       </div>
@@ -574,7 +574,7 @@ export function CardDetailFlipModal({
                       type="button"
                       onClick={triggerClose}
                       aria-label="Tutup Fact Sheet"
-                      className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full bg-white/10 text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                      className="esports-chamfer-sm flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center border border-[#2D3852] bg-[#171C29] text-[#F4F6FA] transition-colors hover:border-[#FF3355] hover:bg-[#FF3355] hover:text-white"
                     >
                       <CrossSealIcon className="h-4 w-4" />
                     </button>
@@ -582,25 +582,25 @@ export function CardDetailFlipModal({
 
                   {/* Scrollable Detail Content */}
                   <div className="relative z-10 min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
-                    <div className="rounded-xl bg-[#0a0e18]/75 p-3 ring-1 ring-white/8">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
+                    <div className="esports-chamfer-sm border border-[#252D40] bg-[#0D1018]/90 p-3">
+                      <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
                         Ringkasan Karakter
                       </p>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#F6F3EC]">
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#F4F6FA]">
                         {character.factSheet}
                       </p>
                     </div>
 
                     {character.traits.length > 0 ? (
                       <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
+                        <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
                           Ciri Utama
                         </p>
                         <ul className="mt-1.5 flex flex-wrap gap-1.5">
                           {character.traits.map((trait) => (
                             <li
                               key={trait}
-                              className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#F6F3EC] ring-1 ring-white/10"
+                              className="rounded-sm border border-[#283248] bg-[#171D2B] px-2.5 py-1 font-mono text-xs font-semibold text-[#D5DDF0]"
                             >
                               {trait}
                             </li>
@@ -609,11 +609,11 @@ export function CardDetailFlipModal({
                       </div>
                     ) : null}
 
-                    <div className="rounded-xl bg-[#0a0e18]/55 px-3 py-2.5 ring-1 ring-white/8">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4CADB]">
+                    <div className="esports-chamfer-sm border border-[#252D40] bg-[#0D1018]/75 px-3 py-2.5">
+                      <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
                         Alias yang Diterima Fuzzy Match
                       </p>
-                      <p className="mt-1 text-xs font-semibold leading-relaxed text-[#F0C457]">
+                      <p className="mt-1 font-mono text-xs font-semibold leading-relaxed text-[#FFC83B]">
                         {character.aliases.length > 0
                           ? character.aliases.join(", ")
                           : "-"}
@@ -636,14 +636,14 @@ export function CardDetailFlipModal({
         <button
           type="button"
           onClick={handleToggleFace}
-          className="min-h-[40px] rounded-full bg-[#131B2E]/95 px-5 text-xs font-extrabold text-[#F0C457] ring-1 ring-[#F0C457]/60 shadow-xl transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+          className="esports-chamfer-sm min-h-[40px] border border-[#FFC83B]/70 bg-[#13161F]/95 px-5 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FFC83B] shadow-xl transition-colors hover:bg-[#FFC83B] hover:text-[#0B0C10]"
         >
           {showingCardFront ? "↻ Lihat Detail" : "↻ Lihat Sisi Kartu"}
         </button>
         <button
           type="button"
           onClick={triggerClose}
-          className="min-h-[40px] rounded-full bg-white/12 px-5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/25 shadow-xl transition-colors hover:bg-white/22"
+          className="esports-chamfer-sm min-h-[40px] border border-[#2D3852] bg-[#13161F]/95 px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#F4F6FA] shadow-xl transition-colors hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white"
         >
           Tutup
         </button>
