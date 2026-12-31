@@ -88,6 +88,29 @@ export function SealedIdentityCard({
   size = "md",
   hideHeader = false,
 }: SealedCardProps) {
+  if (hideHeader) {
+    return (
+      <div className="mx-auto flex w-full select-none flex-col items-center">
+        <div className="tcg-back-frame esports-chamfer-sm relative aspect-[5/7] w-full p-[2px] shadow-[0_10px_24px_rgba(0,0,0,0.55)] transition-transform duration-200 hover:-translate-y-1">
+          <div className="tarot-seal-surface esports-chamfer-sm relative flex h-full w-full flex-col items-center justify-between overflow-hidden border border-[#2979FF]/60 px-1.5 py-2 text-center text-[#F4F6FA]">
+            <span className="h-1 w-5 rounded-full bg-[#2979FF]/50" />
+            <div className="flex flex-col items-center">
+              <p className="font-mono text-sm font-black leading-none tracking-widest text-[#2979FF] sm:text-base">
+                ???
+              </p>
+              <p className="mt-1 font-mono text-[9px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                Sealed
+              </p>
+            </div>
+            <span className="w-full truncate border-t border-[#2979FF]/30 pt-1 font-mono text-[9.5px] font-extrabold uppercase text-[#F4F6FA]">
+              Kartumu
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`mx-auto flex flex-col items-center ${
@@ -165,7 +188,12 @@ interface RevealedCardProps {
   ownerName?: string;
   assignedBy?: string;
   character: PreviewCharacter;
-  onInspectFacts?: () => void;
+  onInspectFacts?: (
+    originRect?: DOMRect,
+    sourceEl?: HTMLElement | null
+  ) => void;
+  inspectOnCardClick?: boolean;
+  disableMarquee?: boolean;
   highlightSelected?: boolean;
   isActiveTurn?: boolean;
   finishedRank?: number;
@@ -225,6 +253,8 @@ export function RevealedIdentityCard({
   assignedBy,
   character,
   onInspectFacts,
+  inspectOnCardClick = false,
+  disableMarquee = false,
   highlightSelected = false,
   isActiveTurn = false,
   finishedRank,
@@ -243,8 +273,13 @@ export function RevealedIdentityCard({
       : "DB";
 
   const isMini = size === "xs";
+  const isTabletopMini = isMini && hideOwnerHeader;
   const isCompact = size === "sm" || size === "xs";
+  const canClickCard = Boolean(
+    onInspectFacts && (isTabletopMini || inspectOnCardClick)
+  );
   const [imgFailed, setImgFailed] = useState(false);
+  const cardFrameRef = useRef<HTMLDivElement | null>(null);
   const nameContainerRef = useRef<HTMLDivElement | null>(null);
   const nameTextRef = useRef<HTMLSpanElement | null>(null);
   const [overflowPx, setOverflowPx] = useState(0);
@@ -254,6 +289,10 @@ export function RevealedIdentityCard({
   }, [character.imageUrl]);
 
   useEffect(() => {
+    if (disableMarquee) {
+      setOverflowPx(0);
+      return;
+    }
     const container = nameContainerRef.current;
     const textEl = nameTextRef.current;
     if (!container || !textEl) return;
@@ -269,7 +308,7 @@ export function RevealedIdentityCard({
       ro.observe(container);
       return () => ro.disconnect();
     }
-  }, [character.name, size]);
+  }, [character.name, size, disableMarquee]);
 
   const hasOverflow = overflowPx > 0;
   const marqueeStyle = hasOverflow
@@ -316,7 +355,33 @@ export function RevealedIdentityCard({
 
       {/* Tactical Chamfered Outer Bevel Frame */}
       <div
+        ref={cardFrameRef}
         title={character.name}
+        role={canClickCard ? "button" : undefined}
+        tabIndex={canClickCard ? 0 : undefined}
+        aria-label={canClickCard ? `Lihat detail ${character.name}` : undefined}
+        onClick={
+          canClickCard
+            ? () =>
+                onInspectFacts?.(
+                  cardFrameRef.current?.getBoundingClientRect(),
+                  cardFrameRef.current
+                )
+            : undefined
+        }
+        onKeyDown={
+          canClickCard
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onInspectFacts?.(
+                    cardFrameRef.current?.getBoundingClientRect(),
+                    cardFrameRef.current
+                  );
+                }
+              }
+            : undefined
+        }
         className={`${
           highlightSelected || isActiveTurn
             ? "tcg-gold-frame"
@@ -328,8 +393,8 @@ export function RevealedIdentityCard({
                   ? "bg-[#2C364D]"
                   : "tcg-silver-frame"
         } card-cq esports-chamfer-sm relative aspect-[5/7] w-full transition-transform duration-200 ease-out group-hover/card:-translate-y-1 ${
-          isMini ? "p-[2px]" : "p-[3px]"
-        }`}
+          canClickCard ? "cursor-pointer" : ""
+        } ${isMini ? "p-[2px]" : "p-[3px]"}`}
       >
         <div className="esports-chamfer-sm relative flex h-full w-full flex-col overflow-hidden bg-[#0F131D] text-[#F4F6FA]">
           {/* 1. PLATED TOP HEADER BAR (Outside Artwork!) */}
@@ -480,10 +545,15 @@ export function RevealedIdentityCard({
         </div>
       </div>
 
-      {onInspectFacts ? (
+      {onInspectFacts && !isTabletopMini && !inspectOnCardClick ? (
         <button
           type="button"
-          onClick={onInspectFacts}
+          onClick={() =>
+            onInspectFacts(
+              cardFrameRef.current?.getBoundingClientRect(),
+              cardFrameRef.current
+            )
+          }
           className={`esports-chamfer-sm w-full border border-[#2D3852] bg-[#13161F] font-mono font-bold uppercase tracking-wider text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white ${
             isMini
               ? "mt-1.5 min-h-[36px] px-2 py-1 text-[10px]"
