@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import cardBackImg from "@/assets/brand/card-back.webp";
 import {
   PREVIEW_CHARACTERS,
   type MediaType,
   type PreviewCharacter,
 } from "@/data/preview-data";
-import { EyeHiddenIcon, HeartLifeIcon, PortraitFrameIcon } from "./Icons";
+import { HeartLifeIcon, PortraitFrameIcon } from "./Icons";
 
 interface SealedCardProps {
   ownerName: string;
@@ -80,7 +81,7 @@ const CARD_WIDTH: Record<"xs" | "sm" | "md" | "lg", string> = {
 };
 
 /**
- * Tactical Classified Card Back (5:7 portrait ratio)
+ * Sealed Card Back (734:1024 portrait ratio matching official card-back artwork)
  */
 export function SealedIdentityCard({
   ownerName,
@@ -90,167 +91,60 @@ export function SealedIdentityCard({
   hideHeader = false,
   matteTone = true,
 }: SealedCardProps) {
-  if (hideHeader) {
-    return (
-      <div className="mx-auto flex w-full select-none flex-col items-center">
-        <div
-          className={`${
-            matteTone
-              ? "rounded-xl bg-[#2B303C]"
-              : "tcg-back-frame esports-chamfer-sm shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
-          } relative aspect-[5/7] w-full p-[2px] transition-transform duration-200 hover:-translate-y-1`}
-        >
-          <div
-            className={`${
-              matteTone
-                ? "matte-seal-surface rounded-[10px] border-[#2B303C] text-[#ECEAE4]"
-                : "tarot-seal-surface esports-chamfer-sm border-[#2979FF]/60 text-[#F4F6FA]"
-            } relative flex h-full w-full flex-col items-center justify-between overflow-hidden border px-1.5 py-2 text-center`}
-          >
-            <span
-              className={`h-1 w-5 rounded-full ${
-                matteTone ? "bg-[#5682D4]/70" : "bg-[#2979FF]/50"
-              }`}
-            />
-            <div className="flex flex-col items-center">
-              <p
-                className={`font-mono text-sm font-black leading-none tracking-widest sm:text-base ${
-                  matteTone ? "text-[#8EB0EC]" : "text-[#2979FF]"
-                }`}
-              >
-                ???
-              </p>
-              <p
-                className={`mt-1 font-mono text-[9px] font-bold uppercase tracking-wider ${
-                  matteTone ? "text-[#949BA8]" : "text-[#9BA7C2]"
-                }`}
-              >
-                Sealed
-              </p>
-            </div>
-            <span
-              className={`w-full truncate border-t pt-1 font-mono text-[9.5px] font-extrabold uppercase ${
-                matteTone
-                  ? "border-[#2B303C] text-[#ECEAE4]"
-                  : "border-[#2979FF]/30 text-[#F4F6FA]"
-              }`}
-            >
-              Kartumu
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const isMini = size === "xs";
+  const insetClass = hideHeader || isMini ? "inset-[2px]" : "inset-[3px]";
+  const innerRadiusClass = hideHeader || isMini ? "rounded-[10px]" : "rounded-[9px]";
 
   return (
     <div
-      className={`mx-auto flex flex-col items-center ${
+      className={`mx-auto flex select-none flex-col items-center ${
         hideHeader ? "w-full" : CARD_WIDTH[size]
       }`}
     >
-      <div
-        className={`${
-          matteTone ? "rounded-xl bg-[#2B303C]" : "tcg-back-frame esports-chamfer"
-        } relative aspect-[5/7] w-full p-[3px] transition-transform duration-200 hover:-translate-y-1`}
-      >
-        <div
-          className={`${
-            matteTone
-              ? "matte-seal-surface rounded-[9px] border-[#2B303C] text-[#ECEAE4]"
-              : "tarot-seal-surface esports-chamfer border-[#2979FF]/55 text-[#F4F6FA]"
-          } relative flex h-full w-full flex-col justify-between overflow-hidden border p-3`}
-        >
-          <div
-            className={`flex items-center justify-between border-b pb-1.5 ${
-              matteTone ? "border-[#2B303C]" : "border-[#2979FF]/25"
-            }`}
-          >
-            <span
-              className={`font-mono text-[10px] font-bold uppercase tracking-widest ${
-                matteTone ? "text-[#8EB0EC]" : "text-[#2979FF]"
-              }`}
-            >
-              ISU // CLASSIFIED
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 font-mono text-[9px] uppercase ${
-                matteTone
-                  ? "font-semibold text-[#949BA8]"
-                  : "rounded-sm bg-[#FF3355]/20 px-1.5 py-0.5 font-bold text-[#FF3355] ring-1 ring-[#FF3355]/45"
-              }`}
-            >
-              <EyeHiddenIcon
-                className={`h-2.5 w-2.5 ${matteTone ? "text-[#8EB0EC]" : ""}`}
-              />
-              LOCKED
-            </span>
-          </div>
-
-          <div className="relative flex flex-1 flex-col items-center justify-center text-center">
-            <div
-              className={`flex h-20 w-20 items-center justify-center border ${
-                matteTone
-                  ? "rounded-lg border-[#2B303C] bg-[#181B22]"
-                  : "esports-chamfer-sm border-[#2979FF] bg-[#0B0C10]/90 shadow-[0_10px_24px_rgba(0,0,0,0.5)]"
-              }`}
-            >
-              <div
-                className={`flex h-14 w-14 items-center justify-center border border-dashed ${
-                  matteTone
-                    ? "rounded-md border-[#5682D4]/60 bg-[#1F232C]"
-                    : "border-[#2979FF]/70 bg-[#141D33]"
-                }`}
-              >
-                <span
-                  className={`font-display text-3xl ${
-                    matteTone ? "text-[#8EB0EC]" : "text-[#2979FF]"
-                  }`}
-                >
-                  ?
-                </span>
-              </div>
-            </div>
+      {ownerName && !hideHeader ? (
+        <div className="mb-1.5 flex w-full flex-col items-center text-center">
+          <div className="flex max-w-full items-center justify-center gap-1.5">
             <p
-              className={`mt-2.5 font-mono text-lg font-extrabold tracking-[0.2em] ${
-                matteTone ? "text-[#ECEAE4]" : "text-[#F4F6FA]"
-              }`}
-            >
-              [ ??? ]
-            </p>
-            <p
-              className={`mt-0.5 text-[11px] font-semibold uppercase tracking-wider ${
-                matteTone ? "text-[#949BA8]" : "text-[#9BA7C2]"
-              }`}
-            >
-              Target Rahasia
-            </p>
-          </div>
-
-          <div
-            className={`flex items-center justify-between border-t pt-1.5 ${
-              matteTone ? "border-[#2B303C]" : "border-[#2979FF]/25"
-            }`}
-          >
-            <span
-              className={`max-w-[75%] truncate text-[11px] font-bold ${
-                matteTone ? "text-[#ECEAE4]" : "text-[#F4F6FA]"
+              className={`truncate font-bold text-[#F4F6FA] ${
+                isMini ? "text-[11px]" : "text-xs"
               }`}
             >
               {ownerName}
-            </span>
-            <span
-              className={`font-mono text-[10px] font-bold ${
-                matteTone ? "text-[#8EB0EC]" : "text-[#2979FF]"
-              }`}
-            >
-              UNIT-01
-            </span>
+            </p>
           </div>
+        </div>
+      ) : null}
+
+      <div
+        className={`${
+          matteTone
+            ? "rounded-xl bg-[#2B303C]"
+            : "tcg-back-frame esports-chamfer-sm shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
+        } relative aspect-[734/1024] w-full transition-transform duration-200 hover:-translate-y-1`}
+      >
+        <div
+          className={`absolute ${insetClass} overflow-hidden bg-black ${
+            matteTone ? innerRadiusClass : "esports-chamfer-sm"
+          }`}
+        >
+          <img
+            src={cardBackImg.src}
+            alt={
+              ownerName
+                ? `Kartu tersegel milik ${ownerName}`
+                : "Kartu tersegel"
+            }
+            width={734}
+            height={1024}
+            draggable={false}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
         </div>
       </div>
 
-      {typeof livesRemaining === "number" && typeof maxLives === "number" ? (
+      {!hideHeader &&
+      typeof livesRemaining === "number" &&
+      typeof maxLives === "number" ? (
         <div
           className={`mt-2 flex items-center gap-1.5 border px-3 py-1 font-mono text-[11px] font-bold tabular-nums ${
             matteTone
@@ -535,12 +429,14 @@ export function RevealedIdentityCard({
                         ? "bg-[#2C364D]"
                         : "tcg-silver-frame"
               } esports-chamfer-sm`
-        } card-cq relative aspect-[5/7] w-full transition-transform duration-200 ease-out group-hover/card:-translate-y-1 ${
+        } card-cq relative aspect-[734/1024] w-full transition-transform duration-200 ease-out group-hover/card:-translate-y-1 ${
           canClickCard ? "cursor-pointer" : ""
-        } ${isMini ? "p-[2px]" : "p-[3px]"}`}
+        }`}
       >
         <div
-          className={`relative flex h-full w-full flex-col overflow-hidden ${
+          className={`absolute ${
+            isMini ? "inset-[2px]" : "inset-[3px]"
+          } flex flex-col overflow-hidden ${
             matteTone
               ? "rounded-[9px] bg-[#181B22] text-[#ECEAE4]"
               : "esports-chamfer-sm bg-[#0F131D] text-[#F4F6FA]"
@@ -657,7 +553,7 @@ export function RevealedIdentityCard({
                     setImgLoaded(false);
                     setImgFailed(true);
                   }}
-                  className={`h-full w-full object-cover object-top transition-opacity duration-200 motion-reduce:transition-none ${
+                  className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-200 motion-reduce:transition-none ${
                     imgLoaded ? "opacity-100" : "opacity-0"
                   }`}
                 />
@@ -667,7 +563,7 @@ export function RevealedIdentityCard({
                 aria-hidden="true"
                 className={`${
                   matteTone ? "" : "tcg-holo-sheen "
-                }flex h-full w-full flex-col items-center justify-center p-2`}
+                }absolute inset-0 flex h-full w-full flex-col items-center justify-center p-2`}
               >
                 <div
                   style={{

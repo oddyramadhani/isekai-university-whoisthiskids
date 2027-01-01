@@ -780,12 +780,12 @@ export default function LandingEditorialSections({
             onMouseLeave={() => setIsStripHovered(false)}
             onFocusCapture={() => setIsStripHovered(true)}
             onBlurCapture={() => setIsStripHovered(false)}
-            className="flex w-full gap-4 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden"
+            className="flex w-full items-start gap-4 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden"
           >
             {[...slideshowCards, ...slideshowCards].map((char, idx) => (
               <div
                 key={`${char.id}-${idx}`}
-                className="w-[172px] shrink-0 transition-transform duration-200 hover:-translate-y-1 sm:w-[200px]"
+                className="w-[172px] shrink-0 self-start transition-transform duration-200 hover:-translate-y-1 sm:w-[200px]"
               >
                 <RevealedIdentityCard
                   character={char}

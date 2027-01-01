@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import cardBackImg from "@/assets/brand/card-back.webp";
 import {
   BACKGROUND_THEMES,
   CATEGORIES,
@@ -3851,8 +3852,7 @@ export default function LiveRoomClient({
                             : variant === "right"
                               ? "[transform:perspective(460px)_rotateY(-48deg)_skewY(28deg)]"
                               : "";
-                        const sizeCls =
-                          variant === "top" ? "h-12 w-8" : "h-16 w-8";
+                        const sizeCls = "aspect-[734/1024] w-8";
                         return (
                           <div className={`flex items-center gap-0.5 ${cls}`}>
                             {Array.from({
@@ -3860,9 +3860,16 @@ export default function LiveRoomClient({
                             }).map((_, idx) => (
                               <span
                                 key={idx}
-                                className={`flex ${sizeCls} shrink-0 items-center justify-center rounded-md border-2 border-white bg-gradient-to-br from-[#2fb5ff] via-[#0d7be0] to-[#0959ad] text-[7px] font-black italic text-white/95 shadow-md`}
+                                className={`relative ${sizeCls} shrink-0 overflow-hidden rounded-md border border-[#2B303C] bg-black shadow-md`}
                               >
-                                PK
+                                <img
+                                  src={cardBackImg.src}
+                                  alt=""
+                                  width={734}
+                                  height={1024}
+                                  draggable={false}
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                />
                               </span>
                             ))}
                           </div>
@@ -3935,18 +3942,22 @@ export default function LiveRoomClient({
                                     onClick={() =>
                                       runAction({ type: "pokajan_draw" })
                                     }
-                                    className={`flex h-20 w-14 flex-col items-center justify-center rounded-lg border-2 text-center transition-all ${
+                                    aria-label={`Tarik kartu dari dek Pokajan (sisa ${pk.deckCount})`}
+                                    className={`relative aspect-[734/1024] w-14 overflow-hidden rounded-lg border-2 bg-black transition-all ${
                                       isMyPokajanTurn &&
                                       pk.turnPhase === "WAIT_DRAW"
-                                        ? "animate-bounce border-[#F0C457] bg-gradient-to-br from-[#32b9ff] to-[#074f9c] text-white shadow-[0_0_20px_rgba(240,196,87,0.85)]"
-                                        : "border-white/85 bg-gradient-to-br from-[#2fb5ff] to-[#0959ad] text-white opacity-90"
+                                        ? "animate-bounce border-[#F0C457] shadow-[0_0_20px_rgba(240,196,87,0.85)]"
+                                        : "border-[#2B303C] opacity-90"
                                     }`}
                                   >
-                                    <span className="font-display text-[10px] font-black italic leading-tight [transform:rotate(-10deg)]">
-                                      POKA
-                                      <br />
-                                      JAN!
-                                    </span>
+                                    <img
+                                      src={cardBackImg.src}
+                                      alt="Dek Pokajan"
+                                      width={734}
+                                      height={1024}
+                                      draggable={false}
+                                      className="absolute inset-0 h-full w-full object-cover"
+                                    />
                                   </button>
                                   <span className="text-[11px] font-black text-[#F6F3EC] drop-shadow">
                                     Sisa {pk.deckCount}
@@ -3970,16 +3981,16 @@ export default function LiveRoomClient({
                                 <div className="flex flex-col items-center gap-1">
                                   <div
                                     title={`Bonus Card: ${pk.bonusCharacter.name} (+100)`}
-                                    className="relative h-20 w-14 overflow-hidden rounded-lg border-2 border-white bg-white shadow-lg"
+                                    className="relative aspect-[734/1024] w-14 overflow-hidden rounded-lg border-2 border-white bg-white shadow-lg"
                                   >
                                     {pk.bonusCharacter.imageUrl ? (
                                       <img
                                         src={pk.bonusCharacter.imageUrl}
                                         alt={pk.bonusCharacter.name}
-                                        className="h-full w-full object-cover object-top"
+                                        className="absolute inset-0 h-full w-full object-cover object-top"
                                       />
                                     ) : (
-                                      <div className="flex h-full w-full items-center justify-center bg-[#161f36] font-display text-lg font-black text-[#41DFB3]">
+                                      <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-[#161f36] font-display text-lg font-black text-[#41DFB3]">
                                         {pk.bonusCharacter.kanjiMark}
                                       </div>
                                     )}
@@ -4063,7 +4074,7 @@ export default function LiveRoomClient({
                                         cardUid: card.uid,
                                       })
                                     }
-                                    className={`group relative h-[116px] w-[82px] shrink-0 overflow-hidden rounded-lg border-[3px] bg-white text-left shadow-xl transition-all sm:h-[126px] sm:w-[90px] ${
+                                    className={`group relative aspect-[734/1024] w-[82px] shrink-0 overflow-hidden rounded-lg border-[3px] bg-white text-left shadow-xl transition-all sm:w-[90px] ${
                                       isGlow
                                         ? "border-[#ffe866] shadow-[0_0_18px_rgba(255,232,102,0.9)]"
                                         : canDiscard
@@ -4075,10 +4086,10 @@ export default function LiveRoomClient({
                                       <img
                                         src={card.imageUrl}
                                         alt={card.name}
-                                        className="h-full w-full object-cover object-top"
+                                        className="absolute inset-0 h-full w-full object-cover object-top"
                                       />
                                     ) : (
-                                      <div className="flex h-full w-full items-center justify-center bg-[#161f36] font-display text-2xl font-black text-[#F0C457]">
+                                      <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-[#161f36] font-display text-2xl font-black text-[#F0C457]">
                                         {card.kanjiMark}
                                       </div>
                                     )}

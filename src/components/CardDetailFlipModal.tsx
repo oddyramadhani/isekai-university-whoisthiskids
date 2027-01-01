@@ -500,7 +500,7 @@ export function CardDetailFlipModal({
       <div
         ref={moverRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 aspect-[5/7] w-[min(390px,90vw,calc(78dvh*5/7))] will-change-transform"
+        className="relative z-10 aspect-[734/1024] w-[min(390px,90vw,calc(78dvh*734/1024))] will-change-transform"
       >
         {/* Dedicated 3D Perspective Parent */}
         <div className="h-full w-full [perspective:1200px]">

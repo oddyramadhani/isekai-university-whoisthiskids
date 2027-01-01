@@ -71,15 +71,15 @@ export function ImpostorArenaPanel({
           </p>
           {data.myCard ? (
             <div className="space-y-2">
-              <div className="aspect-[5/6] w-full overflow-hidden rounded-lg border border-[#2B303C] bg-[#181B22]">
+              <div className="relative aspect-[734/1024] w-full overflow-hidden rounded-lg border border-[#2B303C] bg-[#181B22]">
                 {data.myCard.imageUrl ? (
                   <img
                     src={data.myCard.imageUrl}
                     alt={data.myCard.name}
-                    className="h-full w-full object-cover object-top"
+                    className="absolute inset-0 h-full w-full object-cover object-top"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center font-display text-3xl font-bold text-[#8EB0EC]">
+                  <div className="absolute inset-0 flex h-full w-full items-center justify-center font-display text-3xl font-bold text-[#8EB0EC]">
                     {data.myCard.kanjiMark}
                   </div>
                 )}
