@@ -1,13 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DEMO_ROUTES } from "./demo-routes";
 
 export default function DemoNavBar() {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+
+  useEffect(() => {
+    setCollapsed(true);
+  }, [pathname]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--demo-nav-h",
+      collapsed ? "0px" : "44px"
+    );
+    return () => {
+      document.documentElement.style.removeProperty("--demo-nav-h");
+    };
+  }, [collapsed]);
 
   if (collapsed) {
     return (
@@ -15,10 +29,10 @@ export default function DemoNavBar() {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="esports-chamfer-sm flex items-center gap-2 border border-[#2979FF]/50 bg-[#0B0C10]/95 px-3.5 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-[#68A3FF] shadow-lg backdrop-blur-md transition hover:border-[#2979FF] hover:text-white"
+          className="flex min-h-[38px] items-center gap-2 rounded-full border border-[#2B303C] bg-[#181B22] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#ECEAE4] transition-colors hover:border-[#5682D4] hover:text-[#8EB0EC]"
           title="Buka Demo Navigator"
         >
-          <span className="h-2 w-2 rounded-full bg-[#2979FF] animate-pulse" />
+          <span className="h-2 w-2 rounded-full bg-[#8EB0EC]" />
           Demo Nav
         </button>
       </div>
@@ -26,16 +40,17 @@ export default function DemoNavBar() {
   }
 
   return (
-    <div className="hud-header-bar sticky top-0 z-[9999]">
-      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-1.5">
-        <div className="flex shrink-0 items-center gap-1.5 rounded-sm border border-[#2979FF]/45 bg-[#2979FF]/14 px-2 py-1 font-mono text-[10px] font-extrabold tracking-widest text-[#68A3FF]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#2979FF]" />
+    <div className="sticky top-0 z-[9999] border-b border-[#252B3B] bg-[#0D1019]">
+      <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-3 py-1.5 sm:px-6">
+        <div className="flex shrink-0 items-center text-[10px] font-semibold tracking-widest text-[#8EB0EC]">
           SANDBOX
         </div>
 
+        <span aria-hidden="true" className="h-3 w-px shrink-0 bg-[#2B303C]" />
+
         <nav
           aria-label="Demo pages navigation"
-          className="flex flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex flex-1 items-center gap-3.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {DEMO_ROUTES.map((route) => {
             const active = pathname === route.href;
@@ -43,10 +58,10 @@ export default function DemoNavBar() {
               <Link
                 key={route.href}
                 href={route.href}
-                className={`shrink-0 rounded-sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide transition ${
+                className={`inline-flex min-h-[28px] shrink-0 items-center border-b-2 text-[10.5px] uppercase tracking-wide transition-colors ${
                   active
-                    ? "bg-[#2979FF] font-extrabold text-white"
-                    : "text-[#9BA7C2] hover:bg-[#191E2B] hover:text-[#F2F5FA]"
+                    ? "border-[#8EB0EC] font-bold text-[#ECEAE4]"
+                    : "border-transparent font-semibold text-[#949BA8] hover:border-[#2B303C] hover:text-[#ECEAE4]"
                 }`}
               >
                 {route.label}
@@ -55,17 +70,17 @@ export default function DemoNavBar() {
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-3">
           <Link
             href="/"
-            className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/12 px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase text-[#18E299] transition hover:bg-[#18E299] hover:text-[#071510]"
+            className="inline-flex min-h-[28px] items-center text-[10.5px] font-semibold uppercase tracking-wide text-[#8EB0EC] underline-offset-4 transition-colors hover:text-[#ECEAE4] hover:underline"
           >
             App Live
           </Link>
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="rounded-sm border border-[#283248] bg-[#13161F] px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#9BA7C2] transition hover:border-[#2979FF] hover:text-white"
+            className="inline-flex min-h-[28px] items-center text-[10.5px] font-semibold uppercase tracking-wide text-[#949BA8] transition-colors hover:text-[#ECEAE4]"
             title="Sembunyikan bar demo"
           >
             Hide

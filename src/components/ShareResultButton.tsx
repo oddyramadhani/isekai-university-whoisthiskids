@@ -34,67 +34,42 @@ export default function ShareResultButton({ spec }: { spec: ShareCardSpec }) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Obsidian Carbon Base
-      const grad = ctx.createLinearGradient(0, 0, 1200, 630);
-      grad.addColorStop(0, "#0B0C10");
-      grad.addColorStop(0.55, "#13161F");
-      grad.addColorStop(1, "#0D1018");
-      ctx.fillStyle = grad;
+      // Dark Matte Slate Base
+      ctx.fillStyle = "#0D1019";
       ctx.fillRect(0, 0, 1200, 630);
 
-      // Asymmetrical Cobalt & Crimson Broadcast Polarity Wings
-      const cobaltWing = ctx.createLinearGradient(0, 0, 520, 260);
-      cobaltWing.addColorStop(0, "rgba(41, 121, 255, 0.24)");
-      cobaltWing.addColorStop(1, "rgba(41, 121, 255, 0)");
-      ctx.fillStyle = cobaltWing;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(560, 0);
-      ctx.lineTo(360, 240);
-      ctx.lineTo(0, 240);
-      ctx.closePath();
-      ctx.fill();
+      // Subtle Surface Panel
+      ctx.fillStyle = "#181B22";
+      ctx.fillRect(36, 36, 1128, 558);
 
-      const crimsonWing = ctx.createLinearGradient(1200, 0, 740, 260);
-      crimsonWing.addColorStop(0, "rgba(255, 51, 85, 0.2)");
-      crimsonWing.addColorStop(1, "rgba(255, 51, 85, 0)");
-      ctx.fillStyle = crimsonWing;
-      ctx.beginPath();
-      ctx.moveTo(1200, 0);
-      ctx.lineTo(760, 0);
-      ctx.lineTo(960, 240);
-      ctx.lineTo(1200, 240);
-      ctx.closePath();
-      ctx.fill();
-
-      // Structural Telemetry Frame
-      ctx.strokeStyle = "#283248";
+      // Hairline Frame
+      ctx.strokeStyle = "#2B303C";
       ctx.lineWidth = 2;
       ctx.strokeRect(36, 36, 1128, 558);
 
-      // Top Cobalt & Crimson Dual Bar
-      ctx.fillStyle = "#2979FF";
-      ctx.fillRect(36, 36, 720, 5);
-      ctx.fillStyle = "#FF3355";
-      ctx.fillRect(756, 36, 408, 5);
+      // Top Steel Cobalt & Champagne Bar
+      ctx.fillStyle = "#3D67B5";
+      ctx.fillRect(36, 36, 760, 4);
+      ctx.fillStyle = "#CFA861";
+      ctx.fillRect(796, 36, 368, 4);
 
-      // Eyebrow Telemetry Tag
-      ctx.fillStyle = "#2979FF";
-      ctx.font = "700 20px 'JetBrains Mono', monospace";
+      // Eyebrow Label
+      ctx.fillStyle = "#8EB0EC";
+      ctx.font = "700 20px Torus, system-ui, sans-serif";
       ctx.fillText(
-        `ISEKAI UNIVERSITY // ${spec.modeLabel.toUpperCase()}`,
+        `ISEKAI UNIVERSITY · ${spec.modeLabel.toUpperCase()}`,
         76,
         108
       );
 
       // Main Headline
-      ctx.fillStyle = "#F2F5FA";
-      ctx.font = "800 50px 'Russo One', system-ui, sans-serif";
-      ctx.fillText(spec.headline.toUpperCase().slice(0, 36), 76, 192);
+      ctx.fillStyle = "#ECEAE4";
+      ctx.font = "700 48px Torus, system-ui, sans-serif";
+      ctx.fillText(spec.headline.slice(0, 38), 76, 192);
 
       // Subline
-      ctx.fillStyle = "#9BA7C2";
-      ctx.font = "600 26px 'Chakra Petch', system-ui, sans-serif";
+      ctx.fillStyle = "#B8BDC8";
+      ctx.font = "400 25px Torus, system-ui, sans-serif";
       ctx.fillText(spec.subline.slice(0, 64), 76, 248);
 
       // Stat Readout Modules
@@ -105,28 +80,28 @@ export default function ShareResultButton({ spec }: { spec: ShareCardSpec }) {
       cards.forEach((st, idx) => {
         const x = 76 + idx * (boxW + gap);
         const y = 322;
-        ctx.fillStyle = "#13161F";
+        ctx.fillStyle = "#111318";
         ctx.fillRect(x, y, boxW, boxH);
-        ctx.strokeStyle = "#283248";
+        ctx.strokeStyle = "#2B303C";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x, y, boxW, boxH);
 
-        ctx.fillStyle = idx === 0 ? "#2979FF" : idx === 1 ? "#18E299" : "#FFC83B";
+        ctx.fillStyle = idx === 0 ? "#3D67B5" : idx === 1 ? "#8EB0EC" : "#CFA861";
         ctx.fillRect(x, y, boxW, 3);
 
-        ctx.fillStyle = "#9BA7C2";
-        ctx.font = "700 16px 'JetBrains Mono', monospace";
-        ctx.fillText(st.label.toUpperCase().slice(0, 18), x + 20, y + 42);
+        ctx.fillStyle = "#949BA8";
+        ctx.font = "600 16px Torus, system-ui, sans-serif";
+        ctx.fillText(st.label.slice(0, 20), x + 20, y + 42);
 
-        ctx.fillStyle = "#F2F5FA";
-        ctx.font = "800 38px 'JetBrains Mono', monospace";
-        ctx.fillText(st.value.slice(0, 12), x + 20, y + 108);
+        ctx.fillStyle = "#ECEAE4";
+        ctx.font = "700 36px Torus, system-ui, sans-serif";
+        ctx.fillText(st.value.slice(0, 14), x + 20, y + 108);
       });
 
-      ctx.fillStyle = "#697796";
-      ctx.font = "600 18px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#949BA8";
+      ctx.font = "400 18px Torus, system-ui, sans-serif";
       ctx.fillText(
-        "WHO IS THIS KIDS?? // TACTICAL IDENTITY DEDUCTION BROADCAST",
+        "Who is this kids?? · Isekai University",
         76,
         548
       );
@@ -146,17 +121,17 @@ export default function ShareResultButton({ spec }: { spec: ShareCardSpec }) {
       <button
         type="button"
         onClick={handleCopyText}
-        className="esports-chamfer-sm inline-flex min-h-[44px] items-center justify-center bg-[#2979FF] px-4 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
+        className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#3D67B5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
       >
-        {copied ? "TEKS TERSALIN" : "SALIN HASIL"}
+        {copied ? "Teks Tersalin" : "Salin Hasil"}
       </button>
       <button
         type="button"
         onClick={handleDownloadCard}
         disabled={downloading}
-        className="esports-chamfer-sm inline-flex min-h-[44px] items-center justify-center border border-[#283248] bg-[#13161F] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#2979FF] hover:text-white disabled:opacity-50"
+        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] px-4 py-2 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C] disabled:opacity-50"
       >
-        {downloading ? "MENYIAPKAN..." : "UNDUH KARTU PNG"}
+        {downloading ? "Menyiapkan..." : "Unduh Kartu PNG"}
       </button>
     </div>
   );

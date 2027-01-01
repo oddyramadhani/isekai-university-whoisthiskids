@@ -14,24 +14,24 @@ export interface StreakBannerDef {
 export const STREAK_BANNERS: StreakBannerDef[] = [
   {
     id: "streak-3-aurora",
-    label: "Aurora Gate",
+    label: "Cobalt Horizon",
     reqStreak: 3,
     background:
-      "radial-gradient(circle at 80% 24%, rgba(65,223,179,0.44), transparent 52%), linear-gradient(135deg, #0D2638 0%, #16485E 52%, #0B1626 100%)",
+      "radial-gradient(circle at 80% 24%, rgba(86,130,212,0.28), transparent 55%), linear-gradient(135deg, #151820 0%, #1F232C 56%, #111318 100%)",
   },
   {
     id: "streak-7-celestial",
     label: "Celestial Crown",
     reqStreak: 7,
     background:
-      "radial-gradient(circle at 82% 24%, rgba(240,196,87,0.48), transparent 50%), linear-gradient(135deg, #24193D 0%, #3F2869 52%, #131024 100%)",
+      "radial-gradient(circle at 82% 24%, rgba(207,168,97,0.28), transparent 54%), linear-gradient(135deg, #181B22 0%, #2B2418 56%, #111318 100%)",
   },
   {
     id: "streak-14-eternal",
     label: "Eternal Throne",
     reqStreak: 14,
     background:
-      "radial-gradient(circle at 80% 26%, rgba(244,124,135,0.46), transparent 50%), radial-gradient(circle at 18% 80%, rgba(240,196,87,0.3), transparent 55%), linear-gradient(135deg, #2D111D 0%, #4E1B2E 52%, #140D18 100%)",
+      "radial-gradient(circle at 80% 26%, rgba(142,176,236,0.24), transparent 52%), radial-gradient(circle at 18% 80%, rgba(207,168,97,0.22), transparent 55%), linear-gradient(135deg, #111318 0%, #1F232C 54%, #0D1019 100%)",
   },
 ];
 

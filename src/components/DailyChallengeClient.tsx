@@ -230,45 +230,45 @@ export default function DailyChallengeClient() {
       : null;
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-30">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center gap-1.5 border border-[#283248] bg-[#13161F] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#2979FF] hover:text-white"
+              className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
             >
-              <ChevronLeftIcon className="h-4 w-4 text-[#2979FF]" />
-              <span>Beranda</span>
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <span className="esports-chamfer-sm flex h-9 w-9 items-center justify-center border border-[#2979FF]/45 bg-[#2979FF]/15 text-[#2979FF]">
-                <ToriiCrestIcon className="h-4 w-4" />
-              </span>
-              <div>
-                <h1 className="font-display text-base uppercase tracking-wide text-[#F2F5FA] sm:text-lg">
-                  Daily Telemetry
-                </h1>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#9BA7C2]">
-                  {data ? `WIB // ${data.dateKey}` : "TARGET HARIAN AKADEMI"}
+              <ToriiCrestIcon className="h-7 w-7" />
+              <div className="hidden leading-none sm:block">
+                <p className="font-display text-sm font-bold tracking-tight text-[#ECEAE4]">
+                  Isekai University
+                </p>
+                <p className="text-[11px] font-normal text-[#949BA8]">
+                  Daily Challenge
                 </p>
               </div>
+            </Link>
+            <div className="border-l border-[#252B3B] pl-4">
+              <h1 className="font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
+                Daily Challenge
+              </h1>
+              <p className="text-[11px] tabular-nums text-[#949BA8]">
+                {data ? `WIB ${data.dateKey}` : "Target harian akademi"}
+              </p>
             </div>
           </div>
 
-          <nav className="flex items-center gap-2" aria-label="Navigasi fitur">
-            <Link
-              href="/characters"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#283248] bg-[#13161F] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#9BA7C2] transition-colors hover:border-[#2979FF]/60 hover:text-[#F2F5FA]"
-            >
+          <nav className="flex items-center gap-5" aria-label="Navigasi fitur">
+            <Link href="/" className="ui-nav-link inline-flex items-center gap-1">
+              <ChevronLeftIcon className="h-3.5 w-3.5" />
+              Beranda
+            </Link>
+            <Link href="/characters" className="ui-nav-link">
               Katalog
             </Link>
-            <Link
-              href="/tournaments"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#FF3355]/45 bg-[#FF3355]/14 px-3.5 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF5C77] transition-colors hover:bg-[#FF3355]/24 hover:text-white"
-            >
+            <Link href="/tournaments" className="ui-nav-link">
               Turnamen
             </Link>
           </nav>
@@ -277,146 +277,139 @@ export default function DailyChallengeClient() {
 
       <main className="relative z-10 mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
         {loading ? (
-          <div className="hud-panel esports-chamfer p-8 text-center">
-            <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#9BA7C2]">
-              MENYIAPKAN TARGET IDENTITAS HARIAN...
+          <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center">
+            <p className="text-xs font-semibold text-[#949BA8]">
+              Menyiapkan target identitas harian...
             </p>
           </div>
         ) : error || !data ? (
-          <div className="hud-panel esports-chamfer border-[#FF3355]/50 p-8 text-center">
-            <p className="text-sm font-bold text-[#FF5C77]">
+          <div className="rounded-xl border border-[#6E3843] bg-[#181B22] p-8 text-center">
+            <p className="text-sm font-semibold text-[#E68A95]">
               {error ?? "Data Daily Challenge kosong."}
             </p>
             <button
               type="button"
               onClick={loadDaily}
-              className="esports-chamfer-sm mt-4 inline-flex min-h-[44px] items-center bg-[#2979FF] px-5 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
             >
               Muat Ulang
             </button>
           </div>
         ) : (
           <>
-            {/* Top Summary + Monospace Telemetry Counters */}
-            <section className="hud-panel esports-chamfer grid gap-4 p-5 sm:grid-cols-12">
+            {/* Top Summary + Counters */}
+            <section className="grid gap-5 rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:grid-cols-12">
               <div className="space-y-2 sm:col-span-7">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-sm bg-[#2979FF]/18 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF] ring-1 ring-[#2979FF]/40">
-                    DAILY DEDUCTION
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#9BA7C2]">
-                    RESET 00:00 WIB
-                  </span>
-                </div>
-                <h2 className="font-display text-xl uppercase tracking-wide text-[#F2F5FA] sm:text-2xl">
+                <p className="text-xs font-semibold text-[#8EB0EC]">
+                  Daily Deduction · Reset 00:00 WIB
+                </p>
+                <h2 className="font-display text-xl font-bold tracking-tight text-[#ECEAE4] sm:text-2xl">
                   Pecahkan Target Rahasia dalam {data.maxGuesses} Percobaan
                 </h2>
-                <p className="text-xs leading-relaxed text-[#9BA7C2]">
-                   Setiap tebakan memindai kecocokan Kategori, Series, arah
+                <p className="text-xs leading-relaxed text-[#B8BDC8]">
+                  Setiap tebakan memindai kecocokan Kategori, Series, arah
                   Rating, dan irisan Trait karakter. Login Discord menyimpan
                   Streak harian, poin +{data.rewardPoints}, serta membuka Banner
                   Profil kosmetik.
                 </p>
                 {!data.isLoggedIn ? (
-                  <div className="pt-1">
+                  <div className="pt-2">
                     <a
                       href="/api/auth/discord"
-                      className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#2979FF]/50 bg-[#2979FF]/16 px-4 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-[#78ACFF] transition-colors hover:bg-[#2979FF] hover:text-white"
+                      className="inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
                     >
-                      Login Discord · Simpan Streak
+                      Login Discord untuk Simpan Streak
                     </a>
                   </div>
                 ) : null}
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 sm:col-span-5">
-                <div className="flex flex-col justify-between rounded-sm border border-[#283248] bg-[#0B0C10]/90 p-3 text-center">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+                  <div className="text-[11px] font-semibold text-[#949BA8]">
                     Langkah
                   </div>
-                  <div className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-[#F2F5FA]">
+                  <div className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#ECEAE4]">
                     {data.comparisons.length}
-                    <span className="text-sm text-[#697796]">
+                    <span className="text-sm text-[#949BA8]">
                       /{data.maxGuesses}
                     </span>
                   </div>
                 </div>
-                <div className="flex flex-col justify-between rounded-sm border border-[#18E299]/35 bg-[#0B0C10]/90 p-3 text-center">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+                  <div className="text-[11px] font-semibold text-[#949BA8]">
                     Streak
                   </div>
-                  <div className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-[#18E299]">
+                  <div className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#8EB0EC]">
                     {data.streak.currentStreak}
                   </div>
                 </div>
-                <div className="flex flex-col justify-between rounded-sm border border-[#FFC83B]/35 bg-[#0B0C10]/90 p-3 text-center">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+                  <div className="text-[11px] font-semibold text-[#949BA8]">
                     Rekor
                   </div>
-                  <div className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-[#FFC83B]">
+                  <div className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[#CFA861]">
                     {data.streak.bestStreak}
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* Progressive Telemetry Clues */}
-            <section className="hud-panel rounded-sm p-4 sm:p-5">
+            {/* Progressive Clues */}
+            <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-mono text-xs font-extrabold uppercase tracking-widest text-[#68A3FF]">
-                  CLUE MATRIX // PETUNJUK BERTAHAP
+                <h3 className="font-display text-sm font-bold text-[#ECEAE4]">
+                  Petunjuk Bertahap
                 </h3>
-                <span className="font-mono text-[11px] font-semibold text-[#9BA7C2]">
-                  TERBUKA DI TEBAKAN #2 · #4 · #6
+                <span className="text-[11px] text-[#949BA8]">
+                  Terbuka di tebakan #2, #4, dan #6
                 </span>
               </div>
               <div className="grid gap-2.5 sm:grid-cols-3">
                 {[
                   {
-                    stage: "STAGE 01",
+                    stage: "Tahap 1",
                     val: data.hints.categoryHint,
-                    lockMsg: "TERKUNCI // BUTUH 2 TEBAKAN",
+                    lockMsg: "Terkunci (butuh 2 tebakan)",
                   },
                   {
-                    stage: "STAGE 02",
+                    stage: "Tahap 2",
                     val: data.hints.traitHint,
-                    lockMsg: "TERKUNCI // BUTUH 4 TEBAKAN",
+                    lockMsg: "Terkunci (butuh 4 tebakan)",
                   },
                   {
-                    stage: "STAGE 03",
+                    stage: "Tahap 3",
                     val: data.hints.initialHint,
-                    lockMsg: "TERKUNCI // BUTUH 6 TEBAKAN",
+                    lockMsg: "Terkunci (butuh 6 tebakan)",
                   },
                 ].map((clue) => (
                   <div
                     key={clue.stage}
-                    className={`rounded-sm border p-3 text-xs ${
+                    className={`rounded-lg border p-3 text-xs ${
                       clue.val
-                        ? "border-[#2979FF]/45 bg-[#0E1422]"
-                        : "border-[#242D40] bg-[#0B0C10]/80"
+                        ? "border-[#3D67B5] bg-[#181B22]"
+                        : "border-[#2B303C] bg-[#111318]"
                     }`}
                   >
-                    <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider">
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
                       <span
                         className={
-                          clue.val ? "text-[#68A3FF]" : "text-[#697796]"
+                          clue.val ? "text-[#8EB0EC]" : "text-[#949BA8]"
                         }
                       >
                         {clue.stage}
                       </span>
                       <span
                         className={
-                          clue.val ? "text-[#18E299]" : "text-[#697796]"
+                          clue.val ? "text-[#8EB0EC]" : "text-[#949BA8]"
                         }
                       >
-                        {clue.val ? "DECRYPTED" : "LOCKED"}
+                        {clue.val ? "Terbuka" : "Terkunci"}
                       </span>
                     </div>
                     <div
-                      className={`mt-1.5 font-bold ${
-                        clue.val
-                          ? "text-[#F2F5FA]"
-                          : "font-mono text-[11px] text-[#697796]"
+                      className={`mt-1.5 font-semibold ${
+                        clue.val ? "text-[#ECEAE4]" : "text-[#949BA8]"
                       }`}
                     >
                       {clue.val ?? clue.lockMsg}
@@ -426,17 +419,17 @@ export default function DailyChallengeClient() {
               </div>
             </section>
 
-            {/* Active Guess Scanner OR Target Dossier Reveal */}
+            {/* Active Guess Scanner OR Target Reveal */}
             {!data.finished ? (
-              <section className="hud-panel relative rounded-sm border-[#2979FF]/45 p-4 sm:p-5">
+              <section className="relative rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:p-5">
                 <label
                   htmlFor="daily-guess-input"
-                  className="mb-2 block font-mono text-xs font-extrabold uppercase tracking-widest text-[#68A3FF]"
+                  className="mb-2 block text-xs font-semibold text-[#ECEAE4]"
                 >
-                  SCANNER TARGET // MASUKKAN NAMA KARAKTER
+                  Masukkan Nama Karakter
                 </label>
                 <div className="relative flex items-center">
-                  <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#68A3FF]" />
+                  <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#949BA8]" />
                   <input
                     id="daily-guess-input"
                     type="text"
@@ -461,23 +454,23 @@ export default function DailyChallengeClient() {
                     }}
                     placeholder="Ketik nama karakter atau series (contoh: Frieren, Genshin, Hololive)..."
                     disabled={submitting}
-                    className="min-h-[46px] w-full rounded-sm border border-[#283248] bg-[#0B0C10] pl-10 pr-4 text-sm font-semibold text-[#F2F5FA] placeholder:text-[#697796] focus:border-[#2979FF] focus:outline-none"
+                    className="min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] pl-10 pr-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                   />
                 </div>
                 {submitError ? (
                   <p
                     role="alert"
-                    className="mt-2 font-mono text-xs font-bold text-[#FF5C77]"
+                    className="mt-2 text-xs font-semibold text-[#E68A95]"
                   >
                     {submitError}
                   </p>
                 ) : null}
 
                 {dropdownOpen && (searching || suggestions.length > 0) ? (
-                  <div className="mt-2 max-h-72 overflow-y-auto rounded-sm border border-[#283248] bg-[#0B0C10] p-1.5 shadow-2xl">
+                  <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-[#2B303C] bg-[#111318] p-1.5">
                     {searching && suggestions.length === 0 ? (
-                      <p className="px-3 py-2.5 font-mono text-xs font-semibold text-[#9BA7C2]">
-                        MEMINDAI DATABASE KARAKTER...
+                      <p className="px-3 py-2.5 text-xs text-[#949BA8]">
+                        Memindai database karakter...
                       </p>
                     ) : (
                       suggestions.map((item) => (
@@ -486,20 +479,20 @@ export default function DailyChallengeClient() {
                           type="button"
                           onClick={() => void submitCharacterGuess(item)}
                           disabled={submitting}
-                          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left transition-colors hover:bg-[#161C2B]"
+                          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-[#1F232C]"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <CharacterThumb character={item} size="sm" />
                             <div className="min-w-0">
-                              <div className="truncate text-sm font-bold text-[#F2F5FA]">
+                              <div className="truncate text-sm font-semibold text-[#ECEAE4]">
                                 {item.name}
                               </div>
-                              <div className="truncate text-[11px] font-semibold text-[#9BA7C2]">
+                              <div className="truncate text-[11px] text-[#949BA8]">
                                 {item.origin}
                               </div>
                             </div>
                           </div>
-                          <span className="shrink-0 rounded-sm border border-[#283248] bg-[#13161F] px-2 py-1 font-mono text-[11px] font-extrabold tabular-nums text-[#FFC83B]">
+                          <span className="shrink-0 rounded-md border border-[#2B303C] bg-[#181B22] px-2 py-1 text-[11px] font-bold tabular-nums text-[#CFA861]">
                             RT {item.previewRating}
                           </span>
                         </button>
@@ -510,37 +503,33 @@ export default function DailyChallengeClient() {
               </section>
             ) : (
               <section
-                className={`hud-panel esports-chamfer grid gap-5 p-5 sm:grid-cols-12 ${
-                  data.solved
-                    ? "border-[#18E299]/50"
-                    : "border-[#FF3355]/50"
+                className={`grid gap-5 rounded-xl border bg-[#181B22] p-5 sm:grid-cols-12 ${
+                  data.solved ? "border-[#3D67B5]" : "border-[#6E3843]"
                 }`}
               >
                 <div className="flex flex-col justify-between space-y-4 sm:col-span-7">
                   <div className="space-y-2.5">
                     <span
-                      className={`inline-flex rounded-sm px-3 py-1 font-mono text-xs font-extrabold uppercase tracking-wider ${
+                      className={`inline-flex rounded-md border px-3 py-1 text-xs font-semibold ${
                         data.solved
-                          ? "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/45"
-                          : "bg-[#FF3355]/16 text-[#FF5C77] ring-1 ring-[#FF3355]/45"
+                          ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                          : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                       }`}
                     >
-                      {data.solved
-                        ? "TARGET TERPECAHKAN"
-                        : "KESEMPATAN HABIS"}
+                      {data.solved ? "Target Terpecahkan" : "Kesempatan Habis"}
                     </span>
-                    <h3 className="font-display text-2xl uppercase tracking-wide text-[#F2F5FA]">
+                    <h3 className="font-display text-2xl font-bold tracking-tight text-[#ECEAE4]">
                       {data.revealedAnswer?.name ?? "Karakter Terungkap"}
                     </h3>
-                    <p className="text-xs font-semibold leading-relaxed text-[#9BA7C2]">
-                      <strong className="text-[#F2F5FA]">
+                    <p className="text-xs leading-relaxed text-[#B8BDC8]">
+                      <strong className="font-semibold text-[#ECEAE4]">
                         {data.revealedAnswer?.origin}
                       </strong>{" "}
                       · {data.revealedAnswer?.factSheet}
                     </p>
                     {data.awardedPoints && data.awardedPoints > 0 ? (
-                      <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299]">
-                        +{data.awardedPoints} PT DITAMBAHKAN KE PROFIL KOMPETITIF
+                      <p className="text-xs font-semibold text-[#8EB0EC]">
+                        +{data.awardedPoints} pt ditambahkan ke profil kompetitif
                       </p>
                     ) : null}
                   </div>
@@ -559,30 +548,30 @@ export default function DailyChallengeClient() {
               </section>
             )}
 
-            {/* Wordle Telemetry Comparison Matrix */}
+            {/* Comparison Matrix */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="font-mono text-xs font-extrabold uppercase tracking-widest text-[#9BA7C2]">
-                  TELEMETRY LOG // RIWAYAT PERBANDINGAN
+                <h3 className="font-display text-sm font-bold text-[#ECEAE4]">
+                  Riwayat Perbandingan
                 </h3>
-                <span className="font-mono text-[11px] font-bold tabular-nums text-[#697796]">
-                  {data.comparisons.length} ENTRY
+                <span className="text-[11px] font-semibold tabular-nums text-[#949BA8]">
+                  {data.comparisons.length} entri
                 </span>
               </div>
               {data.comparisons.length === 0 ? (
-                <div className="hud-panel rounded-sm p-6 text-center text-xs font-semibold text-[#9BA7C2]">
+                <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 text-center text-xs text-[#949BA8]">
                   Belum ada tebakan hari ini. Pilih karakter pertama di kolom
-                  pemindai untuk membuka matriks perbandingan.
+                  pencarian untuk membuka matriks perbandingan.
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {[...data.comparisons].reverse().map((cmp, idx) => (
                     <div
                       key={`${cmp.guessId}-${idx}`}
-                      className="grid gap-2.5 rounded-sm border border-[#283248] bg-[#13161F] p-3 sm:grid-cols-12 sm:items-center"
+                      className="grid gap-2.5 rounded-xl border border-[#2B303C] bg-[#181B22] p-3 sm:grid-cols-12 sm:items-center"
                     >
                       <div className="flex items-center gap-3 sm:col-span-4">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-[#283248] bg-[#0B0C10] font-display text-xs font-bold text-[#68A3FF]">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#2B303C] bg-[#111318] font-display text-xs font-bold text-[#8EB0EC]">
                           {cmp.guessImageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -597,10 +586,10 @@ export default function DailyChallengeClient() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-[#F2F5FA]">
+                          <div className="truncate text-sm font-semibold text-[#ECEAE4]">
                             {cmp.guessName}
                           </div>
-                          <div className="truncate text-[11px] font-semibold text-[#9BA7C2]">
+                          <div className="truncate text-[11px] text-[#949BA8]">
                             {cmp.guessCanonicalSeries}
                           </div>
                         </div>
@@ -608,73 +597,69 @@ export default function DailyChallengeClient() {
 
                       <div className="grid grid-cols-2 gap-2 sm:col-span-8 sm:grid-cols-4">
                         <div
-                          className={`rounded-sm px-2.5 py-2 text-center text-xs font-bold ${
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
                             cmp.categoryMatch
-                              ? "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/45"
-                              : "bg-[#FF3355]/14 text-[#FF5C77] ring-1 ring-[#FF3355]/35"
+                              ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                              : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                           }`}
                         >
-                          <div className="font-mono text-[10px] uppercase opacity-80">
-                            Kategori
-                          </div>
+                          <div className="text-[10px] opacity-85">Kategori</div>
                           <div className="mt-0.5">
                             {cmp.guessCategory === "anime-japan"
                               ? "Anime"
                               : cmp.guessCategory === "game-anime"
                                 ? "Game"
                                 : "VTuber"}{" "}
-                            · {cmp.categoryMatch ? "COCOK" : "BEDA"}
+                            · {cmp.categoryMatch ? "Cocok" : "Beda"}
                           </div>
                         </div>
 
                         <div
-                          className={`rounded-sm px-2.5 py-2 text-center text-xs font-bold ${
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
                             cmp.seriesMatch
-                              ? "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/45"
-                              : "bg-[#FF3355]/14 text-[#FF5C77] ring-1 ring-[#FF3355]/35"
+                              ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                              : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                           }`}
                         >
-                          <div className="font-mono text-[10px] uppercase opacity-80">
-                            Series
-                          </div>
+                          <div className="text-[10px] opacity-85">Series</div>
                           <div className="mt-0.5 truncate">
-                            {cmp.seriesMatch ? "SAMA" : "BEDA"}
+                            {cmp.seriesMatch ? "Sama" : "Beda"}
                           </div>
                         </div>
 
                         <div
-                          className={`rounded-sm px-2.5 py-2 text-center text-xs font-bold tabular-nums ${
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold tabular-nums ${
                             cmp.ratingRelation === "equal"
-                              ? "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/45"
-                              : "bg-[#FFC83B]/15 text-[#FFC83B] ring-1 ring-[#FFC83B]/40"
+                              ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                              : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
                           }`}
                         >
-                          <div className="font-mono text-[10px] uppercase opacity-80">
+                          <div className="text-[10px] opacity-85">
                             RT {cmp.guessRating}
                           </div>
-                          <div className="mt-0.5 font-mono">
+                          <div className="mt-0.5">
                             {cmp.ratingRelation === "equal"
-                              ? "SETARA ="
+                              ? "Setara ="
                               : cmp.ratingRelation === "higher"
-                                ? "TARGET ↑"
-                                : "TARGET ↓"}
+                                ? "Target lebih tinggi"
+                                : "Target lebih rendah"}
                           </div>
                         </div>
 
                         <div
-                          className={`rounded-sm px-2.5 py-2 text-center text-xs font-bold ${
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
                             cmp.sharedTraits.length > 0
-                              ? "bg-[#2979FF]/18 text-[#78ACFF] ring-1 ring-[#2979FF]/45"
-                              : "bg-[#0B0C10] text-[#697796] ring-1 ring-[#242D40]"
+                              ? "border-[#3D67B5] bg-[#181B22] text-[#8EB0EC]"
+                              : "border-[#2B303C] bg-[#111318] text-[#949BA8]"
                           }`}
                         >
-                          <div className="font-mono text-[10px] uppercase opacity-80">
+                          <div className="text-[10px] opacity-85">
                             Trait Sama
                           </div>
                           <div className="mt-0.5 truncate">
                             {cmp.sharedTraits.length > 0
                               ? cmp.sharedTraits.slice(0, 2).join(", ")
-                              : "0 COCOK"}
+                              : "0 cocok"}
                           </div>
                         </div>
                       </div>
@@ -685,13 +670,13 @@ export default function DailyChallengeClient() {
             </section>
 
             {/* Cosmetic Streak Banner Rewards */}
-            <section className="hud-panel rounded-sm p-5">
+            <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-display text-sm uppercase tracking-wide text-[#F2F5FA]">
+                  <h3 className="font-display text-sm font-bold text-[#ECEAE4]">
                     Hadiah Banner Kosmetik Streak
                   </h3>
-                  <p className="text-xs font-semibold text-[#9BA7C2]">
+                  <p className="text-xs text-[#949BA8]">
                     Terbuka otomatis di Studio Profil saat Rekor Streak harianmu
                     mencapai target.
                   </p>
@@ -701,29 +686,29 @@ export default function DailyChallengeClient() {
                 {data.streakBanners.map((banner) => (
                   <div
                     key={banner.id}
-                    className="overflow-hidden rounded-sm border border-[#283248] bg-[#0B0C10]"
+                    className="overflow-hidden rounded-lg border border-[#2B303C] bg-[#111318]"
                   >
                     <div
-                      className="h-16 w-full border-b border-[#283248]"
+                      className="h-16 w-full border-b border-[#2B303C]"
                       style={{ background: banner.background }}
                     />
                     <div className="flex items-center justify-between gap-2 p-3">
                       <div>
-                        <div className="text-xs font-extrabold text-[#F2F5FA]">
+                        <div className="text-xs font-semibold text-[#ECEAE4]">
                           {banner.label}
                         </div>
-                        <div className="font-mono text-[11px] font-semibold text-[#9BA7C2]">
-                          SYARAT {banner.reqStreak} HARI
+                        <div className="text-[11px] text-[#949BA8]">
+                          Syarat {banner.reqStreak} hari
                         </div>
                       </div>
                       <span
-                        className={`rounded-sm px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
+                        className={`rounded-md border px-2.5 py-0.5 text-[11px] font-semibold ${
                           banner.unlocked
-                            ? "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/40"
-                            : "bg-[#191E2B] text-[#697796] ring-1 ring-[#283248]"
+                            ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                            : "border-[#2B303C] bg-[#181B22] text-[#949BA8]"
                         }`}
                       >
-                        {banner.unlocked ? "UNLOCKED" : "LOCKED"}
+                        {banner.unlocked ? "Terbuka" : "Terkunci"}
                       </span>
                     </div>
                   </div>

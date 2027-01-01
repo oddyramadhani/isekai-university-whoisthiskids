@@ -208,61 +208,78 @@ export default function CharacterCatalogClient({
   };
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[#F4F6FA]">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-30 backdrop-blur-md">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-4">
             <Link
               href="/"
-              className="esports-chamfer-sm inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border border-[#2B354B] bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:text-[#6EA6FF]"
+              className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
             >
-              <ChevronLeftIcon className="h-4 w-4" />
-              Beranda
-            </Link>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="esports-chamfer-sm hidden h-9 w-9 shrink-0 items-center justify-center bg-[#2979FF] text-white sm:flex">
-                <ToriiCrestIcon className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <h1 className="truncate font-display text-base uppercase tracking-wider sm:text-lg">
-                  Arsip Karakter // Mappool
-                </h1>
-                <p className="truncate font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#9BA7C2]">
-                  {totalInDatabase.toLocaleString("id-ID")} UNIT TERDAFTAR · ANIME · GAME · VTUBER
+              <ToriiCrestIcon className="h-7 w-7" />
+              <div className="hidden leading-none sm:block">
+                <p className="font-display text-sm font-bold tracking-tight text-[#ECEAE4]">
+                  Isekai University
+                </p>
+                <p className="text-[11px] font-normal text-[#949BA8]">
+                  Mappool
                 </p>
               </div>
+            </Link>
+            <div className="min-w-0 border-l border-[#252B3B] pl-4">
+              <h1 className="truncate font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
+                Arsip Karakter
+              </h1>
+              <p className="truncate text-[11px] tabular-nums text-[#949BA8]">
+                {totalInDatabase.toLocaleString("id-ID")} unit terdaftar · Anime, Game, VTuber
+              </p>
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 font-mono text-[11px] font-extrabold sm:flex">
-            <span className="rounded-sm border border-[#2979FF]/40 bg-[#2979FF]/12 px-2.5 py-1 text-[#6EA6FF] tabular-nums">
-              ANM {categoryCounts["anime-japan"] ?? 0}
+          <div className="hidden items-center gap-4 text-xs font-semibold tabular-nums sm:flex">
+            <span className="text-[#8EB0EC]">
+              Anime {categoryCounts["anime-japan"] ?? 0}
             </span>
-            <span className="rounded-sm border border-[#FFC83B]/40 bg-[#FFC83B]/12 px-2.5 py-1 text-[#FFC83B] tabular-nums">
-              GME {categoryCounts["game-anime"] ?? 0}
+            <span className="text-[#CFA861]">
+              Game {categoryCounts["game-anime"] ?? 0}
             </span>
-            <span className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/12 px-2.5 py-1 text-[#18E299] tabular-nums">
-              VTB {categoryCounts["vtuber"] ?? 0}
+            <span className="text-[#ECEAE4]">
+              VTuber {categoryCounts["vtuber"] ?? 0}
             </span>
+            <Link
+              href="/"
+              className="ui-text-link ml-2 inline-flex min-h-[36px] items-center gap-1 border-l border-[#252B3B] pl-4"
+            >
+              <ChevronLeftIcon className="h-3.5 w-3.5" />
+              Beranda
+            </Link>
           </div>
+
+          <Link
+            href="/"
+            className="ui-text-link inline-flex min-h-[40px] shrink-0 items-center gap-1 text-xs font-semibold sm:hidden"
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+            Beranda
+          </Link>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        {/* Tactical Search & Filter Deck */}
-        <section className="hud-panel esports-chamfer p-4">
+        {/* Search & Filter Panel */}
+        <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="relative flex flex-1 items-center">
-              <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9BA7C2]" />
+              <SearchGlassIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#949BA8]" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama karakter, alias romaji, atau judul series..."
                 aria-label="Cari karakter"
-                className="min-h-[44px] w-full border border-[#2C3750] bg-[#0B0C10] pl-10 pr-4 text-sm font-medium text-[#F4F6FA] placeholder:text-[#7E8BA8] focus:border-[#2979FF] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] pl-10 pr-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
               />
             </label>
 
@@ -271,16 +288,16 @@ export default function CharacterCatalogClient({
                 type="button"
                 onClick={() => setFilterOpen((prev) => !prev)}
                 aria-expanded={filterOpen}
-                className={`esports-chamfer-sm inline-flex min-h-[44px] items-center gap-2 px-4 font-mono text-xs font-extrabold uppercase tracking-wider transition-colors ${
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors ${
                   filterOpen || activeFilterCount > 0
-                    ? "bg-[#2979FF] text-white"
-                    : "border border-[#2C3750] bg-[#0B0C10] text-[#F4F6FA] hover:border-[#2979FF]"
+                    ? "bg-[#3D67B5] text-white hover:bg-[#4974C4]"
+                    : "border border-[#2B303C] bg-[#111318] text-[#ECEAE4] hover:border-[#4A5366] hover:bg-[#1F232C]"
                 }`}
               >
                 <FilterSlidersIcon className="h-4 w-4" />
                 Filter
                 {activeFilterCount > 0 ? (
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-sm bg-[#0B0C10] px-1.5 font-mono text-[10px] font-extrabold text-[#FFC83B]">
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-[#111318] px-1.5 text-[10px] font-bold tabular-nums text-[#CFA861]">
                     {activeFilterCount}
                   </span>
                 ) : null}
@@ -290,7 +307,7 @@ export default function CharacterCatalogClient({
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#FF3355]/45 bg-[#FF3355]/12 px-3.5 font-mono text-xs font-bold uppercase text-[#FF6B84] hover:bg-[#FF3355] hover:text-white"
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
                 >
                   Reset
                 </button>
@@ -299,19 +316,19 @@ export default function CharacterCatalogClient({
           </div>
 
           {filterOpen ? (
-            <div className="mt-4 space-y-3 border-t border-[#263046] pt-4">
+            <div className="mt-4 space-y-3 border-t border-[#252B3B] pt-4">
               <div>
-                <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                <p className="mb-2 text-xs font-semibold text-[#949BA8]">
                   Kategori Mappool
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setCategory("all")}
-                    className={`esports-chamfer-sm min-h-[42px] px-4 font-mono text-xs font-bold uppercase transition-colors ${
+                    className={`min-h-[42px] rounded-lg px-4 text-xs font-semibold transition-colors ${
                       category === "all"
-                        ? "bg-[#2979FF] text-white"
-                        : "border border-[#2B354B] bg-[#0B0C10] text-[#9BA7C2] hover:text-[#F4F6FA]"
+                        ? "bg-[#3D67B5] text-white"
+                        : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                     }`}
                   >
                     Semua
@@ -321,10 +338,10 @@ export default function CharacterCatalogClient({
                       key={cat.id}
                       type="button"
                       onClick={() => setCategory(cat.id)}
-                      className={`esports-chamfer-sm min-h-[42px] px-4 font-mono text-xs font-bold uppercase transition-colors ${
+                      className={`min-h-[42px] rounded-lg px-4 text-xs font-semibold transition-colors ${
                         category === cat.id
-                          ? "bg-[#2979FF] text-white"
-                          : "border border-[#2B354B] bg-[#0B0C10] text-[#9BA7C2] hover:text-[#F4F6FA]"
+                          ? "bg-[#3D67B5] text-white"
+                          : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                       }`}
                     >
                       {cat.id === "anime-japan"
@@ -339,7 +356,7 @@ export default function CharacterCatalogClient({
 
               {uniqueSeries.length > 0 ? (
                 <div>
-                  <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                  <p className="mb-2 text-xs font-semibold text-[#949BA8]">
                     Series Populer
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -354,10 +371,10 @@ export default function CharacterCatalogClient({
                               prev === seriesName ? "" : seriesName
                             )
                           }
-                          className={`min-h-[38px] rounded-sm px-2.5 text-xs font-semibold transition-colors ${
+                          className={`min-h-[38px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                             active
-                              ? "bg-[#18E299] text-[#07150F] font-bold"
-                              : "border border-[#283248] bg-[#0B0C10] text-[#9BA7C2] hover:border-[#2979FF] hover:text-[#F4F6FA]"
+                              ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                              : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                           }`}
                         >
                           {seriesName}
@@ -370,22 +387,22 @@ export default function CharacterCatalogClient({
             </div>
           ) : null}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#9BA7C2]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#949BA8]">
             <span className="tabular-nums">
               {loading
-                ? "SCANNING MAPPOOL..."
-                : `MENAMPILKAN ${characters.length.toLocaleString("id-ID")} / ${totalMatched.toLocaleString("id-ID")} UNIT`}
+                ? "Memindai mappool..."
+                : `Menampilkan ${characters.length.toLocaleString("id-ID")} dari ${totalMatched.toLocaleString("id-ID")} karakter`}
             </span>
             {selectedSeries ? (
-              <span className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#18E299]">
-                SERIES // {selectedSeries}
+              <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[11px] font-semibold text-[#8EB0EC]">
+                Series: {selectedSeries}
               </span>
             ) : null}
           </div>
         </section>
 
         {error ? (
-          <div className="mt-4 rounded-sm border border-[#FF3355]/45 bg-[#FF3355]/14 px-4 py-3 text-sm font-semibold text-[#FF6B84]">
+          <div className="mt-4 rounded-lg border border-[#6E3843] bg-[#331F25] px-4 py-3 text-sm font-semibold text-[#E68A95]">
             {error}
           </div>
         ) : null}
@@ -393,17 +410,17 @@ export default function CharacterCatalogClient({
         {/* Character Mappool Grid */}
         <section className="mt-5">
           {characters.length === 0 && !loading ? (
-            <div className="hud-panel esports-chamfer px-6 py-12 text-center">
-              <p className="font-display text-base uppercase tracking-wider text-[#F4F6FA]">
-                Unit Karakter Tidak Ditemukan
+            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] px-6 py-12 text-center">
+              <p className="font-display text-base font-bold text-[#ECEAE4]">
+                Unit karakter tidak ditemukan
               </p>
-              <p className="mt-1 text-sm text-[#9BA7C2]">
+              <p className="mt-1 text-sm text-[#949BA8]">
                 Coba kata kunci lain atau tekan Reset untuk membuka seluruh mappool.
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
-                className="esports-chamfer-sm mt-4 inline-flex min-h-[44px] items-center bg-[#2979FF] px-5 font-mono text-xs font-extrabold uppercase text-white"
+                className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
               >
                 Reset Pencarian
               </button>
@@ -427,9 +444,9 @@ export default function CharacterCatalogClient({
                 type="button"
                 onClick={handleLoadMore}
                 disabled={loadingMore}
-                className="esports-chamfer-sm inline-flex min-h-[46px] items-center justify-center border border-[#2979FF]/55 bg-[#13161F] px-7 font-mono text-xs font-extrabold uppercase tracking-wider text-[#F4F6FA] transition-colors hover:bg-[#2979FF] hover:text-white disabled:opacity-60"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] px-7 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C] disabled:opacity-60"
               >
-                {loadingMore ? "MEMUAT UNIT..." : "MUAT LEBIH BANYAK"}
+                {loadingMore ? "Memuat karakter..." : "Muat Lebih Banyak"}
               </button>
             </div>
           ) : null}
@@ -443,17 +460,17 @@ export default function CharacterCatalogClient({
           aria-modal="true"
           aria-label={`Detail karakter ${inspected.name}`}
           onClick={() => setInspected(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06070B]/84 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080D]/82 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="hud-panel esports-chamfer relative max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6"
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6"
           >
             <button
               type="button"
               onClick={() => setInspected(null)}
               aria-label="Tutup detail karakter"
-              className="esports-chamfer-sm absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center border border-[#2D3852] bg-[#0B0C10] text-[#F4F6FA] hover:border-[#FF3355] hover:text-[#FF3355]"
+              className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] text-[#ECEAE4] transition-colors hover:border-[#6E3843] hover:text-[#E68A95]"
             >
               <CrossSealIcon className="h-4 w-4" />
             </button>
@@ -466,52 +483,52 @@ export default function CharacterCatalogClient({
               <div className="min-w-0 flex-1 space-y-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-block rounded-sm border border-[#2979FF]/45 bg-[#2979FF]/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#6EA6FF]">
+                    <span className="inline-block rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-[11px] font-semibold text-[#8EB0EC]">
                       {inspected.categoryLabel}
                     </span>
                     {inspected.difficulty &&
                     inspected.difficulty.attempts >= 3 ? (
                       <span
-                        className={`inline-block rounded-sm border px-2.5 py-1 font-mono text-[11px] font-bold uppercase ${
+                        className={`inline-block rounded-md border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
                           inspected.difficulty.tier === "Mudah"
-                            ? "border-[#18E299]/40 bg-[#18E299]/15 text-[#18E299]"
+                            ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                             : inspected.difficulty.tier === "Sedang"
-                              ? "border-[#FFC83B]/40 bg-[#FFC83B]/15 text-[#FFC83B]"
-                              : "border-[#FF3355]/40 bg-[#FF3355]/15 text-[#FF6B84]"
+                              ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                              : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                         }`}
                       >
                         {inspected.difficulty.tier} ·{" "}
-                        {inspected.difficulty.solveRate}% SOLVED
+                        {inspected.difficulty.solveRate}% terjawab
                       </span>
                     ) : null}
                   </div>
-                  <h2 className="mt-2 font-display text-2xl uppercase leading-tight text-[#F4F6FA]">
+                  <h2 className="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-[#ECEAE4]">
                     {inspected.name}
                   </h2>
-                  <p className="mt-0.5 font-mono text-xs font-bold uppercase text-[#9BA7C2]">
-                    {inspected.origin} // RT {inspected.previewRating}
+                  <p className="mt-0.5 text-xs tabular-nums text-[#949BA8]">
+                    {inspected.origin} · Rating {inspected.previewRating}
                   </p>
                 </div>
 
-                <div className="esports-chamfer-sm border border-[#283248] bg-[#0B0C10] p-3.5">
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#2979FF]">
-                    Dossier // Fact Sheet
+                <div className="rounded-lg border border-[#2B303C] bg-[#111318] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#8EB0EC]">
+                    Fact Sheet
                   </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#DCE3F2]">
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#ECEAE4]">
                     {inspected.factSheet}
                   </p>
                 </div>
 
                 {inspected.traits.length > 0 ? (
                   <div>
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                    <p className="text-xs font-semibold text-[#949BA8]">
                       Ciri Identifikasi
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {inspected.traits.map((trait) => (
                         <span
                           key={trait}
-                          className="rounded-sm border border-[#2B354B] bg-[#0B0C10] px-2.5 py-1 text-xs font-semibold text-[#F4F6FA]"
+                          className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-xs text-[#ECEAE4]"
                         >
                           {trait}
                         </span>
@@ -522,14 +539,14 @@ export default function CharacterCatalogClient({
 
                 {inspected.aliases.length > 0 ? (
                   <div>
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                    <p className="text-xs font-semibold text-[#949BA8]">
                       Alias Valid Saat Menebak
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {inspected.aliases.map((alias) => (
                         <span
                           key={alias}
-                          className="rounded-sm border border-[#18E299]/35 bg-[#18E299]/12 px-2.5 py-0.5 font-mono text-xs font-bold text-[#18E299]"
+                          className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-xs font-semibold text-[#8EB0EC]"
                         >
                           {alias}
                         </span>

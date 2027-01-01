@@ -1,28 +1,37 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-torus), system-ui, sans-serif;
+  --font-display: var(--font-torus), system-ui, sans-serif;
+  --font-mono: var(--font-torus), system-ui, sans-serif;
+}
+
 :root {
-  /* Layer 1 & 2: VCT x Arknights Endfield Tactical Esports Tokens */
-  --bg-canvas: #0b0c10;
-  --bg-surface: #13161f;
-  --bg-card: #191e2b;
-  --bg-felt: #0f131d;
-  --bg-rail: #232a3b;
-  --border-subtle: rgba(148, 168, 210, 0.16);
-  --border-control: #3a4766;
-  --text-primary: #f4f6fa;
-  --text-secondary: #9ba7c2;
-  --accent-primary: #2979ff;
-  --accent-primary-hover: #4d91ff;
-  --accent-coral: #ff3355;
-  --accent-gold: #ffc83b;
-  --accent-gold-hover: #ffd86b;
-  --semantic-yes: #18e299;
-  --semantic-no: #ff3355;
+  /* Layer 1 & 2: Celestial Dark Matte Slate Design Tokens */
+  --bg-canvas: #0d1019;
+  --bg-surface: #151820;
+  --bg-card: #181b22;
+  --bg-felt: #111318;
+  --bg-rail: #1f232c;
+  --border-subtle: #2b303c;
+  --border-control: #2b303c;
+  --text-primary: #eceae4;
+  --text-secondary: #949ba8;
+  --accent-primary: #3d67b5;
+  --accent-primary-hover: #4974c4;
+  --accent-coral: #d96b78;
+  --accent-gold: #cfa861;
+  --accent-gold-hover: #dfbf7d;
+  --semantic-yes: #5682d4;
+  --semantic-no: #d96b78;
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans), system-ui, sans-serif;
+    --font-sans: var(--font-torus), system-ui, sans-serif;
+    --font-display: var(--font-torus), system-ui, sans-serif;
+    --font-mono: var(--font-torus), system-ui, sans-serif;
+    font-family: var(--font-torus), system-ui, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     color-scheme: dark;
@@ -32,34 +41,28 @@
   }
 
   body {
-    background-color: var(--bg-canvas);
-    background-image:
-      linear-gradient(
-        125deg,
-        rgba(41, 121, 255, 0.075) 0%,
-        transparent 40%,
-        rgba(255, 51, 85, 0.07) 100%
-      ),
-      repeating-linear-gradient(
-        45deg,
-        rgba(255, 255, 255, 0.016) 0px,
-        rgba(255, 255, 255, 0.016) 1px,
-        transparent 1px,
-        transparent 12px
-      );
+    background-color: #111318;
+    background-image: linear-gradient(
+      180deg,
+      #0a0d16 0%,
+      #0e1220 260px,
+      #111318 620px
+    );
     background-attachment: fixed;
   }
 
   h1,
   h2,
   h3,
+  h4,
   .font-display {
-    font-family: var(--font-display), system-ui, sans-serif;
-    letter-spacing: 0.01em;
+    font-family: var(--font-torus), system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   .font-mono {
-    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-torus), system-ui, sans-serif;
   }
 
   a[href],
@@ -82,18 +85,18 @@
   }
 
   ::selection {
-    background-color: #2979ff;
+    background-color: #3d67b5;
     color: #ffffff;
   }
 
   input,
   textarea,
   select {
-    caret-color: #2979ff;
+    caret-color: #5682d4;
   }
 
   :focus-visible {
-    outline: 2px solid #2979ff;
+    outline: 2px solid #5682d4;
     outline-offset: 2px;
   }
 }
@@ -114,159 +117,172 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(41, 121, 255, 0.68);
+  background: rgba(86, 130, 212, 0.72);
 }
 
-/* Chamfered Mecha-Esports Geometry */
+/* Unified Matte Rounded Surfaces (Replaces Clipped Chamfers) */
 .esports-chamfer {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
+  clip-path: none;
+  border-radius: 0.75rem;
 }
 
 .esports-chamfer-sm {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 9px) 0,
-    100% 9px,
-    100% 100%,
-    9px 100%,
-    0 calc(100% - 9px)
-  );
+  clip-path: none;
+  border-radius: 0.5rem;
 }
 
-/* Smoked-Metal Dimensional Surfaces with Corner Calibration Ticks */
+/* Calm Matte Layered Panels */
 .hud-panel,
 .panel-soft {
-  background-color: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+  background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 36px rgba(0, 0, 0, 0.46);
+  box-shadow: none;
 }
 
 .panel-elevated {
-  background-color: color-mix(in srgb, var(--bg-card) 95%, transparent);
-  border: 1px solid rgba(148, 168, 210, 0.2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 12px 28px rgba(0, 0, 0, 0.42);
+  background-color: var(--bg-rail);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
 }
 
 .hud-header-bar {
-  background-color: rgba(11, 12, 16, 0.92);
-  border-bottom: 1px solid rgba(148, 168, 210, 0.16);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  background-color: #0d1019;
+  border-bottom: 1px solid #252b3b;
+  box-shadow: none;
 }
 
-/* Tactical Esports Card Bevel Frames */
+/* Unified /demo/home Hyperlink & Minimal Navigation System */
+@layer components {
+  .ui-nav-link {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+    padding: 0 2px;
+    font-weight: 600;
+    color: #949ba8;
+    white-space: nowrap;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+  .ui-nav-link:hover {
+    color: #eceae4;
+    border-bottom-color: #2b303c;
+  }
+  .ui-nav-link[data-active="true"] {
+    font-weight: 700;
+    color: #eceae4;
+    border-bottom-color: #8eb0ec;
+  }
+
+  .ui-text-link {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 600;
+    color: #b8bdc8;
+    text-underline-offset: 4px;
+    transition: color 150ms ease;
+  }
+  .ui-text-link:hover {
+    color: #eceae4;
+    text-decoration: underline;
+  }
+
+  .ui-text-link-accent {
+    color: #8eb0ec;
+  }
+  .ui-text-link-accent:hover {
+    color: #eceae4;
+  }
+}
+
+/* Matte Collector Card Bevel Frames */
 .tcg-silver-frame {
-  background: linear-gradient(
-    145deg,
-    #38445e 0%,
-    #1c2231 38%,
-    #4b5b7d 68%,
-    #181d2a 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 16px 32px rgba(0, 0, 0, 0.55);
+  background: #2b303c;
+  box-shadow: none;
 }
 
 .tcg-gold-frame {
   background: linear-gradient(
-    140deg,
-    #2979ff 0%,
-    #68a6ff 34%,
-    #ff3355 72%,
-    #ffc83b 100%
+    145deg,
+    #cfa861 0%,
+    #8c6e3b 55%,
+    #dfbf7d 100%
   );
-  box-shadow:
-    0 0 0 1px rgba(41, 121, 255, 0.35),
-    0 18px 36px rgba(0, 0, 0, 0.62);
+  box-shadow: none;
 }
 
 .tcg-back-frame {
-  background: linear-gradient(
-    145deg,
-    #1e2c4a 0%,
-    #111624 48%,
-    #2979ff 86%,
-    #121726 100%
-  );
-  box-shadow:
-    inset 0 0 0 1px rgba(41, 121, 255, 0.6),
-    0 18px 34px rgba(0, 0, 0, 0.56);
+  background: #2b303c;
+  box-shadow: none;
 }
 
 .tcg-holo-sheen {
   background-image: linear-gradient(
-    125deg,
-    rgba(41, 121, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0) 36%,
-    rgba(255, 51, 85, 0.14) 64%,
-    rgba(255, 255, 255, 0) 100%
+    145deg,
+    rgba(142, 176, 236, 0.08) 0%,
+    rgba(255, 255, 255, 0) 50%,
+    rgba(207, 168, 97, 0.06) 100%
   );
 }
 
 .tarot-seal-surface {
-  background-color: #0e1320;
-  background-image:
-    radial-gradient(
-      circle at 50% 45%,
-      rgba(41, 121, 255, 0.22) 0%,
-      rgba(14, 19, 32, 0) 66%
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.025) 0px,
-      rgba(255, 255, 255, 0.025) 1px,
-      transparent 1px,
-      transparent 8px
-    );
+  background-color: #141923;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.018) 0px,
+    rgba(255, 255, 255, 0.018) 1px,
+    transparent 1px,
+    transparent 10px
+  );
 }
 
-/* Tactical Telemetry Arena Surface (Replaces Old Casino Poker Felt) */
+/* Harmonized Matte Slate Frames for /demo/home Showcase Cards */
+.matte-target-frame {
+  background: linear-gradient(
+    145deg,
+    #cfa861 0%,
+    #8c6e3b 55%,
+    #dfbf7d 100%
+  );
+}
+
+.matte-seal-surface {
+  background-color: #141923;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.018) 0px,
+    rgba(255, 255, 255, 0.018) 1px,
+    transparent 1px,
+    transparent 10px
+  );
+}
+
+/* Unified Matte Tabletop Surface (Matches Home Dark Matte Slate) */
 .poker-table-felt {
-  background-color: var(--bg-felt);
+  background-color: #151820;
   background-image:
     radial-gradient(
       ellipse at 50% 45%,
-      rgba(41, 121, 255, 0.1) 0%,
-      rgba(0, 0, 0, 0.44) 100%
-    ),
-    linear-gradient(to right, rgba(148, 168, 210, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 168, 210, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 32px 32px, 32px 32px;
-  box-shadow:
-    inset 0 0 0 1px rgba(41, 121, 255, 0.32),
-    inset 0 22px 48px rgba(0, 0, 0, 0.5),
-    0 24px 52px rgba(0, 0, 0, 0.55);
+      rgba(61, 103, 181, 0.12) 0%,
+      rgba(13, 16, 25, 0.55) 100%
+    );
+  box-shadow: inset 0 0 0 1px #2b303c;
 }
 
 .table-felt-emerald {
-  background-color: #0d1320;
+  background-color: #111318;
   background-image:
-    radial-gradient(ellipse 64% 54% at 50% 48%, rgba(41, 121, 255, 0.18), transparent 72%),
-    linear-gradient(to right, rgba(41, 121, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(41, 121, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(180deg, #111829 0%, #0d1320 55%, #090d16 100%);
-  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    radial-gradient(ellipse 68% 58% at 50% 46%, rgba(61, 103, 181, 0.14), transparent 72%),
+    linear-gradient(180deg, #181b22 0%, #111318 58%, #0d1019 100%);
 }
 
 .table-felt-night {
-  background-color: #110e16;
+  background-color: #0d1019;
   background-image:
-    radial-gradient(ellipse 64% 54% at 50% 48%, rgba(255, 51, 85, 0.16), transparent 72%),
-    linear-gradient(to right, rgba(255, 51, 85, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 51, 85, 0.05) 1px, transparent 1px),
-    linear-gradient(180deg, #191220 0%, #110e16 55%, #09090e 100%);
-  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    radial-gradient(ellipse 68% 58% at 50% 46%, rgba(207, 168, 97, 0.08), transparent 72%),
+    linear-gradient(180deg, #151820 0%, #111318 58%, #0d1019 100%);
 }
 
 /* Authored 3D Card Reveal Flip */
@@ -496,6 +512,109 @@
   line-height: 1.15;
 }
 
+/* Editorial Alias Utilities Anchored to Repository Fonts */
+.cod-editorial {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.cod-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.cod-title {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+}
+
+.cod-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@keyframes codMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-cod-marquee {
+  display: flex;
+  width: max-content;
+  animation: codMarquee 22s linear infinite;
+  will-change: transform;
+}
+
+@keyframes matte-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.card-img-skeleton {
+  background-color: #1b1f28;
+  background-image: linear-gradient(
+    90deg,
+    #1b1f28 25%,
+    #252b38 50%,
+    #1b1f28 75%
+  );
+  background-size: 200% 100%;
+  animation: matte-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Subtle Celestial Night-Sky Starfield (Echoes the IU Emblem Stars) */
+.hero-night-sky {
+  background: linear-gradient(
+    180deg,
+    #0a0d16 0%,
+    #0e1220 52%,
+    #111318 100%
+  );
+}
+
+.night-stars-static {
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 18%, rgba(236, 234, 228, 0.78) 50%, transparent 100%),
+    radial-gradient(1px 1px at 28% 72%, rgba(236, 234, 228, 0.52) 50%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 42% 24%, rgba(142, 176, 236, 0.65) 50%, transparent 100%),
+    radial-gradient(1px 1px at 56% 84%, rgba(236, 234, 228, 0.45) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 73% 14%, rgba(236, 234, 228, 0.7) 50%, transparent 100%),
+    radial-gradient(1px 1px at 86% 62%, rgba(142, 176, 236, 0.55) 50%, transparent 100%),
+    radial-gradient(1px 1px at 8% 58%, rgba(236, 234, 228, 0.48) 50%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 92% 28%, rgba(236, 234, 228, 0.62) 50%, transparent 100%),
+    radial-gradient(1px 1px at 64% 46%, rgba(207, 168, 97, 0.42) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 35% 42%, rgba(236, 234, 228, 0.4) 50%, transparent 100%),
+    radial-gradient(1px 1px at 81% 88%, rgba(236, 234, 228, 0.52) 50%, transparent 100%),
+    radial-gradient(1px 1px at 21% 90%, rgba(142, 176, 236, 0.44) 50%, transparent 100%);
+  background-size: 380px 320px;
+}
+
+@keyframes star-twinkle {
+  0% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0.9;
+  }
+}
+
+.night-stars-twinkle {
+  background-image:
+    radial-gradient(1.5px 1.5px at 18% 36%, rgba(236, 234, 228, 0.85) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 49% 16%, rgba(142, 176, 236, 0.78) 50%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 78% 42%, rgba(236, 234, 228, 0.8) 50%, transparent 100%),
+    radial-gradient(1px 1px at 32% 68%, rgba(207, 168, 97, 0.62) 50%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 88% 76%, rgba(236, 234, 228, 0.72) 50%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 6% 80%, rgba(142, 176, 236, 0.7) 50%, transparent 100%);
+  background-size: 470px 390px;
+  animation: star-twinkle 5.5s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -520,7 +639,10 @@
   .animate-turn-arrow-echo,
   .animate-turn-compass-pulse,
   .animate-turn-aura-glow,
-  .animate-turn-aura-ring {
+  .animate-turn-aura-ring,
+  .animate-cod-marquee,
+  .card-img-skeleton,
+  .night-stars-twinkle {
     animation: none !important;
   }
 }

@@ -30,48 +30,48 @@ export function ImpostorArenaPanel({
 
   return (
     <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:overflow-y-auto min-[600px]:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#283248] bg-[#0B0C10]/94 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#111318] px-4 py-2.5">
         <div>
-          <p className="font-display text-sm uppercase tracking-wide text-[#68A3FF]">
-            UNDERCOVER IMPOSTOR // RONDE {data.round}/{data.maxRounds}
+          <p className="font-display text-sm font-bold text-[#8EB0EC]">
+            Undercover Impostor · Ronde {data.round}/{data.maxRounds}
           </p>
-          <p className="text-xs text-[#9BA7C2]">
+          <p className="text-xs text-[#949BA8]">
             {data.phase === "CLUE"
-              ? "Tulis 1 petunjuk taktis tentang kartumu tanpa membocorkan namanya"
+              ? "Tulis 1 petunjuk singkat tentang kartumu tanpa membocorkan namanya"
               : "Analisis petunjuk semua kursi lalu vote pemegang kartu berbeda"}
           </p>
         </div>
         <span
-          className={`rounded-sm px-3 py-1 font-mono text-xs font-extrabold uppercase tracking-wider ${
+          className={`rounded-md border px-3 py-1 text-xs font-semibold ${
             data.phase === "CLUE"
-              ? "bg-[#2979FF]/18 text-[#78ACFF] ring-1 ring-[#2979FF]/45"
-              : "bg-[#FF3355]/18 text-[#FF5C77] ring-1 ring-[#FF3355]/45"
+              ? "border-[#3D67B5] bg-[#181B22] text-[#8EB0EC]"
+              : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
           }`}
         >
-          {data.phase === "CLUE" ? "CLUE PHASE" : "VOTE PHASE"}
+          {data.phase === "CLUE" ? "Fase Petunjuk" : "Fase Voting"}
         </span>
       </div>
 
       {data.lastElimination ? (
-        <div className="rounded-sm border border-[#FFC83B]/45 bg-[#0B0C10]/92 px-3.5 py-2 font-mono text-xs font-bold text-[#F2F5FA]">
+        <div className="rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3.5 py-2 text-xs font-semibold text-[#ECEAE4]">
           {data.lastElimination.tie
-            ? `VOTE RONDE ${data.lastElimination.round}: SERI // TIDAK ADA ELIMINASI`
-            : `VOTE RONDE ${data.lastElimination.round}: ${data.lastElimination.nickname} GUGUR // ${
+            ? `Vote Ronde ${data.lastElimination.round}: Seri, tidak ada eliminasi`
+            : `Vote Ronde ${data.lastElimination.round}: ${data.lastElimination.nickname} gugur · ${
                 data.lastElimination.wasImpostor
-                  ? "TERBUKTI UNDERCOVER!"
-                  : "WARGA ASLI"
+                  ? "Terbukti Undercover!"
+                  : "Warga Asli"
               }`}
         </div>
       ) : null}
 
       <div className="grid gap-3 min-[600px]:grid-cols-[204px_1fr]">
-        <div className="rounded-sm border border-[#283248] bg-[#0B0C10]/94 p-3">
-          <p className="mb-2 font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-            IDENTITAS RAHASIAMU
+        <div className="rounded-xl border border-[#2B303C] bg-[#111318] p-3">
+          <p className="mb-2 text-[11px] font-semibold text-[#8EB0EC]">
+            Identitas Rahasiamu
           </p>
           {data.myCard ? (
             <div className="space-y-2">
-              <div className="aspect-[5/6] w-full overflow-hidden rounded-sm border border-[#283248] bg-[#13161F]">
+              <div className="aspect-[5/6] w-full overflow-hidden rounded-lg border border-[#2B303C] bg-[#181B22]">
                 {data.myCard.imageUrl ? (
                   <img
                     src={data.myCard.imageUrl}
@@ -79,16 +79,16 @@ export function ImpostorArenaPanel({
                     className="h-full w-full object-cover object-top"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center font-display text-3xl text-[#68A3FF]">
+                  <div className="flex h-full w-full items-center justify-center font-display text-3xl font-bold text-[#8EB0EC]">
                     {data.myCard.kanjiMark}
                   </div>
                 )}
               </div>
               <div>
-                <p className="truncate text-sm font-black text-[#F2F5FA]">
+                <p className="truncate text-sm font-bold text-[#ECEAE4]">
                   {data.myCard.name}
                 </p>
-                <p className="truncate text-xs text-[#9BA7C2]">
+                <p className="truncate text-xs text-[#949BA8]">
                   {data.myCard.origin}
                 </p>
               </div>
@@ -97,7 +97,7 @@ export function ImpostorArenaPanel({
                   {data.myCard.traits.slice(0, 3).map((tr) => (
                     <span
                       key={tr}
-                      className="rounded-sm border border-[#283248] bg-[#13161F] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9BA7C2]"
+                      className="rounded-md border border-[#2B303C] bg-[#181B22] px-1.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]"
                     >
                       {tr}
                     </span>
@@ -106,11 +106,11 @@ export function ImpostorArenaPanel({
               ) : null}
             </div>
           ) : (
-            <p className="text-xs text-[#9BA7C2]">Mode penonton aktif.</p>
+            <p className="text-xs text-[#949BA8]">Mode penonton aktif.</p>
           )}
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-sm border border-[#283248] bg-[#0B0C10]/94 p-3.5">
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
           <div className="grid gap-2 sm:grid-cols-2">
             {data.seats.map((seat) => {
               const clue = currentClues.find((c) => c.seatId === seat.seatId);
@@ -126,33 +126,33 @@ export function ImpostorArenaPanel({
               return (
                 <div
                   key={seat.seatId}
-                  className={`flex flex-col justify-between gap-2 rounded-sm border p-2.5 ${
+                  className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 ${
                     !seat.alive
-                      ? "border-[#1E2433] bg-black/40 opacity-55"
+                      ? "border-[#252B3B] bg-[#0D1019] opacity-55"
                       : isMyVote
-                        ? "border-[#FF3355] bg-[#FF3355]/16"
-                        : "border-[#283248] bg-[#13161F]/95"
+                        ? "border-[#6E3843] bg-[#331F25]"
+                        : "border-[#2B303C] bg-[#181B22]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-extrabold text-[#F2F5FA]">
+                    <span className="truncate text-xs font-bold text-[#ECEAE4]">
                       {seat.nickname}
-                      {seat.isBot ? " · BOT" : ""}
+                      {seat.isBot ? " · Bot" : ""}
                     </span>
-                    <span className="font-mono text-[10px] font-bold uppercase text-[#9BA7C2]">
+                    <span className="text-[10px] font-semibold text-[#949BA8]">
                       {!seat.alive
-                        ? "ELIMINATED"
+                        ? "Gugur"
                         : data.phase === "VOTE"
                           ? hasVoted
-                            ? "LOCKED"
-                            : "VOTING"
+                            ? "Terkunci"
+                            : "Memilih"
                           : clue
-                            ? "READY"
-                            : "TYPING"}
+                            ? "Siap"
+                            : "Mengetik"}
                     </span>
                   </div>
 
-                  <p className="min-h-[24px] rounded-sm border border-[#242D40] bg-[#0B0C10] px-2 py-1 text-xs text-[#F2F5FA]">
+                  <p className="min-h-[24px] rounded-md border border-[#252B3B] bg-[#111318] px-2 py-1 text-xs text-[#ECEAE4]">
                     {clue ? `"${clue.text}"` : "Belum ada petunjuk..."}
                   </p>
 
@@ -168,13 +168,13 @@ export function ImpostorArenaPanel({
                           targetSeatId: seat.seatId,
                         })
                       }
-                      className={`esports-chamfer-sm min-h-[44px] px-3 font-mono text-xs font-extrabold uppercase tracking-wider transition-colors ${
+                      className={`min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                         isMyVote
-                          ? "bg-[#FF3355] text-white"
-                          : "border border-[#283248] bg-[#0B0C10] text-[#F2F5FA] hover:border-[#FF3355] hover:bg-[#FF3355]/20 disabled:opacity-45"
+                          ? "bg-[#D96B78] text-[#121318]"
+                          : "border border-[#2B303C] bg-[#111318] text-[#ECEAE4] hover:border-[#6E3843] hover:bg-[#331F25] disabled:opacity-45"
                       }`}
                     >
-                      {isMyVote ? "TARGET TERKUNCI" : `VOTE ${seat.nickname}`}
+                      {isMyVote ? "Target Terkunci" : `Vote ${seat.nickname}`}
                     </button>
                   ) : null}
                 </div>
@@ -184,8 +184,8 @@ export function ImpostorArenaPanel({
 
           {data.phase === "CLUE" && amAlive ? (
             data.mySubmittedClue ? (
-              <p className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/14 px-3 py-2 font-mono text-xs font-bold text-[#18E299]">
-                PETUNJUK TERKIRIM // MENUNGGU PEMAIN LAIN...
+              <p className="rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3 py-2 text-xs font-semibold text-[#8EB0EC]">
+                Petunjuk terkirim. Menunggu pemain lain...
               </p>
             ) : (
               <form onSubmit={handleSubmitClue} className="flex gap-2">
@@ -196,12 +196,12 @@ export function ImpostorArenaPanel({
                   maxLength={60}
                   onChange={(e) => setClueInput(e.target.value)}
                   placeholder="Tulis 1 petunjuk singkat..."
-                  className="min-h-[44px] flex-1 rounded-sm border border-[#283248] bg-[#13161F] px-3 text-xs text-[#F2F5FA] placeholder:text-[#697796] focus:border-[#2979FF] focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={actionBusy || clueInput.trim().length < 2}
-                  className="esports-chamfer-sm min-h-[44px] bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF] disabled:opacity-45"
+                  className="min-h-[44px] rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
                 >
                   Kirim
                 </button>
@@ -239,14 +239,13 @@ export function TriviaArenaPanel({
 
   return (
     <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:overflow-y-auto min-[600px]:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#283248] bg-[#0B0C10]/94 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#111318] px-4 py-2.5">
         <div>
-          <p className="font-display text-sm uppercase tracking-wide text-[#68A3FF]">
-            SPEED TRIVIA // SOAL {data.roundNumber}/{data.totalQuestions}
+          <p className="font-display text-sm font-bold text-[#8EB0EC]">
+            Speed Trivia · Soal {data.roundNumber}/{data.totalQuestions}
           </p>
-          <p className="text-xs text-[#9BA7C2]">
-            CLUE STAGE {data.effectiveStage}/4 · Semakin cepat menebak semakin
-            tinggi poin
+          <p className="text-xs text-[#949BA8]">
+            Tahap Petunjuk {data.effectiveStage}/4 · Semakin cepat menebak semakin tinggi poin
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -255,7 +254,7 @@ export function TriviaArenaPanel({
               type="button"
               disabled={actionBusy}
               onClick={() => onRunAction({ type: "trivia_reveal_clue" })}
-              className="esports-chamfer-sm min-h-[44px] border border-[#283248] bg-[#13161F] px-3 font-mono text-xs font-bold uppercase text-[#F2F5FA] hover:border-[#2979FF] disabled:opacity-45"
+              className="min-h-[44px] rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs font-semibold text-[#ECEAE4] hover:border-[#4A5366] disabled:opacity-45"
             >
               + Buka Clue
             </button>
@@ -265,7 +264,7 @@ export function TriviaArenaPanel({
               type="button"
               disabled={actionBusy}
               onClick={() => onRunAction({ type: "trivia_next" })}
-              className="esports-chamfer-sm min-h-[44px] border border-[#FFC83B]/50 bg-[#FFC83B]/15 px-3 font-mono text-xs font-extrabold uppercase text-[#FFC83B] hover:bg-[#FFC83B] hover:text-[#0B0C10] disabled:opacity-45"
+              className="min-h-[44px] rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3 text-xs font-semibold text-[#CFA861] hover:bg-[#CFA861] hover:text-[#121318] disabled:opacity-45"
             >
               Soal Berikutnya
             </button>
@@ -274,23 +273,23 @@ export function TriviaArenaPanel({
       </div>
 
       {data.previousAnswer ? (
-        <div className="flex items-center gap-3 rounded-sm border border-[#18E299]/45 bg-[#0B0C10]/92 px-3.5 py-2 text-xs">
+        <div className="flex items-center gap-3 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 py-2 text-xs">
           {data.previousAnswer.imageUrl ? (
             <img
               src={data.previousAnswer.imageUrl}
               alt={data.previousAnswer.name}
-              className="h-9 w-9 rounded-sm border border-[#283248] object-cover object-top"
+              className="h-9 w-9 rounded-md border border-[#3D67B5] object-cover object-top"
             />
           ) : null}
           <div>
-            <p className="font-extrabold text-[#18E299]">
-              JAWABAN SOAL #{data.previousAnswer.roundNumber}:{" "}
+            <p className="font-bold text-[#8EB0EC]">
+              Jawaban Soal #{data.previousAnswer.roundNumber}:{" "}
               {data.previousAnswer.name}
             </p>
-            <p className="text-[#9BA7C2]">
+            <p className="text-[#ECEAE4]">
               {data.previousAnswer.origin}
               {data.previousAnswer.firstSolverName
-                ? ` · FIRST BLOOD: ${data.previousAnswer.firstSolverName}`
+                ? ` · Tercepat: ${data.previousAnswer.firstSolverName}`
                 : ""}
             </p>
           </div>
@@ -298,30 +297,31 @@ export function TriviaArenaPanel({
       ) : null}
 
       <div className="grid gap-3 min-[600px]:grid-cols-[1fr_248px]">
-        <div className="flex flex-col justify-between gap-3 rounded-sm border border-[#283248] bg-[#0B0C10]/94 p-4">
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-4">
           <div className="space-y-2">
-            <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-              DECRYPTED CLUES // PETUNJUK TERBUKA
+            <p className="text-[11px] font-semibold text-[#8EB0EC]">
+              Petunjuk Terbuka
             </p>
             {data.clues.map((cl, i) => (
               <div
                 key={i}
-                className="rounded-sm border border-[#283248] bg-[#13161F] px-3.5 py-2.5 text-xs font-bold text-[#F2F5FA]"
+                className="rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 py-2.5 text-xs font-semibold text-[#ECEAE4]"
               >
-                <span className="mr-2 font-mono text-[#FFC83B]">0{i + 1}</span>
+                <span className="mr-2 font-bold tabular-nums text-[#CFA861]">
+                  0{i + 1}
+                </span>
                 {cl}
               </div>
             ))}
           </div>
 
           {data.mySolved ? (
-            <div className="rounded-sm border border-[#18E299]/50 bg-[#18E299]/16 px-3.5 py-2.5 font-mono text-xs font-extrabold text-[#18E299]">
-              TARGET CONFIRMED! +{data.mySolved.points} PTS // MENUNGGU SOAL
-              BERIKUTNYA
+            <div className="rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 py-2.5 text-xs font-semibold text-[#8EB0EC]">
+              Tepat! +{data.mySolved.points} pt · Menunggu soal berikutnya
             </div>
           ) : attemptsLeft <= 0 ? (
-            <div className="rounded-sm border border-[#FF3355]/50 bg-[#FF3355]/16 px-3.5 py-2.5 font-mono text-xs font-bold text-[#FF5C77]">
-              PERCOBAAN HABIS // TUNGGU SOAL BERIKUTNYA
+            <div className="rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 py-2.5 text-xs font-semibold text-[#E68A95]">
+              Percobaan habis · Tunggu soal berikutnya
             </div>
           ) : (
             <form onSubmit={handleGuess} className="flex gap-2">
@@ -331,12 +331,12 @@ export function TriviaArenaPanel({
                 value={guessText}
                 onChange={(e) => setGuessText(e.target.value)}
                 placeholder={`Ketik nama karakter · Sisa ${attemptsLeft} percobaan`}
-                className="min-h-[44px] flex-1 rounded-sm border border-[#283248] bg-[#13161F] px-3.5 text-xs text-[#F2F5FA] placeholder:text-[#697796] focus:border-[#2979FF] focus:outline-none"
+                className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!canGuess || guessText.trim().length < 2}
-                className="esports-chamfer-sm min-h-[44px] bg-[#18E299] px-5 font-mono text-xs font-black uppercase tracking-wider text-[#071510] hover:bg-[#34F0AC] disabled:opacity-45"
+                className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
               >
                 Tebak
               </button>
@@ -344,9 +344,9 @@ export function TriviaArenaPanel({
           )}
         </div>
 
-        <div className="rounded-sm border border-[#283248] bg-[#0B0C10]/94 p-3.5">
-          <p className="mb-2 font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#FFC83B]">
-            LIVE SCOREBOARD
+        <div className="rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
+          <p className="mb-2 text-[11px] font-semibold text-[#CFA861]">
+            Papan Skor Live
           </p>
           <div className="space-y-1.5">
             {data.scores.map((sc, idx) => {
@@ -354,20 +354,20 @@ export function TriviaArenaPanel({
               return (
                 <div
                   key={sc.playerId}
-                  className="flex items-center justify-between gap-2 rounded-sm border border-[#242D40] bg-[#13161F] px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#252B3B] bg-[#181B22] px-3 py-2 text-xs"
                 >
-                  <span className="truncate font-bold text-[#F2F5FA]">
-                    <span className="mr-1.5 font-mono text-[#68A3FF]">
+                  <span className="truncate font-semibold text-[#ECEAE4]">
+                    <span className="mr-1.5 font-bold tabular-nums text-[#8EB0EC]">
                       #{idx + 1}
                     </span>
                     {sc.nickname}
                     {solvedNow ? (
-                      <span className="ml-1 font-mono text-[10px] text-[#18E299]">
-                        OK
+                      <span className="ml-1 text-[10px] font-bold text-[#8EB0EC]">
+                        Benar
                       </span>
                     ) : null}
                   </span>
-                  <span className="rounded-sm bg-[#FFC83B]/16 px-2 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#FFC83B]">
+                  <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#CFA861]">
                     {sc.score}
                   </span>
                 </div>
@@ -390,32 +390,32 @@ export function PartyFinishedSummary({
   if (impostor && impostor.reveal) {
     return (
       <div className="mb-6 space-y-3">
-        <h2 className="font-display text-xl uppercase tracking-wide text-[#FFC83B]">
-          HASIL UNDERCOVER //{" "}
+        <h2 className="font-display text-xl font-bold tracking-tight text-[#CFA861]">
+          Hasil Undercover ·{" "}
           {impostor.winner === "IMPOSTORS"
-            ? "UNDERCOVER VICTORY"
-            : "CIVILIAN VICTORY"}
+            ? "Undercover Menang"
+            : "Warga Menang"}
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-sm border border-[#18E299]/45 bg-[#13161F] p-4">
-            <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299]">
-              KARTU WARGA MAYORITAS
+          <div className="rounded-xl border border-[#3D67B5] bg-[#181B22] p-4">
+            <p className="text-xs font-semibold text-[#8EB0EC]">
+              Kartu Warga Mayoritas
             </p>
-            <p className="mt-1 text-base font-extrabold text-[#F2F5FA]">
+            <p className="mt-1 text-base font-bold text-[#ECEAE4]">
               {impostor.reveal.civilian.name}
             </p>
-            <p className="text-xs text-[#9BA7C2]">
+            <p className="text-xs text-[#949BA8]">
               {impostor.reveal.civilian.origin}
             </p>
           </div>
-          <div className="rounded-sm border border-[#FF3355]/50 bg-[#13161F] p-4">
-            <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF5C77]">
-              KARTU UNDERCOVER IMPOSTOR
+          <div className="rounded-xl border border-[#6E3843] bg-[#181B22] p-4">
+            <p className="text-xs font-semibold text-[#E68A95]">
+              Kartu Undercover Impostor
             </p>
-            <p className="mt-1 text-base font-extrabold text-[#F2F5FA]">
+            <p className="mt-1 text-base font-bold text-[#ECEAE4]">
               {impostor.reveal.impostor.name}
             </p>
-            <p className="text-xs text-[#9BA7C2]">
+            <p className="text-xs text-[#949BA8]">
               Pemegang:{" "}
               {impostor.seats
                 .filter((s) =>
@@ -433,23 +433,23 @@ export function PartyFinishedSummary({
   if (trivia) {
     return (
       <div className="mb-6 space-y-3">
-        <h2 className="font-display text-xl uppercase tracking-wide text-[#FFC83B]">
-          KLASEMEN AKHIR SPEED TRIVIA
+        <h2 className="font-display text-xl font-bold tracking-tight text-[#CFA861]">
+          Klasemen Akhir Speed Trivia
         </h2>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {trivia.scores.map((sc, idx) => (
             <div
               key={sc.playerId}
-              className="flex items-center justify-between rounded-sm border border-[#283248] bg-[#13161F] px-4 py-3"
+              className="flex items-center justify-between rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-3"
             >
-              <span className="text-sm font-extrabold text-[#F2F5FA]">
-                <span className="mr-1.5 font-mono text-[#68A3FF]">
+              <span className="text-sm font-bold text-[#ECEAE4]">
+                <span className="mr-1.5 tabular-nums text-[#8EB0EC]">
                   #{idx + 1}
                 </span>
-                {sc.nickname} · {sc.solvedCount}/{trivia.totalQuestions} Benar
+                {sc.nickname} · {sc.solvedCount}/{trivia.totalQuestions} benar
               </span>
-              <span className="rounded-sm bg-[#18E299]/16 px-3 py-1 font-mono text-xs font-black tabular-nums text-[#18E299]">
-                {sc.score} PTS
+              <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-3 py-1 text-xs font-bold tabular-nums text-[#8EB0EC]">
+                {sc.score} pt
               </span>
             </div>
           ))}
