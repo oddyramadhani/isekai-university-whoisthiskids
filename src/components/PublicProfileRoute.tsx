@@ -199,28 +199,28 @@ export default function PublicProfileRoute({ username }: { username: string }) {
 
   if (mode === "loading") {
     return (
-      <div className="relative flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4 font-mono text-xs font-bold uppercase tracking-widest text-[#9BA7C2]">
-        <ThemeBackdrop themeId="aizome" />
-        <span className="relative z-10">MEMUAT DOSSIER /U/{targetSlug}...</span>
+      <div className="relative flex min-h-screen items-center justify-center bg-[#0D1019] px-4 text-xs font-semibold text-[#949BA8]">
+        <ThemeBackdrop themeId="matte" />
+        <span className="relative z-10">Memuat profil /u/{targetSlug}...</span>
       </div>
     );
   }
 
   if (mode === "live" && liveNotFound) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--bg-canvas)] px-4 text-center text-[var(--text-primary)]">
-        <ThemeBackdrop themeId="aizome" />
-        <div className="hud-panel esports-chamfer relative z-10 max-w-md p-8">
-          <h1 className="font-display text-2xl uppercase tracking-wide text-[#FF5C77]">
+      <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0D1019] px-4 text-center text-[#ECEAE4]">
+        <ThemeBackdrop themeId="matte" />
+        <div className="relative z-10 max-w-md rounded-xl border border-[#2B303C] bg-[#181B22] p-8">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#E68A95]">
             Profil Tidak Ditemukan
           </h1>
-          <p className="mt-2 text-sm text-[#9BA7C2]">
+          <p className="mt-2 text-sm text-[#B8BDC8]">
             Pemain dengan alamat <code>/u/{targetSlug}</code> belum terdaftar
             di Isekai University.
           </p>
           <Link
             href="/"
-            className="esports-chamfer-sm mt-6 inline-flex min-h-[44px] items-center bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+            className="mt-6 inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
           >
             Kembali ke Beranda
           </Link>
@@ -231,13 +231,13 @@ export default function PublicProfileRoute({ username }: { username: string }) {
 
   if (mode === "live" && liveProfile) {
     return (
-      <div className="relative min-h-screen bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)] sm:px-6">
-        <ThemeBackdrop themeId="aizome" />
+      <div className="relative min-h-screen bg-[#0D1019] px-4 py-8 text-[#ECEAE4] sm:px-6">
+        <ThemeBackdrop themeId="matte" />
         <div className="relative z-10 mx-auto max-w-6xl space-y-4">
           {saveNotice ? (
             <p
               role="status"
-              className="rounded-sm border border-[#18E299]/45 bg-[#18E299]/14 px-4 py-2.5 font-mono text-xs font-bold text-[#18E299]"
+              className="rounded-lg border border-[#3D67B5] bg-[#1F232C] px-4 py-2.5 text-xs font-semibold text-[#8EB0EC]"
             >
               {saveNotice}
             </p>
@@ -326,8 +326,8 @@ export default function PublicProfileRoute({ username }: { username: string }) {
   }
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)] sm:px-6">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] px-4 py-8 text-[#ECEAE4] sm:px-6">
+      <ThemeBackdrop themeId="matte" />
       <div className="relative z-10 mx-auto max-w-6xl">
         <UserProfileFullPage
           nickname={resolvedName}

@@ -1,25 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Chakra_Petch, JetBrains_Mono, Russo_One } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const russoOne = Russo_One({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const chakraPetch = Chakra_Petch({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-  variable: "--font-mono",
+const torus = localFont({
+  src: [
+    {
+      path: "../assets/fonts/torus/Torus-Thin.otf",
+      weight: "100",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Light.otf",
+      weight: "300",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Regular.otf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-SemiBold.otf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Bold.otf",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Heavy.otf",
+      weight: "800",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/torus/Torus-Heavy.otf",
+      weight: "900",
+      style: "normal",
+    },
+  ],
+  variable: "--font-torus",
   display: "swap",
 });
 
@@ -40,10 +61,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="id"
-      className={`${russoOne.variable} ${chakraPetch.variable} ${jetbrainsMono.variable}`}
-    >
+    <html lang="id" className={torus.variable}>
       <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
         {children}
       </body>

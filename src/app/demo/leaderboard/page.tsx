@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ToriiCrestIcon } from "@/components/Icons";
+import { ThemeBackdrop } from "@/components/ThemeBackdrop";
 import { PREVIEW_LEADERBOARD } from "@/data/preview-data";
 
 function slugifyUsername(name: string): string {
@@ -17,126 +19,184 @@ export default function DemoLeaderboardPage() {
   const rest = PREVIEW_LEADERBOARD.slice(3);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-xs font-extrabold uppercase tracking-widest text-[#68A3FF]">
-            ISEKAI UNIVERSITY // SEASON STANDINGS
-          </p>
-          <h1 className="mt-1 font-display text-3xl uppercase tracking-wide text-[#F2F5FA] sm:text-4xl">
-            Papan Peringkat Pemain
-          </h1>
-          <p className="mt-1 text-sm text-[#9BA7C2]">
-            Tampilan demo leaderboard dengan data contoh untuk uji coba UI.
-          </p>
-        </div>
-        <Link
-          href="/demo/home"
-          className="esports-chamfer-sm border border-[#283248] bg-[#13161F] px-3.5 py-2 font-mono text-xs font-bold uppercase text-[#F2F5FA] transition hover:border-[#2979FF]"
-        >
-          ← Beranda Demo
-        </Link>
-      </div>
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      {/* Top 3 Podium */}
-      <div className="mb-8 grid gap-4 sm:grid-cols-3">
-        {top3.map((entry) => {
-          const medal =
-            entry.rank === 1
-              ? "border-[#FFC83B]/60 bg-gradient-to-b from-[#FFC83B]/16 to-[#13161F]"
-              : entry.rank === 2
-                ? "border-[#2979FF]/55 bg-gradient-to-b from-[#2979FF]/16 to-[#13161F]"
-                : "border-[#FF3355]/50 bg-gradient-to-b from-[#FF3355]/14 to-[#13161F]";
-          const badge =
-            entry.rank === 1
-              ? "bg-[#FFC83B] text-[#0B0C10]"
-              : entry.rank === 2
-                ? "bg-[#2979FF] text-white"
-                : "bg-[#FF3355] text-white";
-
-          return (
-            <div
-              key={entry.name}
-              className={`esports-chamfer border p-5 shadow-lg ${medal}`}
-            >
-              <div className="flex items-center justify-between">
-                <span
-                  className={`inline-flex rounded-sm px-2.5 py-1 font-mono text-xs font-black ${badge}`}
-                >
-                  #{entry.rank}
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#283248] bg-[#0B0C10] font-display text-lg text-[#F2F5FA]">
-                  {entry.kanji}
-                </span>
-              </div>
-              <h2 className="mt-4 font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
-                {entry.name}
-              </h2>
-              <p className="font-mono text-xs text-[#9BA7C2]">
-                DIVISI {entry.faculty.toUpperCase()}
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
+        <div className="mx-auto flex h-[60px] max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link
+            href="/demo/home"
+            className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
+          >
+            <ToriiCrestIcon className="h-7 w-7" />
+            <div className="leading-none">
+              <p className="font-display text-sm font-bold tracking-tight text-[#ECEAE4]">
+                Isekai University
               </p>
-              <div className="mt-4 flex items-center justify-between border-t border-[#242D40] pt-3 text-xs">
-                <span className="text-[#9BA7C2]">
-                  <strong className="font-mono text-[#F2F5FA]">
-                    {entry.wins}
-                  </strong>{" "}
-                  WIN
-                </span>
-                <span className="font-mono font-extrabold tabular-nums text-[#FFC83B]">
-                  {entry.points.toLocaleString("id-ID")} PTS
-                </span>
-              </div>
+              <p className="text-[11px] font-normal text-[#949BA8]">
+                Leaderboard
+              </p>
             </div>
-          );
-        })}
-      </div>
+          </Link>
 
-      {/* Full Table */}
-      <div className="hud-panel overflow-hidden rounded-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-[#283248] bg-[#0B0C10] font-mono text-xs uppercase tracking-wider text-[#9BA7C2]">
-            <tr>
-              <th className="px-4 py-3">Rank</th>
-              <th className="px-4 py-3">Pemain</th>
-              <th className="px-4 py-3">Divisi</th>
-              <th className="px-4 py-3 text-right">Win</th>
-              <th className="px-4 py-3 text-right">Score</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#242D40]">
-            {(rest.length > 0 ? rest : PREVIEW_LEADERBOARD).map((entry) => (
-              <tr
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden items-center gap-5 sm:flex"
+          >
+            <Link href="/demo/home" className="ui-nav-link">
+              Beranda
+            </Link>
+            <Link href="/demo/lobby" className="ui-nav-link">
+              Lobby
+            </Link>
+            <Link href="/demo/characters" className="ui-nav-link">
+              Karakter
+            </Link>
+            <Link
+              href="/demo/leaderboard"
+              data-active="true"
+              className="ui-nav-link"
+            >
+              Leaderboard
+            </Link>
+          </nav>
+
+          <Link
+            href="/demo/home"
+            className="ui-text-link shrink-0 text-xs font-semibold"
+          >
+            Beranda Demo
+          </Link>
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#252B3B] pb-6">
+          <div>
+            <p className="text-xs font-semibold text-[#CFA861]">
+              Klasemen Musim Ini · Mode Demo
+            </p>
+            <h1 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-[#ECEAE4] sm:text-4xl">
+              Papan Peringkat Pemain
+            </h1>
+            <p className="mt-1.5 text-sm text-[#B8BDC8]">
+              Data contoh leaderboard lokal untuk melihat tata letak podium dan
+              tabel klasemen.
+            </p>
+          </div>
+          <Link
+            href="/demo/home"
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-[#2B303C] bg-[#181B22] px-4 py-2 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+
+        {/* Top 3 Podium (Matte Slate, single Champagne accent for Rank #1) */}
+        <div className="mb-8 grid gap-4 sm:grid-cols-3">
+          {top3.map((entry) => {
+            const isFirst = entry.rank === 1;
+            const isSecond = entry.rank === 2;
+            const cardStyle = isFirst
+              ? "border-[#CFA861] bg-[#181B22]"
+              : "border-[#2B303C] bg-[#181B22]";
+            const badge = isFirst
+              ? "bg-[#CFA861] text-[#121318]"
+              : isSecond
+                ? "bg-[#3D67B5] text-white"
+                : "bg-[#262B36] text-[#ECEAE4] border border-[#2B303C]";
+            const scoreColor = isFirst
+              ? "text-[#CFA861]"
+              : isSecond
+                ? "text-[#8EB0EC]"
+                : "text-[#ECEAE4]";
+
+            return (
+              <div
                 key={entry.name}
-                className="transition hover:bg-[#191E2B]"
+                className={`rounded-xl border ${cardStyle} p-5 text-[#ECEAE4]`}
               >
-                <td className="px-4 py-3 font-mono font-extrabold text-[#68A3FF]">
-                  #{entry.rank}
-                </td>
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/u/${slugifyUsername(entry.name)}`}
-                    className="flex items-center gap-2.5 font-bold text-[#F2F5FA] hover:text-[#68A3FF]"
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`inline-flex rounded-md px-2.5 py-1 text-xs font-bold tabular-nums ${badge}`}
                   >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-sm border border-[#283248] bg-[#0B0C10] text-xs text-[#FFC83B]">
-                      {entry.kanji}
-                    </span>
-                    {entry.name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3 font-mono text-xs text-[#9BA7C2]">
-                  {entry.faculty}
-                </td>
-                <td className="px-4 py-3 text-right font-mono text-[#F2F5FA]">
-                  {entry.wins}
-                </td>
-                <td className="px-4 py-3 text-right font-mono font-extrabold text-[#FFC83B]">
-                  {entry.points.toLocaleString("id-ID")}
-                </td>
+                    #{entry.rank}
+                  </span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] font-display text-lg font-bold text-[#ECEAE4]">
+                    {entry.kanji}
+                  </span>
+                </div>
+                <h2 className="mt-4 font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
+                  {entry.name}
+                </h2>
+                <p className="text-xs font-normal text-[#949BA8]">
+                  Divisi {entry.faculty}
+                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-[#252B3B] pt-3 text-xs">
+                  <span className="text-[#949BA8]">
+                    <strong className="font-bold tabular-nums text-[#ECEAE4]">
+                      {entry.wins}
+                    </strong>{" "}
+                    menang
+                  </span>
+                  <span
+                    className={`font-bold tabular-nums ${scoreColor}`}
+                  >
+                    {entry.points.toLocaleString("id-ID")} pt
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Full Table */}
+        <div className="overflow-x-auto rounded-xl border border-[#2B303C] bg-[#181B22]">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="border-b border-[#252B3B] bg-[#111318] text-xs font-semibold text-[#949BA8]">
+              <tr>
+                <th className="px-4 py-3">Rank</th>
+                <th className="px-4 py-3">Pemain</th>
+                <th className="px-4 py-3">Divisi</th>
+                <th className="px-4 py-3 text-right">Menang</th>
+                <th className="px-4 py-3 text-right">Poin</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </main>
+            </thead>
+            <tbody className="divide-y divide-[#252B3B]">
+              {(rest.length > 0 ? rest : PREVIEW_LEADERBOARD).map((entry) => (
+                <tr
+                  key={entry.name}
+                  className="transition-colors hover:bg-[#1F232C]"
+                >
+                  <td className="px-4 py-3 font-bold tabular-nums text-[#8EB0EC]">
+                    #{entry.rank}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Link
+                      href={`/u/${slugifyUsername(entry.name)}`}
+                      className="inline-flex items-center gap-2.5 font-semibold text-[#ECEAE4] transition-colors hover:text-[#8EB0EC]"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2B303C] bg-[#111318] text-xs font-bold text-[#CFA861]">
+                        {entry.kanji}
+                      </span>
+                      {entry.name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#949BA8]">
+                    {entry.faculty}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-[#B8BDC8]">
+                    {entry.wins}
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold tabular-nums text-[#CFA861]">
+                    {entry.points.toLocaleString("id-ID")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
   );
 }

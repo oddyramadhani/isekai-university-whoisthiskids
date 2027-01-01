@@ -505,7 +505,7 @@ export default function AdminPanel({
         .slice(0, 3),
       factSheet:
         newFact.trim() || `${newName.trim()} dari ${newOrigin.trim()}.`,
-      crestTone: "#F0C457",
+      crestTone: "#CFA861",
       previewRating: parsedRating,
       imageUrl: safeUrl ?? undefined,
     };
@@ -525,61 +525,53 @@ export default function AdminPanel({
   }
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-40">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-40 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="flex min-h-[44px] items-center gap-2.5 pr-2"
+            className="flex min-h-[44px] items-center gap-2.5 pr-2 transition-opacity hover:opacity-85"
           >
-            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white">
-              <ToriiCrestIcon className="h-5 w-5" />
-            </span>
+            <ToriiCrestIcon className="h-8 w-8" />
             <span>
-              <span className="block font-display text-base uppercase tracking-wide leading-tight text-[#F2F5FA]">
+              <span className="block font-display text-sm font-bold leading-tight tracking-tight text-[#ECEAE4]">
                 Isekai University
               </span>
-              <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5C77]">
-                SUPER ADMIN // COMMAND
+              <span className="block text-[11px] font-semibold text-[#E68A95]">
+                Panel Super Admin
               </span>
             </span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admin/import"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#18E299] px-4 font-mono text-xs font-black uppercase tracking-wider text-[#071510] hover:bg-[#34F0AC]"
-            >
-              Bulk Import Studio
+          <nav className="flex flex-wrap items-center gap-5" aria-label="Navigasi admin">
+            <Link href="/admin/import" className="ui-nav-link">
+              Bulk Import
             </Link>
-            <Link
-              href={`/u/${currentUserSlug}`}
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#283248] bg-[#13161F] px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] hover:border-[#2979FF]"
-            >
+            <Link href={`/u/${currentUserSlug}`} className="ui-nav-link">
               Profil Saya
             </Link>
             <Link
               href="/"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
             >
               Beranda
             </Link>
-          </div>
+          </nav>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-              TOURNAMENT & DATABASE OPERATIONS
+            <p className="text-xs font-semibold text-[#8EB0EC]">
+              Operasi Database &amp; Turnamen
             </p>
-            <h1 className="font-display text-3xl uppercase tracking-wide text-[#F2F5FA] sm:text-4xl">
-              Konsol <span className="text-[#FFC83B]">Super Admin</span>
+            <h1 className="font-display text-3xl font-bold tracking-tight text-[#ECEAE4] sm:text-4xl">
+              Konsol <span className="text-[#CFA861]">Super Admin</span>
             </h1>
-            <p className="mt-1 text-sm text-[#9BA7C2]">
+            <p className="mt-1 text-sm text-[#B8BDC8]">
               Kelola gelar kompetitif pemain (Custom Title), database katalog lintas API, dan telemetri kesulitan kartu.
             </p>
           </div>
@@ -587,17 +579,17 @@ export default function AdminPanel({
           <div
             role="tablist"
             aria-label="Menu Super Admin"
-            className="inline-flex flex-wrap rounded-sm border border-[#283248] bg-[#13161F] p-1"
+            className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "titles"}
               onClick={() => setActiveTab("titles")}
-              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
+              className={`min-h-[40px] rounded-md px-4 text-xs font-semibold transition-colors ${
                 activeTab === "titles"
-                  ? "bg-[#2979FF] text-white"
-                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                  ? "bg-[#3D67B5] text-white"
+                  : "text-[#B8BDC8] hover:text-[#ECEAE4]"
               }`}
             >
               Custom Title
@@ -607,14 +599,14 @@ export default function AdminPanel({
               role="tab"
               aria-selected={activeTab === "catalog"}
               onClick={() => setActiveTab("catalog")}
-              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
+              className={`min-h-[40px] rounded-md px-4 text-xs font-semibold transition-colors ${
                 activeTab === "catalog"
-                  ? "bg-[#2979FF] text-white"
-                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                  ? "bg-[#3D67B5] text-white"
+                  : "text-[#B8BDC8] hover:text-[#ECEAE4]"
               }`}
             >
-              Katalog & AniList{" "}
-              <span className="ml-1 rounded-sm bg-black/30 px-2 py-0.5 text-[10px] tabular-nums">
+              Katalog &amp; AniList{" "}
+              <span className="ml-1 rounded-sm bg-[#181B22] px-2 py-0.5 text-[10px] tabular-nums text-[#ECEAE4]">
                 {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
               </span>
             </button>
@@ -623,10 +615,10 @@ export default function AdminPanel({
               role="tab"
               aria-selected={activeTab === "stats"}
               onClick={() => setActiveTab("stats")}
-              className={`min-h-[42px] rounded-sm px-4 font-mono text-xs font-extrabold uppercase transition-colors ${
+              className={`min-h-[40px] rounded-md px-4 text-xs font-semibold transition-colors ${
                 activeTab === "stats"
-                  ? "bg-[#2979FF] text-white"
-                  : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                  ? "bg-[#3D67B5] text-white"
+                  : "text-[#B8BDC8] hover:text-[#ECEAE4]"
               }`}
             >
               Telemetri
@@ -635,56 +627,54 @@ export default function AdminPanel({
         </div>
 
         {/* Backend Readiness Strip */}
-        <div className="panel-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] px-5 py-3.5 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span
-              className={`rounded-full px-2.5 py-1 font-bold ${
+              className={`rounded-md border px-2.5 py-1 font-semibold ${
                 envStatus.hasDatabaseUrl
-                  ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                  : "bg-[#F0C457]/16 text-[#F0C457]"
+                  ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                  : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
               }`}
             >
               Database:{" "}
-              {envStatus.hasDatabaseUrl
-                ? "Terhubung"
-                : "Mode Preview Lokal"}
+              {envStatus.hasDatabaseUrl ? "Terhubung" : "Mode Preview Lokal"}
             </span>
             <span
-              className={`rounded-full px-2.5 py-1 font-bold ${
+              className={`rounded-md border px-2.5 py-1 font-semibold ${
                 envStatus.hasDiscordAuth
-                  ? "bg-[#41DFB3]/16 text-[#41DFB3]"
-                  : "bg-white/10 text-[#C4CADB]"
+                  ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                  : "border-[#2B303C] bg-[#111318] text-[#B8BDC8]"
               }`}
             >
               Discord OAuth:{" "}
               {envStatus.hasDiscordAuth ? "Aktif" : "Menunggu ENV"}
             </span>
-            <span className="rounded-full bg-white/10 px-2.5 py-1 font-bold text-[#C4CADB]">
+            <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 font-semibold tabular-nums text-[#B8BDC8]">
               Super Admin IDs: {envStatus.superAdminCount}
             </span>
           </div>
-          <span className="text-[#C4CADB]">
+          <span className="text-[#949BA8]">
             Skema SQL siap di <code>db/schema.sql</code>
           </span>
         </div>
 
         {!isAuthorized ? (
-          <section className="panel-soft mx-auto max-w-xl rounded-3xl p-8 text-center">
-            <h2 className="font-display text-2xl font-extrabold text-[#F6F3EC]">
+          <section className="mx-auto max-w-xl rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center">
+            <h2 className="font-display text-2xl font-bold text-[#ECEAE4]">
               Akses Khusus Super Admin
             </h2>
             {currentUser ? (
-              <div className="mt-3 space-y-2 text-sm text-[#C4CADB]">
+              <div className="mt-3 space-y-2 text-sm text-[#B8BDC8]">
                 <p>
                   Kamu sedang login sebagai{" "}
-                  <strong className="text-[#F6F3EC]">
+                  <strong className="text-[#ECEAE4]">
                     {currentUser.nickname}
                   </strong>{" "}
                   (role: <code>{currentUser.role}</code>).
                 </p>
                 <p className="text-xs">
                   Discord ID kamu:{" "}
-                  <code className="rounded bg-white/10 px-2 py-0.5 text-[#F0C457]">
+                  <code className="rounded bg-[#111318] px-2 py-0.5 text-[#CFA861]">
                     {currentUser.discordId ?? "-"}
                   </code>
                   . Pastikan ID ini sudah dimasukkan ke Environment Variable{" "}
@@ -694,20 +684,20 @@ export default function AdminPanel({
                 <div className="flex flex-wrap justify-center gap-2 pt-3">
                   <a
                     href="/api/auth/discord"
-                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#F0C457] px-5 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4]"
                   >
                     Login Ulang Discord
                   </a>
                   <Link
                     href="/"
-                    className="inline-flex min-h-[44px] items-center rounded-full bg-white/10 px-5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15"
+                    className="inline-flex min-h-[44px] items-center rounded-lg border border-[#2B303C] bg-[#111318] px-5 text-xs font-semibold text-[#ECEAE4]"
                   >
                     Kembali ke Beranda
                   </Link>
                 </div>
               </div>
             ) : (
-              <div className="mt-3 space-y-4 text-sm text-[#C4CADB]">
+              <div className="mt-3 space-y-4 text-sm text-[#B8BDC8]">
                 <p>
                   Database aktif. Silakan login menggunakan akun
                   Discord yang terdaftar di <code>SUPER_ADMIN_DISCORD_IDS</code>{" "}
@@ -715,7 +705,7 @@ export default function AdminPanel({
                 </p>
                 <a
                   href="/api/auth/discord"
-                  className="inline-flex min-h-[46px] items-center rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                  className="inline-flex min-h-[46px] items-center rounded-lg bg-[#3D67B5] px-6 text-sm font-semibold text-white hover:bg-[#4974C4]"
                 >
                   Login Discord Super Admin
                 </a>
@@ -723,69 +713,69 @@ export default function AdminPanel({
             )}
           </section>
         ) : !hydrated ? (
-          <p className="text-sm text-[#C4CADB]">Memuat data konsol...</p>
+          <p className="text-sm text-[#B8BDC8]">Memuat data konsol...</p>
         ) : activeTab === "stats" ? (
           <section className="space-y-6">
             {!isLiveMode ? (
-              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#C4CADB]">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 text-center text-sm text-[#B8BDC8]">
                 Statistik langsung memerlukan koneksi database aktif.
               </div>
             ) : statsLoading ? (
-              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#C4CADB]">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 text-center text-sm text-[#B8BDC8]">
                 Memuat ringkasan aktivitas dan kesulitan kartu...
               </div>
             ) : statsError ? (
-              <div className="panel-soft rounded-3xl p-6 text-center text-sm text-[#F47C87]">
+              <div className="rounded-xl border border-[#6E3843] bg-[#331F25] p-6 text-center text-sm text-[#E68A95]">
                 {statsError}
               </div>
             ) : adminStats ? (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="panel-soft rounded-2xl p-4">
-                    <p className="text-xs font-bold text-[#9CA8C2]">Room Aktif</p>
-                    <p className="mt-1 text-2xl font-extrabold text-[#41DFB3]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                    <p className="text-xs font-semibold text-[#949BA8]">Room Aktif</p>
+                    <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#8EB0EC]">
                       {adminStats.overview.activeRooms}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                    <p className="mt-0.5 text-[11px] text-[#949BA8]">
                       Selesai: {adminStats.overview.finishedRooms}
                     </p>
                   </div>
-                  <div className="panel-soft rounded-2xl p-4">
-                    <p className="text-xs font-bold text-[#9CA8C2]">Total Pemain</p>
-                    <p className="mt-1 text-2xl font-extrabold text-[#F6F3EC]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                    <p className="text-xs font-semibold text-[#949BA8]">Total Pemain</p>
+                    <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#ECEAE4]">
                       {adminStats.overview.totalUsers}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                    <p className="mt-0.5 text-[11px] text-[#949BA8]">
                       Turnamen Aktif: {adminStats.overview.openTournaments}
                     </p>
                   </div>
-                  <div className="panel-soft rounded-2xl p-4">
-                    <p className="text-xs font-bold text-[#9CA8C2]">Katalog Karakter</p>
-                    <p className="mt-1 text-2xl font-extrabold text-[#F0C457]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                    <p className="text-xs font-semibold text-[#949BA8]">Katalog Karakter</p>
+                    <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#CFA861]">
                       {adminStats.overview.totalCharacters}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                    <p className="mt-0.5 text-[11px] text-[#949BA8]">
                       Siap dimainkan
                     </p>
                   </div>
-                  <div className="panel-soft rounded-2xl p-4">
-                    <p className="text-xs font-bold text-[#9CA8C2]">Rekor Tebakan</p>
-                    <p className="mt-1 text-2xl font-extrabold text-[#41DFB3]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                    <p className="text-xs font-semibold text-[#949BA8]">Rekor Tebakan</p>
+                    <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#8EB0EC]">
                       {adminStats.overview.totalSolves}/{adminStats.overview.totalAttempts}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#9CA8C2]">
+                    <p className="mt-0.5 text-[11px] text-[#949BA8]">
                       Menyerah: {adminStats.overview.totalForfeits}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-2">
-                  <div className="panel-soft rounded-3xl p-5">
-                    <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
+                    <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
                       Karakter Paling Sering Terpecahkan
                     </h2>
                     {adminStats.mostSolved.length === 0 ? (
-                      <p className="mt-3 text-xs text-[#9CA8C2]">
+                      <p className="mt-3 text-xs text-[#949BA8]">
                         Belum ada catatan kartu terpecahkan.
                       </p>
                     ) : (
@@ -793,18 +783,18 @@ export default function AdminPanel({
                         {adminStats.mostSolved.map((row) => (
                           <li
                             key={row.id}
-                            className="flex items-center justify-between gap-3 rounded-xl bg-[#0D111C]/75 px-3.5 py-2.5 text-xs"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-[#252B3B] bg-[#111318] px-3.5 py-2.5 text-xs"
                           >
                             <div className="min-w-0">
-                              <div className="truncate font-bold text-[#F6F3EC]">
+                              <div className="truncate font-bold text-[#ECEAE4]">
                                 {row.name}
                               </div>
-                              <div className="truncate text-[11px] text-[#9CA8C2]">
+                              <div className="truncate text-[11px] text-[#949BA8]">
                                 {row.origin}
                               </div>
                             </div>
-                            <span className="shrink-0 rounded-full bg-[#41DFB3]/15 px-2.5 py-1 font-bold text-[#41DFB3]">
-                              {row.solves}x Tebak · {row.solveRate}%
+                            <span className="shrink-0 rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-1 font-semibold tabular-nums text-[#8EB0EC]">
+                              {row.solves}x · {row.solveRate}%
                             </span>
                           </li>
                         ))}
@@ -812,12 +802,12 @@ export default function AdminPanel({
                     )}
                   </div>
 
-                  <div className="panel-soft rounded-3xl p-5">
-                    <h2 className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
+                    <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
                       Kartu Tersulit · Minimal 3 Percobaan
                     </h2>
                     {adminStats.hardestCharacters.length === 0 ? (
-                      <p className="mt-3 text-xs text-[#9CA8C2]">
+                      <p className="mt-3 text-xs text-[#949BA8]">
                         Data kesulitan akan muncul setelah sebuah kartu dimainkan minimal 3 kali.
                       </p>
                     ) : (
@@ -825,17 +815,17 @@ export default function AdminPanel({
                         {adminStats.hardestCharacters.map((row) => (
                           <li
                             key={row.id}
-                            className="flex items-center justify-between gap-3 rounded-xl bg-[#0D111C]/75 px-3.5 py-2.5 text-xs"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-[#252B3B] bg-[#111318] px-3.5 py-2.5 text-xs"
                           >
                             <div className="min-w-0">
-                              <div className="truncate font-bold text-[#F6F3EC]">
+                              <div className="truncate font-bold text-[#ECEAE4]">
                                 {row.name}
                               </div>
-                              <div className="truncate text-[11px] text-[#9CA8C2]">
+                              <div className="truncate text-[11px] text-[#949BA8]">
                                 {row.origin}
                               </div>
                             </div>
-                            <span className="shrink-0 rounded-full bg-[#F47C87]/15 px-2.5 py-1 font-bold text-[#F47C87]">
+                            <span className="shrink-0 rounded-md border border-[#6E3843] bg-[#331F25] px-2.5 py-1 font-semibold tabular-nums text-[#E68A95]">
                               {row.tier} · {row.solveRate}% dari {row.attempts}x
                             </span>
                           </li>
@@ -850,17 +840,17 @@ export default function AdminPanel({
         ) : activeTab === "titles" ? (
           <section className="grid gap-6 lg:grid-cols-12">
             {/* User Directory */}
-            <div className="panel-soft rounded-3xl p-6 lg:col-span-6">
-              <h2 className="font-display text-xl font-extrabold">
+            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-6">
+              <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                 Pilih Pemain
               </h2>
-              <p className="mt-1 text-xs text-[#C4CADB]">
+              <p className="mt-1 text-xs text-[#B8BDC8]">
                 Hanya role <code>SUPER_ADMIN</code> yang dapat memberikan atau
                 mencabut gelar khusus pada profil pemain.
               </p>
 
               {managedUsers.length === 0 ? (
-                <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
+                <p className="mt-4 rounded-lg border border-[#2B303C] bg-[#111318] p-4 text-xs text-[#B8BDC8]">
                   Belum ada pemain yang login via Discord di database.
                 </p>
               ) : (
@@ -878,25 +868,25 @@ export default function AdminPanel({
                             handleSelectUser(user.id, user.slug, title)
                           }
                           aria-pressed={active}
-                          className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-all ${
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
                             active
-                              ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                              : "bg-[#1D253B]/70 hover:bg-[#1D253B]"
+                              ? "border-[#CFA861] bg-[#2B2418]"
+                              : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366] hover:bg-[#1F232C]"
                           }`}
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                            <p className="truncate text-sm font-bold text-[#ECEAE4]">
                               {user.name}
                             </p>
-                            <p className="text-xs text-[#C4CADB]">
+                            <p className="text-xs text-[#949BA8]">
                               /u/{user.slug} · {user.role}
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
                               title
-                                ? "bg-[#F0C457] text-[#0D111C]"
-                                : "bg-white/10 text-[#C4CADB]"
+                                ? "bg-[#CFA861] text-[#121318]"
+                                : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
                             }`}
                           >
                             {title || "Tanpa Gelar"}
@@ -910,12 +900,12 @@ export default function AdminPanel({
             </div>
 
             {/* Grant / Revoke Form */}
-            <div className="panel-soft rounded-3xl p-6 lg:col-span-6">
-              <h2 className="font-display text-xl font-extrabold">
+            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-6">
+              <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                 Atur Gelar untuk{" "}
-                <span className="text-[#F0C457]">/u/{selectedSlug}</span>
+                <span className="text-[#CFA861]">/u/{selectedSlug}</span>
               </h2>
-              <p className="mt-1 text-xs text-[#C4CADB]">
+              <p className="mt-1 text-xs text-[#B8BDC8]">
                 Kosongkan lalu simpan untuk mencabut gelar dari pemain ini.
               </p>
 
@@ -923,7 +913,7 @@ export default function AdminPanel({
                 <div>
                   <label
                     htmlFor="admin-grant-title"
-                    className="block text-xs font-bold text-[#C4CADB]"
+                    className="block text-xs font-semibold text-[#B8BDC8]"
                   >
                     Teks Custom Title (Maks 28 karakter)
                   </label>
@@ -934,7 +924,7 @@ export default function AdminPanel({
                     value={titleInput}
                     onChange={(e) => setTitleInput(e.target.value)}
                     placeholder="Contoh: Grand Oracle, Juara Musim 1, Sensei Abydos"
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl bg-[#0D111C] px-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                    className="mt-1.5 min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                   />
                 </div>
 
@@ -949,7 +939,7 @@ export default function AdminPanel({
                       key={preset}
                       type="button"
                       onClick={() => setTitleInput(preset)}
-                      className="min-h-[34px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#C4CADB] hover:bg-[#F0C457] hover:text-[#0D111C]"
+                      className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#B8BDC8] transition-colors hover:border-[#CFA861] hover:text-[#CFA861]"
                     >
                       {preset}
                     </button>
@@ -960,14 +950,14 @@ export default function AdminPanel({
                   <button
                     type="submit"
                     disabled={liveBusy}
-                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-60"
+                    className="min-h-[46px] rounded-lg bg-[#CFA861] px-6 text-sm font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-60"
                   >
                     {liveBusy ? "Menyimpan..." : "Simpan Gelar"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setTitleInput("")}
-                    className="min-h-[46px] rounded-full bg-white/10 px-5 text-xs font-bold text-[#F47C87] ring-1 ring-[#F47C87]/40 hover:bg-[#F47C87]/15"
+                    className="min-h-[46px] rounded-lg border border-[#6E3843] bg-[#331F25] px-5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
                   >
                     Cabut Gelar
                   </button>
@@ -976,7 +966,7 @@ export default function AdminPanel({
                 {titleNotice ? (
                   <p
                     role="status"
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-[#41DFB3]/16 px-3.5 py-2 text-xs font-bold text-[#41DFB3]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 py-2 text-xs font-semibold text-[#8EB0EC]"
                   >
                     <CheckSealIcon className="h-4 w-4" />
                     {titleNotice}
@@ -990,7 +980,7 @@ export default function AdminPanel({
             {catalogNotice ? (
               <p
                 role="status"
-                className="rounded-2xl bg-[#41DFB3]/16 px-4 py-2.5 text-xs font-bold text-[#41DFB3]"
+                className="rounded-lg border border-[#3D67B5] bg-[#1F232C] px-4 py-2.5 text-xs font-semibold text-[#8EB0EC]"
               >
                 {catalogNotice}
               </p>
@@ -998,21 +988,21 @@ export default function AdminPanel({
 
             {/* Dedicated Bulk Import Studio Callout */}
             {isLiveMode ? (
-              <div className="panel-soft flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center">
+              <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-6 sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="font-display text-xl font-extrabold">
-                    Bulk Import & Kurasi{" "}
-                    <span className="text-[#41DFB3]">Halaman Khusus</span>
+                  <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
+                    Bulk Import &amp; Kurasi{" "}
+                    <span className="text-[#8EB0EC]">Halaman Khusus</span>
                   </h2>
-                  <p className="mt-1 text-xs text-[#C4CADB]">
-                    Tarik seluruh karakter utama & pendukung dari 1 series atau
+                  <p className="mt-1 text-xs text-[#B8BDC8]">
+                    Tarik seluruh karakter utama &amp; pendukung dari 1 series atau
                     Top 50 AniList ke layar preview dulu, cek otomatis status
                     duplikat, lalu pilih mana yang mau dimasukkan ke database.
                   </p>
                 </div>
                 <Link
                   href="/admin/import"
-                  className="inline-flex min-h-[46px] shrink-0 items-center justify-center rounded-full bg-[#41DFB3] px-6 text-sm font-extrabold text-[#0B1512] hover:bg-[#5ce8c0]"
+                  className="inline-flex min-h-[46px] shrink-0 items-center justify-center rounded-lg bg-[#3D67B5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#4974C4]"
                 >
                   Buka Bulk Import Studio
                 </Link>
@@ -1020,14 +1010,14 @@ export default function AdminPanel({
             ) : null}
 
             {/* Live AniList GraphQL Import */}
-            <div className="panel-soft rounded-3xl p-6">
-              <h2 className="font-display text-xl font-extrabold">
+            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
+              <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                 Import Langsung dari{" "}
-                <span className="text-[#41DFB3]">AniList API</span>
+                <span className="text-[#8EB0EC]">AniList API</span>
               </h2>
-              <p className="mt-1 text-xs text-[#C4CADB]">
-                Menarik karakter anime lengkap dengan foto portrait resmi &
-                alias langsung ke katalog kartu Full-Art TCG.
+              <p className="mt-1 text-xs text-[#B8BDC8]">
+                Menarik karakter anime lengkap dengan foto portrait resmi &amp;
+                alias langsung ke katalog kartu.
               </p>
 
               <form
@@ -1038,27 +1028,27 @@ export default function AdminPanel({
                   <label htmlFor="anilist-search" className="sr-only">
                     Cari karakter di AniList
                   </label>
-                  <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C4CADB]" />
+                  <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#949BA8]" />
                   <input
                     id="anilist-search"
                     type="search"
                     value={aniQuery}
                     onChange={(e) => setAniQuery(e.target.value)}
                     placeholder="Cari di AniList: misal Rem, Fern, Makima, Eren..."
-                    className="min-h-[46px] w-full rounded-full bg-[#0D111C] pl-11 pr-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                    className="min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] pl-11 pr-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={aniLoading}
-                  className="min-h-[46px] rounded-full bg-[#41DFB3] px-6 text-sm font-extrabold text-[#0B1512] disabled:opacity-60"
+                  className="min-h-[46px] rounded-lg bg-[#3D67B5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-60"
                 >
                   {aniLoading ? "Mencari..." : "Cari di AniList"}
                 </button>
               </form>
 
               {aniError ? (
-                <p role="alert" className="mt-3 text-xs font-bold text-[#F47C87]">
+                <p role="alert" className="mt-3 text-xs font-semibold text-[#E68A95]">
                   {aniError}
                 </p>
               ) : null}
@@ -1076,7 +1066,7 @@ export default function AdminPanel({
                           type="button"
                           disabled={alreadyAdded}
                           onClick={() => handleAddCharacterToCatalog(char)}
-                          className="min-h-[38px] w-full max-w-[206px] rounded-full bg-[#F0C457] px-3 text-xs font-extrabold text-[#0D111C] disabled:bg-white/10 disabled:text-[#C4CADB]"
+                          className="min-h-[38px] w-full max-w-[206px] rounded-lg bg-[#CFA861] px-3 text-xs font-bold text-[#121318] disabled:border disabled:border-[#2B303C] disabled:bg-[#111318] disabled:text-[#949BA8]"
                         >
                           {alreadyAdded
                             ? "Sudah di Katalog"
@@ -1091,8 +1081,8 @@ export default function AdminPanel({
 
             {/* Manual Add (for Game Anime Style / VTuber / Meme) */}
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="panel-soft rounded-3xl p-6 lg:col-span-7">
-                <h2 className="font-display text-xl font-extrabold">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-7">
+                <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                   Tambah Karakter Manual (Game / VTuber / Meme)
                 </h2>
                 <form
@@ -1103,7 +1093,7 @@ export default function AdminPanel({
                     <div>
                       <label
                         htmlFor="admin-char-name"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Nama Karakter
                       </label>
@@ -1113,13 +1103,13 @@ export default function AdminPanel({
                         value={newName}
                         onChange={(e) => setNewName(e.target.value)}
                         placeholder="Contoh: Arona / Vestia Zeta"
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="admin-char-origin"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Series / Agensi
                       </label>
@@ -1129,7 +1119,7 @@ export default function AdminPanel({
                         value={newOrigin}
                         onChange={(e) => setNewOrigin(e.target.value)}
                         placeholder="Contoh: Blue Archive / Hololive ID"
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1138,7 +1128,7 @@ export default function AdminPanel({
                     <div>
                       <label
                         htmlFor="admin-char-media"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Tipe Media
                       </label>
@@ -1148,17 +1138,17 @@ export default function AdminPanel({
                         onChange={(e) =>
                           setNewMediaType(e.target.value as MediaType)
                         }
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                       >
                         <option value="Game">Game Anime Style</option>
                         <option value="Streamer">Streamer / VTuber</option>
-                        <option value="Anime">Anime & Kultur Jepang</option>
+                        <option value="Anime">Anime &amp; Kultur Jepang</option>
                       </select>
                     </div>
                     <div>
                       <label
                         htmlFor="admin-char-rating"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Rating (50-99)
                       </label>
@@ -1169,7 +1159,7 @@ export default function AdminPanel({
                         max={99}
                         value={newRating}
                         onChange={(e) => setNewRating(e.target.value)}
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1177,7 +1167,7 @@ export default function AdminPanel({
                   <div>
                     <label
                       htmlFor="admin-char-img"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Link Gambar Portrait (HTTPS, Opsional)
                     </label>
@@ -1187,7 +1177,7 @@ export default function AdminPanel({
                       value={newImageUrl}
                       onChange={(e) => setNewImageUrl(e.target.value)}
                       placeholder="https://..."
-                      className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                      className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                     />
                   </div>
 
@@ -1195,7 +1185,7 @@ export default function AdminPanel({
                     <div>
                       <label
                         htmlFor="admin-char-aliases"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Alias (Pisah koma)
                       </label>
@@ -1205,13 +1195,13 @@ export default function AdminPanel({
                         value={newAliases}
                         onChange={(e) => setNewAliases(e.target.value)}
                         placeholder="Zeta, Cat, Secret Agent"
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="admin-char-traits"
-                        className="block text-xs font-bold text-[#C4CADB]"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
                       >
                         Ciri Singkat (Pisah koma)
                       </label>
@@ -1221,7 +1211,7 @@ export default function AdminPanel({
                         value={newTraits}
                         onChange={(e) => setNewTraits(e.target.value)}
                         placeholder="Rambut perak, Bukan kucing, Agen rahasia"
-                        className="mt-1 min-h-[44px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-sm ring-1 ring-white/15"
+                        className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1229,7 +1219,7 @@ export default function AdminPanel({
                   <div>
                     <label
                       htmlFor="admin-char-fact"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Fact Sheet Singkat
                     </label>
@@ -1239,19 +1229,19 @@ export default function AdminPanel({
                       value={newFact}
                       onChange={(e) => setNewFact(e.target.value)}
                       placeholder="Deskripsi singkat untuk membantu pemain menjawab pertanyaan."
-                      className="mt-1 w-full rounded-2xl bg-[#0D111C] p-3 text-sm ring-1 ring-white/15"
+                      className="mt-1 w-full rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                     />
                   </div>
 
                   {manualError ? (
-                    <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                    <p role="alert" className="text-xs font-semibold text-[#E68A95]">
                       {manualError}
                     </p>
                   ) : null}
 
                   <button
                     type="submit"
-                    className="min-h-[46px] rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                    className="min-h-[46px] rounded-lg bg-[#CFA861] px-6 text-sm font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D]"
                   >
                     Simpan ke Katalog
                   </button>
@@ -1259,13 +1249,13 @@ export default function AdminPanel({
               </div>
 
               {/* Live Database Catalog Browser & Delete */}
-              <div className="panel-soft rounded-3xl p-6 lg:col-span-5">
-                <h2 className="font-display text-xl font-extrabold">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-5">
+                <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                   {isLiveMode
                     ? `Katalog Database (${liveTotalCharacters})`
                     : `Karakter Tambahan Admin (${customOnlyCatalog.length})`}
                 </h2>
-                <p className="mt-1 text-xs text-[#C4CADB]">
+                <p className="mt-1 text-xs text-[#B8BDC8]">
                   {isLiveMode
                     ? "Cari karakter yang sudah masuk database untuk dicek atau dihapus."
                     : `Katalog preview berisi ${PREVIEW_CHARACTERS.length} karakter contoh.`}
@@ -1282,13 +1272,13 @@ export default function AdminPanel({
                       value={catalogSearch}
                       onChange={(e) => setCatalogSearch(e.target.value)}
                       placeholder="Cari karakter di database..."
-                      className="min-h-[42px] w-full rounded-2xl bg-[#0D111C] px-3.5 text-xs text-[#F6F3EC] ring-1 ring-white/15"
+                      className="min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                     />
                   </div>
                 ) : null}
 
                 {(isLiveMode ? liveCatalog : customOnlyCatalog).length === 0 ? (
-                  <p className="mt-4 rounded-2xl bg-[#0D111C]/70 p-4 text-xs text-[#C4CADB]">
+                  <p className="mt-4 rounded-lg border border-[#2B303C] bg-[#111318] p-4 text-xs text-[#B8BDC8]">
                     {isLiveMode
                       ? "Tidak ada karakter yang cocok di database."
                       : "Belum ada karakter tambahan. Coba cari karakter di AniList di atas lalu klik + Tambah ke Katalog."}
@@ -1299,15 +1289,15 @@ export default function AdminPanel({
                       (item) => (
                         <li
                           key={item.id}
-                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#0D111C]/80 px-3 py-2"
+                          className="flex items-center justify-between gap-2.5 rounded-lg border border-[#252B3B] bg-[#111318] px-3 py-2"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <CharacterThumb character={item} size="sm" />
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-[#F6F3EC]">
+                              <p className="truncate text-sm font-bold text-[#ECEAE4]">
                                 {item.name}
                               </p>
-                              <p className="truncate text-xs text-[#C4CADB]">
+                              <p className="truncate text-xs text-[#949BA8]">
                                 {item.mediaType} · {item.origin} · RT{" "}
                                 {item.previewRating}
                               </p>
@@ -1317,7 +1307,7 @@ export default function AdminPanel({
                             type="button"
                             disabled={liveBusy}
                             onClick={() => handleRemoveCustomCharacter(item.id)}
-                            className="min-h-[34px] shrink-0 rounded-full bg-[#F47C87]/15 px-3 text-xs font-bold text-[#F47C87] hover:bg-[#F47C87] hover:text-[#0D111C] disabled:opacity-50"
+                            className="min-h-[34px] shrink-0 rounded-md border border-[#6E3843] bg-[#331F25] px-3 text-xs font-semibold text-[#E68A95] hover:bg-[#D96B78] hover:text-[#121318] disabled:opacity-50"
                           >
                             Hapus
                           </button>

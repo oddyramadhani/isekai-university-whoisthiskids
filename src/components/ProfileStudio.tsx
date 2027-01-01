@@ -54,44 +54,44 @@ export const PROFILE_BANNERS: {
 }[] = [
   {
     id: "midnight-torii",
-    label: "Cobalt Broadcast",
+    label: "Steel Cobalt",
     background:
-      "radial-gradient(circle at 82% 24%, rgba(41,121,255,0.38), transparent 54%), linear-gradient(135deg, #0D1528 0%, #16284C 55%, #0B0C10 100%)",
+      "linear-gradient(135deg, #151820 0%, #1F232C 55%, #111318 100%)",
   },
   {
     id: "sakura-night",
-    label: "Crimson Polarity",
+    label: "Muted Rose",
     background:
-      "radial-gradient(circle at 80% 30%, rgba(255,51,85,0.36), transparent 54%), linear-gradient(135deg, #260E18 0%, #421526 55%, #0D0B10 100%)",
+      "radial-gradient(circle at 80% 25%, rgba(217,107,120,0.14), transparent 55%), linear-gradient(135deg, #181B22 0%, #1F232C 55%, #111318 100%)",
   },
   {
     id: "mint-shibuya",
-    label: "Emerald Telemetry",
+    label: "Night Slate",
     background:
-      "radial-gradient(circle at 78% 26%, rgba(24,226,153,0.32), transparent 54%), linear-gradient(135deg, #0B2220 0%, #123D37 55%, #0B0E12 100%)",
+      "radial-gradient(circle at 80% 25%, rgba(142,176,236,0.16), transparent 55%), linear-gradient(135deg, #0D1019 0%, #181B22 55%, #111318 100%)",
   },
   {
     id: "crimson-duel",
-    label: "VCT Stage Red",
+    label: "Deep Cobalt",
     background:
-      "radial-gradient(circle at 82% 28%, rgba(255,51,85,0.42), transparent 52%), linear-gradient(135deg, #2B0D14 0%, #521623 55%, #120A0E 100%)",
+      "radial-gradient(circle at 78% 24%, rgba(61,103,181,0.22), transparent 56%), linear-gradient(135deg, #111318 0%, #181B22 55%, #0D1019 100%)",
   },
   {
     id: "amber-archive",
-    label: "Grand Final Gold",
+    label: "Warm Champagne",
     background:
-      "radial-gradient(circle at 80% 28%, rgba(255,200,59,0.36), transparent 54%), linear-gradient(135deg, #261E0E 0%, #463514 55%, #120F0A 100%)",
+      "radial-gradient(circle at 80% 24%, rgba(207,168,97,0.18), transparent 55%), linear-gradient(135deg, #181B22 0%, #2B2418 55%, #111318 100%)",
   },
   ...STREAK_BANNERS,
 ];
 
 export const PROFILE_ACCENTS: { label: string; hex: string }[] = [
-  { label: "Cobalt", hex: "#2979FF" },
-  { label: "Emerald", hex: "#18E299" },
-  { label: "Crimson", hex: "#FF3355" },
-  { label: "Amber", hex: "#FFC83B" },
-  { label: "Sky", hex: "#38BDF8" },
-  { label: "Violet", hex: "#A855F7" },
+  { label: "Cobalt", hex: "#5682D4" },
+  { label: "Sky", hex: "#8EB0EC" },
+  { label: "Champagne", hex: "#CFA861" },
+  { label: "Ivory", hex: "#ECEAE4" },
+  { label: "Rose", hex: "#D96B78" },
+  { label: "Slate", hex: "#949BA8" },
 ];
 
 export const DEFAULT_PROFILE_CONFIG: UserProfileConfig = {
@@ -100,9 +100,9 @@ export const DEFAULT_PROFILE_CONFIG: UserProfileConfig = {
   bannerId: "midnight-torii",
   bannerImageUrl: "",
   avatarImageUrl: "",
-  accentColor: "#F0C457",
+  accentColor: "#CFA861",
   bioBBCode:
-    "Suka tebak karakter [color=#F0C457]Blue Archive[/color] & [badge]HoloID[/badge]\n[quote]Kalau bingung, coba tanya warna rambut dulu.[/quote]\n[spoiler]Oshi rahasia: Takanashi Hoshino[/spoiler]",
+    "Suka tebak karakter [color=#CFA861]Blue Archive[/color] & [badge]HoloID[/badge]\n[quote]Kalau bingung, coba tanya warna rambut dulu.[/quote]\n[spoiler]Oshi rahasia: Takanashi Hoshino[/spoiler]",
   oshiIds: ["ani-386545", "ani-176754"],
   tags: ["Blue Archive", "Genshin", "VTuber"],
   blocks: [
@@ -135,9 +135,9 @@ export const PROFILE_PRESETS: {
       bannerId: "mint-shibuya",
       bannerImageUrl: "",
       avatarImageUrl: "",
-      accentColor: "#41DFB3",
+      accentColor: "#8EB0EC",
       bioBBCode:
-        "[box]Team [b]Hololive ID[/b] & [color=#41DFB3]VTuber Lore[/color][/box]\nJangan kasih aku karakter mecha tahun 80an ya.",
+        "[box]Team [b]Hololive ID[/b] & [color=#8EB0EC]VTuber Lore[/color][/box]\nJangan kasih aku karakter mecha tahun 80an ya.",
       oshiIds: ["ani-169504", "ani-206017"],
       tags: ["Hololive ID", "Suisei", "Karaoke Stream"],
       blocks: [
@@ -158,7 +158,7 @@ export const PROFILE_PRESETS: {
       bannerId: "crimson-duel",
       bannerImageUrl: "",
       avatarImageUrl: "",
-      accentColor: "#F28FB0",
+      accentColor: "#D96B78",
       bioBBCode:
         "[badge]Meme Hunter[/badge] [b]No Mercy di Meja Poker[/b]\n[spoiler]Siap-siap aku kasih Truck-kun ronde depan.[/spoiler]",
       oshiIds: ["ani-257562", "ani-4004", "ani-138100"],
@@ -176,7 +176,7 @@ export const PROFILE_PRESETS: {
 const BBCODE_TOOLBAR: { label: string; snippet: string }[] = [
   { label: "[b]", snippet: "[b]tebal[/b]" },
   { label: "[i]", snippet: "[i]miring[/i]" },
-  { label: "[color]", snippet: "[color=#F0C457]teks warna[/color]" },
+  { label: "[color]", snippet: "[color=#CFA861]teks warna[/color]" },
   { label: "[badge]", snippet: "[badge]Badge[/badge]" },
   { label: "[quote]", snippet: "\n[quote]Kutipan favorit[/quote]" },
   { label: "[box]", snippet: "\n[box]Kotak sorotan[/box]" },
@@ -197,6 +197,7 @@ interface UserProfileCardProps {
   onOpenProfilePage?: () => void;
   onToggleDiscord?: () => void;
   id?: string;
+  matteTone?: boolean;
 }
 
 /**
@@ -216,6 +217,7 @@ export function UserProfileCard({
   onOpenProfilePage,
   onToggleDiscord,
   id,
+  matteTone = true,
 }: UserProfileCardProps) {
   const sigil =
     HOUSE_SIGILS.find((s) => s.id === sigilId) ?? HOUSE_SIGILS[0];
@@ -251,12 +253,25 @@ export function UserProfileCard({
   return (
     <article
       id={id}
-      className="hud-panel esports-chamfer flex h-full scroll-mt-24 flex-col overflow-hidden"
+      className={`flex h-full scroll-mt-24 flex-col overflow-hidden ${
+        matteTone
+          ? "rounded-xl border border-[#2B303C] bg-[#181B22]"
+          : "hud-panel esports-chamfer"
+      }`}
     >
       {/* Slim Tactical Banner Top */}
       <div
-        style={{ background: banner.background }}
-        className="relative h-24 w-full shrink-0 overflow-hidden border-b border-[#283248]"
+        style={
+          matteTone && !safeBannerUrl
+            ? {
+                background:
+                  "linear-gradient(160deg, #1F232C 0%, #181B22 65%, #111318 100%)",
+              }
+            : { background: banner.background }
+        }
+        className={`relative h-24 w-full shrink-0 overflow-hidden border-b ${
+          matteTone ? "border-[#2B303C]" : "border-[#283248]"
+        }`}
       >
         {safeBannerUrl && !bannerImgFailed ? (
           <img
@@ -271,9 +286,19 @@ export function UserProfileCard({
         ) : null}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13161F] via-[#13161F]/35 to-transparent"
+          className={`pointer-events-none absolute inset-0 ${
+            matteTone
+              ? "bg-gradient-to-t from-[#181B22] via-[#181B22]/45 to-transparent"
+              : "bg-gradient-to-t from-[#13161F] via-[#13161F]/35 to-transparent"
+          }`}
         />
-        <span className="pointer-events-none absolute right-3 top-2.5 rounded-sm border border-white/15 bg-[#0B0C10]/75 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-[#9BA7C2]">
+        <span
+          className={`pointer-events-none absolute right-3 top-2.5 font-mono text-[9px] uppercase tracking-widest ${
+            matteTone
+              ? "font-semibold text-[#949BA8]"
+              : "rounded-sm border border-white/15 bg-[#0B0C10]/75 px-2 py-0.5 font-bold text-[#9BA7C2]"
+          }`}
+        >
           PLAYER CARD
         </span>
       </div>
@@ -289,10 +314,14 @@ export function UserProfileCard({
                 title={`Lihat profil ${displayName}`}
                 aria-label={`Buka profil ${displayName}`}
                 style={{
-                  borderColor: "#283248",
-                  color: config.accentColor,
+                  borderColor: matteTone ? "#2B303C" : "#283248",
+                  color: matteTone ? "#CFA861" : config.accentColor,
                 }}
-                className="group relative flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-2xl shadow-xl transition-transform duration-150 hover:scale-105 hover:border-[#2979FF]"
+                className={`group relative flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden border-2 font-display text-2xl transition-transform duration-150 ${
+                  matteTone
+                    ? "rounded-lg bg-[#1F232C] hover:border-[#5682D4]"
+                    : "rounded-sm bg-[#0B0C10] shadow-xl hover:scale-105 hover:border-[#2979FF]"
+                }`}
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -308,16 +337,24 @@ export function UserProfileCard({
                   sigil.kanji
                 )}
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                  <UserProfileIcon className="h-5 w-5 text-[#2979FF]" />
+                  <UserProfileIcon
+                    className={`h-5 w-5 ${
+                      matteTone ? "text-[#8EB0EC]" : "text-[#2979FF]"
+                    }`}
+                  />
                 </span>
               </button>
             ) : (
               <span
                 style={{
-                  borderColor: "#283248",
-                  color: config.accentColor,
+                  borderColor: matteTone ? "#2B303C" : "#283248",
+                  color: matteTone ? "#CFA861" : config.accentColor,
                 }}
-                className="flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-2xl shadow-xl"
+                className={`flex h-[68px] w-[68px] shrink-0 items-center justify-center overflow-hidden border-2 font-display text-2xl ${
+                  matteTone
+                    ? "rounded-lg bg-[#1F232C]"
+                    : "rounded-sm bg-[#0B0C10] shadow-xl"
+                }`}
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -340,27 +377,47 @@ export function UserProfileCard({
                 <button
                   type="button"
                   onClick={onOpenProfilePage}
-                  className="block max-w-full truncate font-display text-lg uppercase tracking-wide text-[#F2F5FA] transition-colors hover:text-[#68A3FF]"
+                  className={`block max-w-full truncate font-display text-lg font-bold uppercase tracking-tight transition-colors ${
+                    matteTone
+                      ? "text-[#ECEAE4] hover:text-[#8EB0EC]"
+                      : "text-[#F2F5FA] hover:text-[#68A3FF]"
+                  }`}
                 >
                   {displayName}
                 </button>
               ) : (
-                <h2 className="truncate font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
+                <h2
+                  className={`truncate font-display text-lg font-bold uppercase tracking-tight ${
+                    matteTone ? "text-[#ECEAE4]" : "text-[#F2F5FA]"
+                  }`}
+                >
                   {displayName}
                 </h2>
               )}
               {config.customTitle.trim() ? (
                 <span
-                  style={{
-                    backgroundColor: config.accentColor,
-                    color: "#0B0C10",
-                  }}
-                  className="mt-0.5 inline-block rounded-sm px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider"
+                  style={
+                    matteTone
+                      ? undefined
+                      : {
+                          backgroundColor: config.accentColor,
+                          color: "#0B0C10",
+                        }
+                  }
+                  className={`mt-0.5 inline-block uppercase tracking-wider ${
+                    matteTone
+                      ? "text-[11px] font-semibold text-[#CFA861]"
+                      : "rounded-sm px-2 py-0.5 font-mono text-[10px] font-black"
+                  }`}
                 >
                   {config.customTitle.trim()}
                 </span>
               ) : (
-                <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#9BA7C2]">
+                <p
+                  className={`mt-0.5 font-mono text-[11px] font-semibold ${
+                    matteTone ? "text-[#949BA8]" : "text-[#9BA7C2]"
+                  }`}
+                >
                   {discordConnected && discordLabel
                     ? discordLabel
                     : sigil.faculty}
@@ -370,9 +427,13 @@ export function UserProfileCard({
           </div>
 
           {showBio ? (
-            <div className="mt-3.5 text-xs leading-relaxed text-[#9BA7C2]">
+            <div
+              className={`mt-3.5 text-xs leading-relaxed ${
+                matteTone ? "text-[#B8BDC8]" : "text-[#9BA7C2]"
+              }`}
+            >
               {config.bioBBCode.trim() ? (
-                <SafeBBCodeView text={config.bioBBCode} />
+                <SafeBBCodeView text={config.bioBBCode} matteTone={matteTone} />
               ) : (
                 <p className="italic text-[#697796]">Belum ada bio profil.</p>
               )}
@@ -384,10 +445,18 @@ export function UserProfileCard({
               {oshiList.slice(0, 3).map((char) => (
                 <div
                   key={char.id}
-                  className="flex flex-col items-center gap-1.5 rounded-sm border border-[#242D40] bg-[#0B0C10] px-2 py-2.5 text-center"
+                  className={`flex flex-col items-center gap-1.5 border px-2 py-2.5 text-center ${
+                    matteTone
+                      ? "rounded-lg border-[#2B303C] bg-[#111318]"
+                      : "rounded-sm border-[#242D40] bg-[#0B0C10]"
+                  }`}
                 >
-                  <CharacterThumb character={char} size="sm" />
-                  <span className="w-full truncate text-[11px] font-bold text-[#F2F5FA]">
+                  <CharacterThumb character={char} size="sm" matteTone={matteTone} />
+                  <span
+                    className={`w-full truncate text-[11px] font-bold ${
+                      matteTone ? "text-[#ECEAE4]" : "text-[#F2F5FA]"
+                    }`}
+                  >
                     {char.name}
                   </span>
                 </div>
@@ -397,22 +466,46 @@ export function UserProfileCard({
 
           {showStats ? (
             <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-sm border border-[#242D40] bg-[#0B0C10] py-2">
+              <div
+                className={`border py-2 ${
+                  matteTone
+                    ? "rounded-lg border-[#2B303C] bg-[#111318]"
+                    : "rounded-sm border-[#242D40] bg-[#0B0C10]"
+                }`}
+              >
                 <p
-                  style={{ color: config.accentColor }}
+                  style={{ color: matteTone ? "#CFA861" : config.accentColor }}
                   className="font-mono text-sm font-extrabold tabular-nums"
                 >
                   {wins}
                 </p>
-                <p className="font-mono text-[10px] uppercase text-[#9BA7C2]">
+                <p
+                  className={`font-mono text-[10px] uppercase ${
+                    matteTone ? "text-[#949BA8]" : "text-[#9BA7C2]"
+                  }`}
+                >
                   WIN
                 </p>
               </div>
-              <div className="rounded-sm border border-[#242D40] bg-[#0B0C10] py-2">
-                <p className="font-mono text-sm font-extrabold tabular-nums text-[#F2F5FA]">
+              <div
+                className={`border py-2 ${
+                  matteTone
+                    ? "rounded-lg border-[#2B303C] bg-[#111318]"
+                    : "rounded-sm border-[#242D40] bg-[#0B0C10]"
+                }`}
+              >
+                <p
+                  className={`font-mono text-sm font-extrabold tabular-nums ${
+                    matteTone ? "text-[#ECEAE4]" : "text-[#F2F5FA]"
+                  }`}
+                >
                   {points} PT
                 </p>
-                <p className="font-mono text-[10px] uppercase text-[#9BA7C2]">
+                <p
+                  className={`font-mono text-[10px] uppercase ${
+                    matteTone ? "text-[#949BA8]" : "text-[#9BA7C2]"
+                  }`}
+                >
                   SCORE
                 </p>
               </div>
@@ -422,15 +515,29 @@ export function UserProfileCard({
 
         <div className="mt-4 space-y-3">
           {showTags && config.tags.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#242D40] pt-3.5">
+            <div
+              className={`flex flex-wrap items-center justify-center border-t pt-3.5 ${
+                matteTone
+                  ? "gap-x-3 gap-y-1 border-[#2B303C]"
+                  : "gap-1.5 border-[#242D40]"
+              }`}
+            >
               {config.tags.map((tag) => (
                 <span
                   key={tag}
-                  style={{
-                    borderColor: `${config.accentColor}66`,
-                    color: config.accentColor,
-                  }}
-                  className="rounded-sm border bg-[#0B0C10] px-2 py-0.5 font-mono text-[10px] font-bold"
+                  style={
+                    matteTone
+                      ? undefined
+                      : {
+                          borderColor: `${config.accentColor}66`,
+                          color: config.accentColor,
+                        }
+                  }
+                  className={
+                    matteTone
+                      ? "text-[11px] font-normal text-[#949BA8]"
+                      : "rounded-sm border bg-[#0B0C10] px-2 py-0.5 font-mono text-[10px] font-bold"
+                  }
                 >
                   #{tag}
                 </span>
@@ -439,12 +546,20 @@ export function UserProfileCard({
           ) : null}
 
           {(!discordConnected && onToggleDiscord) || onOpenStudio ? (
-            <div className="flex flex-wrap items-center justify-center gap-2 border-t border-[#242D40] pt-3">
+            <div
+              className={`flex flex-wrap items-center justify-center gap-2 border-t pt-3 ${
+                matteTone ? "border-[#2B303C]" : "border-[#242D40]"
+              }`}
+            >
               {!discordConnected && onToggleDiscord ? (
                 <button
                   type="button"
                   onClick={onToggleDiscord}
-                  className="esports-chamfer-sm inline-flex min-h-[42px] items-center gap-1.5 border border-[#283248] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#18E299] hover:text-[#18E299]"
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 border px-3.5 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+                    matteTone
+                      ? "rounded-lg border-[#2B303C] bg-[#1F232C] text-[#ECEAE4] hover:border-[#5682D4] hover:bg-[#262B36]"
+                      : "esports-chamfer-sm border-[#283248] bg-[#0B0C10] text-[#F2F5FA] hover:border-[#18E299] hover:text-[#18E299]"
+                  }`}
                 >
                   <DiscordMarkIcon className="h-3.5 w-3.5" />
                   Discord
@@ -454,7 +569,11 @@ export function UserProfileCard({
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="esports-chamfer-sm inline-flex min-h-[42px] items-center gap-1.5 bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors ${
+                    matteTone
+                      ? "rounded-lg bg-[#3D67B5] hover:bg-[#4974C4]"
+                      : "esports-chamfer-sm bg-[#2979FF] hover:bg-[#448AFF]"
+                  }`}
                 >
                   <QuillNoteIcon className="h-3.5 w-3.5" />
                   Kustomisasi
@@ -643,39 +762,39 @@ export function ProfileStudioModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-studio-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080D]/82 p-3 sm:p-5"
       onClick={onClose}
     >
       <div
-        className="hud-panel esports-chamfer flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden"
+        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283248] px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252B3B] px-5 py-4 sm:px-6">
           <div>
             <h2
               id="profile-studio-title"
-              className="font-display text-xl uppercase tracking-wide text-[#F2F5FA] sm:text-2xl"
+              className="font-display text-xl font-bold tracking-tight text-[#ECEAE4] sm:text-2xl"
             >
-              Profile Studio <span className="text-[#68A3FF]">// Tactical Card</span>
+              Profile Studio <span className="text-[#8EB0EC]">· Kartu Profil</span>
             </h2>
-            <p className="text-xs text-[#9BA7C2]">
-              Rancang kartu identitas kompetitifmu (Visual Builder + BBCode Aman).
+            <p className="text-xs text-[#949BA8]">
+              Rancang kartu identitasmu (Visual Builder + BBCode Aman).
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup Profile Studio"
-            className="esports-chamfer-sm flex min-h-[42px] min-w-[42px] items-center justify-center border border-[#283248] bg-[#0B0C10] text-[#F2F5FA] hover:border-[#FF3355] hover:bg-[#FF3355] hover:text-white"
+            className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] text-[#ECEAE4] transition-colors hover:border-[#6E3843] hover:bg-[#331F25] hover:text-[#E68A95]"
           >
             <CrossSealIcon className="h-4 w-4" />
           </button>
         </div>
 
         {/* Preset Strip */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[var(--bg-canvas)]/55 px-5 py-3 sm:px-6">
-          <span className="text-xs font-bold text-[#C4CADB]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#252B3B] bg-[#111318] px-5 py-3 sm:px-6">
+          <span className="text-xs font-semibold text-[#B8BDC8]">
             Coba Preset Variasi:
           </span>
           {PROFILE_PRESETS.map((preset) => (
@@ -692,7 +811,7 @@ export function ProfileStudioModal({
                   bannerImageUrl: config.bannerImageUrl,
                 });
               }}
-              className="min-h-[34px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#F6F3EC] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+              className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#181B22] px-3 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
             >
               {preset.label}
             </button>
@@ -706,7 +825,7 @@ export function ProfileStudioModal({
             <div
               role="tablist"
               aria-label="Tab editor profil"
-              className="inline-flex flex-wrap rounded-full bg-[var(--bg-canvas)]/85 p-1 ring-1 ring-white/12"
+              className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1"
             >
               {[
                 { id: "visual" as const, label: "1. Gaya & Warna" },
@@ -719,10 +838,10 @@ export function ProfileStudioModal({
                   role="tab"
                   aria-selected={tab === item.id}
                   onClick={() => setTab(item.id)}
-                  className={`min-h-[38px] rounded-full px-3.5 text-xs font-bold transition-colors ${
+                  className={`min-h-[38px] rounded-md px-3.5 text-xs font-semibold transition-colors ${
                     tab === item.id
-                      ? "bg-[#F0C457] text-[#0D111C]"
-                      : "text-[#C4CADB] hover:text-[#F6F3EC]"
+                      ? "bg-[#3D67B5] text-white"
+                      : "text-[#B8BDC8] hover:text-[#ECEAE4]"
                   }`}
                 >
                   {item.label}
@@ -736,7 +855,7 @@ export function ProfileStudioModal({
                   <div>
                     <label
                       htmlFor="studio-nickname"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Nama Panggilan
                     </label>
@@ -746,26 +865,26 @@ export function ProfileStudioModal({
                       maxLength={20}
                       value={nickname}
                       onChange={(e) => onChangeNickname(e.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <p className="block text-xs font-bold text-[#C4CADB]">
+                    <p className="block text-xs font-semibold text-[#B8BDC8]">
                       Custom Title / Gelar
                     </p>
-                    <div className="mt-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded-2xl bg-[var(--bg-canvas)]/55 px-3.5 text-xs ring-1 ring-white/10">
-                      <span className="truncate font-bold text-[#F6F3EC]">
+                    <div className="mt-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs">
+                      <span className="truncate font-semibold text-[#ECEAE4]">
                         {config.customTitle.trim() || "Belum ada gelar"}
                       </span>
-                      <span className="shrink-0 rounded-full bg-[#F0C457]/16 px-2.5 py-0.5 text-[10px] font-bold text-[#F0C457]">
-                        Khusus Super Admin
+                      <span className="shrink-0 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                        Super Admin
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <fieldset>
-                  <legend className="text-xs font-bold text-[#C4CADB]">
+                  <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Lambang Fakultas
                   </legend>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -775,10 +894,10 @@ export function ProfileStudioModal({
                         type="button"
                         onClick={() => onChangeSigil(s.id)}
                         aria-pressed={sigilId === s.id}
-                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-bold ${
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
                           sigilId === s.id
-                            ? "bg-[#F0C457] text-[#0D111C]"
-                            : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12"
+                            ? "bg-[#3D67B5] text-white"
+                            : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                         }`}
                       >
                         <span>{s.kanji}</span>
@@ -789,7 +908,7 @@ export function ProfileStudioModal({
                 </fieldset>
 
                 <fieldset>
-                  <legend className="text-xs font-bold text-[#C4CADB]">
+                  <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Gaya Layout Kartu
                   </legend>
                   <div className="mt-1.5 grid grid-cols-3 gap-2">
@@ -808,10 +927,10 @@ export function ProfileStudioModal({
                           onChangeConfig({ ...config, layout: opt.id })
                         }
                         aria-pressed={config.layout === opt.id}
-                        className={`min-h-[42px] rounded-2xl px-3 text-xs font-bold ${
+                        className={`min-h-[42px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                           config.layout === opt.id
-                            ? "bg-[#41DFB3] text-[#0B1512]"
-                            : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12"
+                            ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                            : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                         }`}
                       >
                         {opt.label}
@@ -824,7 +943,7 @@ export function ProfileStudioModal({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="studio-avatar-url"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Link Foto Profil / Avatar (HTTPS, Opsional)
                     </label>
@@ -840,7 +959,7 @@ export function ProfileStudioModal({
                           })
                         }
                         placeholder="https://... (avatar jpg, png, webp, gif)"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                       {config.avatarImageUrl ? (
                         <button
@@ -848,7 +967,7 @@ export function ProfileStudioModal({
                           onClick={() =>
                             onChangeConfig({ ...config, avatarImageUrl: "" })
                           }
-                          className="min-h-[44px] shrink-0 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F47C87]/20 hover:text-[#F47C87]"
+                          className="min-h-[44px] shrink-0 rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 text-xs font-semibold text-[#E68A95]"
                         >
                           Hapus
                         </button>
@@ -856,7 +975,7 @@ export function ProfileStudioModal({
                     </div>
                     {config.avatarImageUrl.trim() &&
                     !sanitizeBannerUrl(config.avatarImageUrl) ? (
-                      <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                      <p role="alert" className="text-xs font-semibold text-[#E68A95]">
                         Link foto profil harus diawali https:// yang valid.
                       </p>
                     ) : null}
@@ -865,7 +984,7 @@ export function ProfileStudioModal({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="studio-banner-url"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Link Gambar Banner (HTTPS, Opsional)
                     </label>
@@ -881,7 +1000,7 @@ export function ProfileStudioModal({
                           })
                         }
                         placeholder="https://... (banner jpg, png, webp, gif)"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                       {config.bannerImageUrl ? (
                         <button
@@ -889,7 +1008,7 @@ export function ProfileStudioModal({
                           onClick={() =>
                             onChangeConfig({ ...config, bannerImageUrl: "" })
                           }
-                          className="min-h-[44px] shrink-0 rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-[#F47C87]/20 hover:text-[#F47C87]"
+                          className="min-h-[44px] shrink-0 rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 text-xs font-semibold text-[#E68A95]"
                         >
                           Hapus
                         </button>
@@ -897,11 +1016,11 @@ export function ProfileStudioModal({
                     </div>
                     {config.bannerImageUrl.trim() &&
                     !sanitizeBannerUrl(config.bannerImageUrl) ? (
-                      <p role="alert" className="text-xs font-bold text-[#F47C87]">
+                      <p role="alert" className="text-xs font-semibold text-[#E68A95]">
                         Link banner harus diawali https:// yang valid.
                       </p>
                     ) : (
-                      <p className="text-[11px] text-[#C4CADB]">
+                      <p className="text-[11px] text-[#949BA8]">
                         Foto profil & banner hanya menyimpan link URL (tidak
                         menyimpan file gambar di database).
                       </p>
@@ -910,7 +1029,7 @@ export function ProfileStudioModal({
                 </div>
 
                 <fieldset>
-                  <legend className="text-xs font-bold text-[#C4CADB]">
+                  <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Banner Preset dan Hadiah Daily Streak
                   </legend>
                   <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -930,17 +1049,17 @@ export function ProfileStudioModal({
                           }}
                           aria-pressed={config.bannerId === banner.id}
                           style={{ background: banner.background }}
-                          className={`min-h-[46px] rounded-2xl px-3 py-1.5 text-xs font-extrabold text-white transition-opacity ${
+                          className={`min-h-[46px] rounded-lg px-3 py-1.5 text-xs font-bold text-[#ECEAE4] transition-opacity ${
                             locked
-                              ? "cursor-not-allowed opacity-55 ring-1 ring-white/10"
+                              ? "cursor-not-allowed border border-[#2B303C] opacity-55"
                               : config.bannerId === banner.id
-                                ? "ring-2 ring-[#F0C457]"
-                                : "ring-1 ring-white/15"
+                                ? "border-2 border-[#CFA861]"
+                                : "border border-[#2B303C]"
                           }`}
                         >
                           <span className="block truncate">{banner.label}</span>
                           {banner.reqStreak ? (
-                            <span className="block text-[10px] font-semibold text-[#F0C457]">
+                            <span className="block text-[10px] font-semibold text-[#CFA861]">
                               {locked
                                 ? `Terkunci · Streak ${banner.reqStreak}`
                                 : `Hadiah Streak ${banner.reqStreak}`}
@@ -953,7 +1072,7 @@ export function ProfileStudioModal({
                 </fieldset>
 
                 <fieldset>
-                  <legend className="text-xs font-bold text-[#C4CADB]">
+                  <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Warna Aksen Profil
                   </legend>
                   <div className="mt-1.5 flex flex-wrap gap-2">
@@ -965,15 +1084,15 @@ export function ProfileStudioModal({
                           onChangeConfig({ ...config, accentColor: acc.hex })
                         }
                         aria-pressed={config.accentColor === acc.hex}
-                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[var(--bg-canvas)]/85 px-3 text-xs font-bold text-[#F6F3EC] ${
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#111318] px-3 text-xs font-semibold text-[#ECEAE4] ${
                           config.accentColor === acc.hex
-                            ? "ring-2 ring-white"
-                            : "ring-1 ring-white/15"
+                            ? "border-2 border-[#ECEAE4]"
+                            : "border border-[#2B303C]"
                         }`}
                       >
                         <span
                           style={{ backgroundColor: acc.hex }}
-                          className="h-3.5 w-3.5 rounded-full"
+                          className="h-3.5 w-3.5 rounded-sm"
                         />
                         {acc.label}
                       </button>
@@ -986,21 +1105,21 @@ export function ProfileStudioModal({
             {tab === "blocks" ? (
               <div className="space-y-5">
                 <div>
-                  <p className="text-xs font-bold text-[#C4CADB]">
+                  <p className="text-xs font-semibold text-[#B8BDC8]">
                     Susun & Aktifkan Blok Profil (Naik / Turun)
                   </p>
                   <ul className="mt-2 space-y-2">
                     {config.blocks.map((block, idx) => (
                       <li
                         key={block.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-canvas)]/80 px-3.5 py-2.5 ring-1 ring-white/10"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5"
                       >
-                        <label className="flex items-center gap-2.5 text-sm font-bold text-[#F6F3EC]">
+                        <label className="flex items-center gap-2.5 text-sm font-semibold text-[#ECEAE4]">
                           <input
                             type="checkbox"
                             checked={block.enabled}
                             onChange={() => toggleBlock(block.id)}
-                            className="h-4 w-4 accent-[#F0C457]"
+                            className="h-4 w-4 accent-[#3D67B5]"
                           />
                           {block.label}
                         </label>
@@ -1010,7 +1129,7 @@ export function ProfileStudioModal({
                             disabled={idx === 0}
                             onClick={() => moveBlock(idx, -1)}
                             aria-label={`Pindah ${block.label} ke atas`}
-                            className="min-h-[34px] rounded-full bg-white/10 px-2.5 text-xs font-bold text-[#F6F3EC] disabled:opacity-35"
+                            className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-xs font-semibold text-[#ECEAE4] disabled:opacity-35"
                           >
                             Naik
                           </button>
@@ -1019,7 +1138,7 @@ export function ProfileStudioModal({
                             disabled={idx === config.blocks.length - 1}
                             onClick={() => moveBlock(idx, 1)}
                             aria-label={`Pindah ${block.label} ke bawah`}
-                            className="min-h-[34px] rounded-full bg-white/10 px-2.5 text-xs font-bold text-[#F6F3EC] disabled:opacity-35"
+                            className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-xs font-semibold text-[#ECEAE4] disabled:opacity-35"
                           >
                             Turun
                           </button>
@@ -1032,7 +1151,7 @@ export function ProfileStudioModal({
                 <div>
                   <label
                     htmlFor="studio-tags"
-                    className="block text-xs font-bold text-[#C4CADB]"
+                    className="block text-xs font-semibold text-[#B8BDC8]"
                   >
                     Tags Minat (Pisahkan koma, maks 5)
                   </label>
@@ -1051,7 +1170,7 @@ export function ProfileStudioModal({
                     }}
                     onBlur={() => setTagsDraft(config.tags.join(", "))}
                     placeholder="Blue Archive, HoloID, Genshin"
-                    className="mt-1.5 min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                   />
                 </div>
 
@@ -1059,13 +1178,13 @@ export function ProfileStudioModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="studio-oshi-search"
-                      className="text-xs font-bold text-[#C4CADB]"
+                      className="text-xs font-semibold text-[#B8BDC8]"
                     >
                       Pilih Karakter Oshi dari Database ({config.oshiIds.length}
                       /3 · Total {oshiTotalDb} karakter)
                     </label>
                     {oshiSearching ? (
-                      <span className="text-[11px] font-bold text-[#F0C457]">
+                      <span className="text-[11px] font-semibold text-[#CFA861]">
                         Mencari...
                       </span>
                     ) : null}
@@ -1082,7 +1201,7 @@ export function ProfileStudioModal({
                             key={oid}
                             type="button"
                             onClick={() => toggleOshi(oid)}
-                            className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[#F0C457] py-1 pl-1.5 pr-3 text-xs font-extrabold text-[#0D111C] hover:bg-[#f7d57b]"
+                            className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#CFA861] py-1 pl-1.5 pr-3 text-xs font-bold text-[#121318] hover:bg-[#DFBF7D]"
                           >
                             <CharacterThumb character={char} size="sm" />
                             <span>{char.name}</span>
@@ -1095,18 +1214,18 @@ export function ProfileStudioModal({
                     </div>
                   ) : null}
 
-                  {/* Live Search across all 2,111+ characters */}
+                  {/* Live Search across all characters */}
                   <input
                     id="studio-oshi-search"
                     type="search"
                     value={oshiQuery}
                     onChange={(e) => setOshiQuery(e.target.value)}
                     placeholder="Cari dari semua karakter: Gojo, Furina, Hoshino, Suisei, Luffy..."
-                    className="min-h-[44px] w-full rounded-2xl bg-[var(--bg-canvas)]/90 px-3.5 text-sm text-[#F6F3EC] ring-1 ring-white/15 placeholder:text-[#C4CADB]/60"
+                    className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                   />
 
                   {oshiResults.length === 0 && !oshiSearching ? (
-                    <p className="rounded-xl bg-[var(--bg-canvas)]/70 px-3 py-2 text-xs text-[#C4CADB]">
+                    <p className="rounded-lg border border-[#2B303C] bg-[#111318] px-3 py-2 text-xs text-[#949BA8]">
                       Tidak ditemukan karakter untuk &ldquo;{oshiQuery}&rdquo;.
                     </p>
                   ) : (
@@ -1119,18 +1238,18 @@ export function ProfileStudioModal({
                             type="button"
                             onClick={() => toggleOshi(char.id)}
                             aria-pressed={picked}
-                            className={`flex items-center gap-2.5 rounded-2xl p-2 text-left transition-colors ${
+                            className={`flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors ${
                               picked
-                                ? "bg-[#F0C457]/18 text-[#F6F3EC] ring-2 ring-[#F0C457]"
-                                : "bg-[var(--bg-canvas)]/80 text-[#C4CADB] ring-1 ring-white/12 hover:bg-white/10 hover:text-[#F6F3EC]"
+                                ? "border-2 border-[#CFA861] bg-[#2B2418] text-[#ECEAE4]"
+                                : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                             }`}
                           >
                             <CharacterThumb character={char} size="sm" />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-bold text-[#F6F3EC]">
+                              <span className="block truncate text-xs font-bold text-[#ECEAE4]">
                                 {char.name}
                               </span>
-                              <span className="block truncate text-[10px] text-[#C4CADB]">
+                              <span className="block truncate text-[10px] text-[#949BA8]">
                                 {char.origin}
                               </span>
                             </span>
@@ -1146,7 +1265,7 @@ export function ProfileStudioModal({
             {tab === "bbcode" ? (
               <div className="space-y-3">
                 <div>
-                  <p className="text-xs font-bold text-[#C4CADB]">
+                  <p className="text-xs font-semibold text-[#B8BDC8]">
                     Sisip Cepat Tag BBCode Aman (Tanpa Raw HTML)
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1155,7 +1274,7 @@ export function ProfileStudioModal({
                         key={tool.label}
                         type="button"
                         onClick={() => appendBBCode(tool.snippet)}
-                        className="min-h-[36px] rounded-full bg-white/10 px-3 text-xs font-bold text-[#F0C457] transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                        className="min-h-[36px] rounded-md border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#CFA861] transition-colors hover:border-[#CFA861] hover:bg-[#2B2418]"
                       >
                         {tool.label}
                       </button>
@@ -1166,7 +1285,7 @@ export function ProfileStudioModal({
                 <div>
                   <label
                     htmlFor="studio-bbcode-textarea"
-                    className="block text-xs font-bold text-[#C4CADB]"
+                    className="block text-xs font-semibold text-[#B8BDC8]"
                   >
                     Teks Bio BBCode
                   </label>
@@ -1178,10 +1297,10 @@ export function ProfileStudioModal({
                     onChange={(e) =>
                       onChangeConfig({ ...config, bioBBCode: e.target.value })
                     }
-                    placeholder="Tulis bio pakai [b], [i], [color=#F0C457], [badge], [quote], [box], [spoiler]..."
-                    className="mt-1.5 w-full rounded-2xl bg-[var(--bg-canvas)]/90 p-3.5 text-sm leading-relaxed text-[#F6F3EC] ring-1 ring-white/15"
+                    placeholder="Tulis bio pakai [b], [i], [color=#CFA861], [badge], [quote], [box], [spoiler]..."
+                    className="mt-1.5 w-full rounded-lg border border-[#2B303C] bg-[#111318] p-3.5 text-sm leading-relaxed text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#C4CADB]">
+                  <p className="mt-1 text-[11px] text-[#949BA8]">
                     Tag HTML seperti &lt;script&gt; otomatis ditampilkan sebagai
                     teks biasa agar aman dari XSS.
                   </p>
@@ -1192,7 +1311,7 @@ export function ProfileStudioModal({
 
           {/* Right 5 Cols: Live Profile Card Preview */}
           <div className="space-y-3 lg:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#F0C457]">
+            <p className="text-xs font-bold text-[#CFA861]">
               Live Preview Kartu Profilmu
             </p>
             <UserProfileCard
@@ -1206,14 +1325,14 @@ export function ProfileStudioModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#283248] bg-[#0B0C10]/80 px-5 py-3.5 sm:px-6">
-          <p className="text-xs text-[#9BA7C2]">
+        <div className="flex items-center justify-between gap-3 border-t border-[#252B3B] bg-[#111318] px-5 py-3.5 sm:px-6">
+          <p className="text-xs text-[#949BA8]">
             Perubahan tampilan dan Oshi langsung tersimpan ke profilmu.
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="esports-chamfer-sm min-h-[44px] bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+            className="min-h-[44px] rounded-lg bg-[#3D67B5] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
           >
             Simpan & Tutup
           </button>
@@ -1326,12 +1445,12 @@ export function UserProfileFullPage({
 
   return (
     <section>
-      {/* Unified Tactical Profile Sheet */}
-      <article className="hud-panel esports-chamfer overflow-hidden">
+      {/* Unified Matte Profile Sheet */}
+      <article className="overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]">
         {/* Banner with Always-Accessible Back (top-left) & Copy Link (top-right) */}
         <div
           style={{ background: banner.background }}
-          className="relative h-48 w-full overflow-hidden border-b border-[#283248] sm:h-56"
+          className="relative h-48 w-full overflow-hidden border-b border-[#2B303C] sm:h-56"
         >
           {safeBannerUrl && !bannerImgFailed ? (
             <img
@@ -1346,7 +1465,7 @@ export function UserProfileFullPage({
           ) : null}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13161F] via-[#13161F]/40 to-black/25"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#181B22] via-[#181B22]/40 to-transparent"
           />
 
           <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between">
@@ -1355,9 +1474,9 @@ export function UserProfileFullPage({
               onClick={onBackHome}
               aria-label="Kembali ke Beranda"
               title="Kembali ke Beranda"
-              className="esports-chamfer-sm flex h-11 w-11 items-center justify-center border border-[#283248] bg-[#0B0C10]/90 text-[#F2F5FA] backdrop-blur-md transition-colors hover:border-[#2979FF] hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
             >
-              <ChevronLeftIcon className="h-4 w-4 text-[#2979FF]" />
+              <ChevronLeftIcon className="h-4 w-4 text-[#8EB0EC]" />
             </button>
 
             <button
@@ -1365,14 +1484,14 @@ export function UserProfileFullPage({
               onClick={handleCopyProfileLink}
               aria-label={copiedLink ? "Link profil tersalin" : `Salin link ${sharePath}`}
               title={copiedLink ? "Link tersalin" : `Salin link ${sharePath}`}
-              className="esports-chamfer-sm flex h-11 items-center gap-1.5 border border-[#283248] bg-[#0B0C10]/90 px-3 font-mono text-[11px] font-bold uppercase text-[#18E299] backdrop-blur-md transition-colors hover:border-[#18E299]"
+              className="flex h-11 items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
             >
               {copiedLink ? (
                 <CheckSealIcon className="h-4 w-4" />
               ) : (
                 <CopyDocIcon className="h-4 w-4" />
               )}
-              <span>{copiedLink ? "COPIED" : "SHARE"}</span>
+              <span>{copiedLink ? "Tersalin" : "Bagikan"}</span>
             </button>
           </div>
         </div>
@@ -1383,10 +1502,10 @@ export function UserProfileFullPage({
             <div className="flex min-w-0 items-end gap-4">
               <div
                 style={{
-                  borderColor: "#283248",
+                  borderColor: "#2B303C",
                   color: config.accentColor,
                 }}
-                className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-sm border-2 bg-[#0B0C10] font-display text-3xl shadow-xl"
+                className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-[#111318] font-display text-3xl font-bold"
               >
                 {safeAvatarUrl && !avatarImgFailed ? (
                   <img
@@ -1404,16 +1523,12 @@ export function UserProfileFullPage({
               </div>
 
               <div className="flex min-w-0 flex-wrap items-center gap-2.5 pb-1">
-                <h1 className="truncate font-display text-2xl uppercase tracking-wide text-[#F2F5FA] sm:text-3xl">
+                <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[#ECEAE4] sm:text-3xl">
                   {displayName}
                 </h1>
                 {config.customTitle.trim() ? (
                   <span
-                    style={{
-                      backgroundColor: config.accentColor,
-                      color: "#0B0C10",
-                    }}
-                    className="rounded-sm px-2.5 py-0.5 font-mono text-xs font-black uppercase tracking-wider"
+                    className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-xs font-semibold text-[#CFA861]"
                   >
                     {config.customTitle.trim()}
                   </span>
@@ -1426,7 +1541,7 @@ export function UserProfileFullPage({
                 <button
                   type="button"
                   onClick={onToggleDiscord}
-                  className="esports-chamfer-sm inline-flex min-h-[44px] items-center gap-1.5 border border-[#283248] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold uppercase text-[#F2F5FA] hover:border-[#18E299] hover:text-[#18E299]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#ECEAE4] hover:border-[#4A5366] hover:bg-[#1F232C]"
                 >
                   <DiscordMarkIcon className="h-3.5 w-3.5" />
                   Login Discord
@@ -1439,7 +1554,7 @@ export function UserProfileFullPage({
                   onClick={onOpenStudio}
                   aria-label="Edit Profile Studio"
                   title="Edit Profile Studio"
-                  className="esports-chamfer-sm flex h-11 items-center gap-1.5 bg-[#2979FF] px-3.5 font-mono text-xs font-extrabold uppercase text-white transition-colors hover:bg-[#448AFF]"
+                  className="flex h-11 items-center gap-1.5 rounded-lg bg-[#3D67B5] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
                 >
                   <QuillNoteIcon className="h-4 w-4" />
                   <span className="hidden sm:inline">Studio</span>
@@ -1450,18 +1565,18 @@ export function UserProfileFullPage({
         </div>
 
         {/* Attached 8/4 Body Separated by Crisp Hairlines */}
-        <div className="grid border-t border-white/8 lg:grid-cols-12">
+        <div className="grid border-t border-[#252B3B] lg:grid-cols-12">
           {/* Left 8 Cols: Bio + Pajangan Kartu Oshi */}
-          <div className="divide-y divide-white/8 lg:col-span-8">
+          <div className="divide-y divide-[#252B3B] lg:col-span-8">
             <div className="px-5 py-5 sm:px-7">
-              <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+              <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                 Tentang {displayName}
               </h2>
-              <div className="mt-2.5 text-sm text-[#C4CADB]">
+              <div className="mt-2.5 text-sm text-[#B8BDC8]">
                 {config.bioBBCode.trim() ? (
-                  <SafeBBCodeView text={config.bioBBCode} />
+                  <SafeBBCodeView text={config.bioBBCode} matteTone />
                 ) : (
-                  <p className="text-xs italic text-[#9CA8C2]">
+                  <p className="text-xs italic text-[#949BA8]">
                     Bio masih kosong.
                   </p>
                 )}
@@ -1470,14 +1585,14 @@ export function UserProfileFullPage({
 
             <div className="px-5 py-5 sm:px-7">
               <div className="flex items-center justify-between gap-2 pb-4">
-                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                   Pajangan Kartu Oshi
                 </h2>
                 {canEdit && onOpenStudio ? (
                   <button
                     type="button"
                     onClick={onOpenStudio}
-                    className="min-h-[36px] rounded-full bg-white/8 px-3.5 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/12 transition-colors hover:bg-[#F0C457] hover:text-[#0D111C]"
+                    className="min-h-[36px] rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
                   >
                     Ganti Oshi
                   </button>
@@ -1485,7 +1600,7 @@ export function UserProfileFullPage({
               </div>
 
               {oshiList.length === 0 ? (
-                <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-5 text-center text-xs text-[#C4CADB]">
+                <p className="rounded-xl border border-[#2B303C] bg-[#111318] p-5 text-center text-xs text-[#949BA8]">
                   Belum ada karakter Oshi yang dipajang.
                 </p>
               ) : (
@@ -1504,15 +1619,15 @@ export function UserProfileFullPage({
             {/* Koleksi Kartu Terbuka */}
             <div className="px-5 py-5 sm:px-7">
               <div className="flex items-center justify-between gap-2 pb-3">
-                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                   Koleksi Kartu Terbuka
                 </h2>
-                <span className="rounded-full bg-[#41DFB3]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#41DFB3]">
+                <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#8EB0EC]">
                   {progression?.collectionTotal ?? collectionCharacters.length} Kartu
                 </span>
               </div>
               {collectionCharacters.length === 0 ? (
-                <p className="rounded-2xl bg-[var(--bg-canvas)]/65 p-4 text-center text-xs text-[#9CA8C2]">
+                <p className="rounded-xl border border-[#2B303C] bg-[#111318] p-4 text-center text-xs text-[#949BA8]">
                   Belum ada kartu yang terpecahkan. Mainkan Room Multiplayer atau
                   Daily Challenge untuk membuka koleksi kartu.
                 </p>
@@ -1521,14 +1636,14 @@ export function UserProfileFullPage({
                   {collectionCharacters.slice(0, 12).map((char) => (
                     <div
                       key={char.id}
-                      className="flex items-center gap-2.5 rounded-xl bg-[var(--bg-canvas)]/75 p-2.5 ring-1 ring-white/8"
+                      className="flex items-center gap-2.5 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5"
                     >
                       <CharacterThumb character={char} size="sm" />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-extrabold text-[#F6F3EC]">
+                        <div className="truncate text-xs font-bold text-[#ECEAE4]">
                           {char.name}
                         </div>
-                        <div className="truncate text-[10.5px] text-[#9CA8C2]">
+                        <div className="truncate text-[10.5px] text-[#949BA8]">
                           {char.origin}
                         </div>
                       </div>
@@ -1541,10 +1656,10 @@ export function UserProfileFullPage({
             {/* Achievement & Badge Akademi */}
             <div className="px-5 py-5 sm:px-7">
               <div className="flex items-center justify-between gap-2 pb-3">
-                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                   Achievement dan Badge
                 </h2>
-                <span className="text-[11px] font-bold text-[#F0C457]">
+                <span className="text-[11px] font-semibold tabular-nums text-[#CFA861]">
                   {(progression?.badges ?? []).length}/{ACHIEVEMENT_DEFS.length} Terbuka
                 </span>
               </div>
@@ -1553,25 +1668,25 @@ export function UserProfileFullPage({
                   const unlocked = (progression?.badges ?? []).includes(badge.id);
                   const toneStyle = unlocked
                     ? badge.tone === "mint"
-                      ? "bg-[#41DFB3]/14 text-[#41DFB3] ring-[#41DFB3]/35"
+                      ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                       : badge.tone === "rose"
-                        ? "bg-[#F47C87]/14 text-[#F47C87] ring-[#F47C87]/35"
-                        : "bg-[#F0C457]/14 text-[#F0C457] ring-[#F0C457]/35"
-                    : "bg-[var(--bg-canvas)]/55 text-[#8A96B2] ring-white/8 opacity-75";
+                        ? "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
+                        : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                    : "border-[#2B303C] bg-[#111318] text-[#949BA8]";
                   return (
                     <div
                       key={badge.id}
-                      className={`rounded-xl p-3 ring-1 ${toneStyle}`}
+                      className={`rounded-lg border p-3 ${toneStyle}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-extrabold">
+                        <span className="text-xs font-bold">
                           {badge.title}
                         </span>
-                        <span className="text-[10px] font-bold uppercase">
+                        <span className="text-[10px] font-semibold">
                           {unlocked ? "Aktif" : "Terkunci"}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-[#C4CADB]">
+                      <p className="mt-1 text-[11px] leading-snug text-[#B8BDC8]">
                         {badge.description}
                       </p>
                     </div>
@@ -1582,71 +1697,64 @@ export function UserProfileFullPage({
           </div>
 
           {/* Right 4 Cols: Minat & Statistik */}
-          <aside className="space-y-5 border-t border-white/8 bg-[var(--bg-canvas)]/35 px-5 py-5 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+          <aside className="space-y-5 border-t border-[#252B3B] bg-[#111318] px-5 py-5 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
             <div>
-              <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+              <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                 Minat &amp; Identitas
               </h2>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {config.tags.length > 0 ? (
                   config.tags.map((tag) => (
                     <span
                       key={tag}
-                      style={{
-                        borderColor: `${config.accentColor}66`,
-                        color: config.accentColor,
-                      }}
-                      className="rounded-full border bg-[var(--bg-canvas)]/85 px-3 py-1 text-xs font-bold"
+                      className="rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 py-1 text-xs font-semibold text-[#B8BDC8]"
                     >
                       #{tag}
                     </span>
                   ))
                 ) : (
-                  <p className="text-xs text-[#9CA8C2]">Belum ada tag minat.</p>
+                  <p className="text-xs text-[#949BA8]">Belum ada tag minat.</p>
                 )}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 text-center">
-              <div className="rounded-2xl bg-[var(--bg-canvas)]/85 p-3.5 ring-1 ring-white/8">
-                <p
-                  style={{ color: config.accentColor }}
-                  className="font-display text-2xl font-extrabold tabular-nums"
-                >
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
+                <p className="font-display text-2xl font-bold tabular-nums text-[#CFA861]">
                   {wins}
                 </p>
-                <p className="text-xs text-[#C4CADB]">Menang</p>
+                <p className="text-xs text-[#949BA8]">Menang</p>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-canvas)]/85 p-3.5 ring-1 ring-white/8">
-                <p className="font-display text-2xl font-extrabold tabular-nums text-[#F6F3EC]">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
+                <p className="font-display text-2xl font-bold tabular-nums text-[#ECEAE4]">
                   {points} pt
                 </p>
-                <p className="text-xs text-[#C4CADB]">Poin</p>
+                <p className="text-xs text-[#949BA8]">Poin</p>
               </div>
             </div>
 
             {/* Daily Streak & Series Mastery */}
-            <div className="space-y-3 border-t border-white/8 pt-4">
-              <div className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)]/80 px-3.5 py-2.5 ring-1 ring-white/8">
+            <div className="space-y-3 border-t border-[#252B3B] pt-4">
+              <div className="flex items-center justify-between rounded-xl border border-[#2B303C] bg-[#181B22] px-3.5 py-2.5">
                 <div>
-                  <p className="text-xs font-extrabold text-[#F6F3EC]">
+                  <p className="text-xs font-bold text-[#ECEAE4]">
                     Daily Challenge Streak
                   </p>
-                  <p className="text-[11px] text-[#9CA8C2]">
+                  <p className="text-[11px] text-[#949BA8]">
                     Rekor Terbaik: {progression?.dailyStreak.bestStreak ?? 0} Hari
                   </p>
                 </div>
-                <span className="rounded-full bg-[#41DFB3]/16 px-3 py-1 text-xs font-extrabold text-[#41DFB3]">
+                <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-3 py-1 text-xs font-bold tabular-nums text-[#8EB0EC]">
                   {progression?.dailyStreak.currentStreak ?? 0} Hari
                 </span>
               </div>
 
               <div>
-                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                   Mastery per Series
                 </h2>
                 {!progression || progression.seriesMastery.length === 0 ? (
-                  <p className="mt-2 rounded-2xl bg-[var(--bg-canvas)]/70 px-3.5 py-3 text-center text-xs text-[#9CA8C2]">
+                  <p className="mt-2 rounded-xl border border-[#2B303C] bg-[#181B22] px-3.5 py-3 text-center text-xs text-[#949BA8]">
                     Mastery terbuka otomatis saat menebak karakter dari suatu series.
                   </p>
                 ) : (
@@ -1654,18 +1762,18 @@ export function UserProfileFullPage({
                     {progression.seriesMastery.slice(0, 6).map((m) => (
                       <li
                         key={m.series}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-canvas)]/80 px-3 py-2 text-xs ring-1 ring-white/8"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#181B22] px-3 py-2 text-xs"
                       >
-                        <span className="truncate font-bold text-[#F6F3EC]">
+                        <span className="truncate font-semibold text-[#ECEAE4]">
                           {m.series}
                         </span>
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                          className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
                             m.tier === "Emas"
-                              ? "bg-[#F0C457]/18 text-[#F0C457]"
+                              ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
                               : m.tier === "Perak"
-                                ? "bg-[#41DFB3]/18 text-[#41DFB3]"
-                                : "bg-white/10 text-[#C4CADB]"
+                                ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                                : "border-[#2B303C] bg-[#111318] text-[#B8BDC8]"
                           }`}
                         >
                           {m.tier} · {m.count}x
@@ -1677,20 +1785,20 @@ export function UserProfileFullPage({
               </div>
             </div>
 
-            <div className="border-t border-white/8 pt-4">
+            <div className="border-t border-[#252B3B] pt-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-base font-extrabold text-[#F6F3EC]">
+                <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                   Riwayat Match Terakhir
                 </h2>
                 {recentMatches.length > 0 ? (
-                  <span className="text-[11px] font-bold tabular-nums text-[#9CA8C2]">
+                  <span className="text-[11px] font-semibold tabular-nums text-[#949BA8]">
                     {recentMatches.length} ronde
                   </span>
                 ) : null}
               </div>
 
               {recentMatches.length === 0 ? (
-                <p className="mt-2.5 rounded-2xl bg-[var(--bg-canvas)]/70 px-3.5 py-4 text-center text-xs text-[#9CA8C2]">
+                <p className="mt-2.5 rounded-xl border border-[#2B303C] bg-[#181B22] px-3.5 py-4 text-center text-xs text-[#949BA8]">
                   Belum ada riwayat ronde yang tercatat.
                 </p>
               ) : (
@@ -1709,17 +1817,17 @@ export function UserProfileFullPage({
                           : "Nyawa Habis";
                     const statusClass =
                       m.outcome === "won"
-                        ? "bg-[#41DFB3]/16 text-[#41DFB3]"
+                        ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                         : m.outcome === "forfeit"
-                          ? "bg-[#F0C457]/16 text-[#F0C457]"
-                          : "bg-[#F47C87]/16 text-[#F47C87]";
+                          ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                          : "border-[#6E3843] bg-[#331F25] text-[#E68A95]";
 
                     return (
                       <li
                         key={m.id}
-                        className="flex items-center gap-2.5 rounded-xl bg-[var(--bg-canvas)]/80 px-2.5 py-2 ring-1 ring-white/8"
+                        className="flex items-center gap-2.5 rounded-lg border border-[#2B303C] bg-[#181B22] px-2.5 py-2"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#151D2F] font-display text-xs font-extrabold text-[#F0C457] ring-1 ring-white/10">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#2B303C] bg-[#111318] font-display text-xs font-bold text-[#CFA861]">
                           {safeThumb ? (
                             <img
                               src={safeThumb}
@@ -1735,21 +1843,21 @@ export function UserProfileFullPage({
                           )}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-extrabold text-[#F6F3EC]">
+                          <p className="truncate text-xs font-bold text-[#ECEAE4]">
                             {m.characterName}
                           </p>
-                          <p className="truncate text-[10.5px] text-[#9CA8C2]">
+                          <p className="truncate text-[10.5px] text-[#949BA8]">
                             {m.characterOrigin || m.roomCode}
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-0.5">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${statusClass}`}
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${statusClass}`}
                           >
                             {statusLabel}
                           </span>
                           {m.points > 0 ? (
-                            <span className="text-[10px] font-bold tabular-nums text-[#F0C457]">
+                            <span className="text-[10px] font-bold tabular-nums text-[#CFA861]">
                               +{m.points} pt
                             </span>
                           ) : null}

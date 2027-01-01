@@ -1,4 +1,5 @@
 import React from "react";
+import iuLogo from "@/assets/brand/iu-logo.png";
 
 interface IconProps {
   className?: string;
@@ -6,22 +7,14 @@ interface IconProps {
 
 export function ToriiCrestIcon({ className = "w-5 h-5" }: IconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <img
+      src={iuLogo.src}
+      alt=""
+      width={32}
+      height={32}
       aria-hidden="true"
-      className={className}
-    >
-      <path d="M3 6.5C7 5.2 17 5.2 21 6.5" />
-      <path d="M5 10.5h14" />
-      <path d="M7.5 6.5v13" />
-      <path d="M16.5 6.5v13" />
-      <path d="M12 6v4.5" />
-    </svg>
+      className={`object-contain ${className}`}
+    />
   );
 }
 

@@ -181,52 +181,54 @@ export default function TournamentsClient() {
   const totalRounds = activeTournament?.roundThemes.length ?? 0;
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-30">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center gap-1.5 border border-[#283248] bg-[#13161F] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] transition-colors hover:border-[#2979FF] hover:text-white"
+              className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
             >
-              <ChevronLeftIcon className="h-4 w-4 text-[#2979FF]" />
-              <span>Beranda</span>
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <span className="esports-chamfer-sm flex h-9 w-9 items-center justify-center border border-[#FF3355]/50 bg-[#FF3355]/15 text-[#FF3355]">
-                <ToriiCrestIcon className="h-4 w-4" />
-              </span>
-              <div>
-                <h1 className="font-display text-base uppercase tracking-wide text-[#F2F5FA] sm:text-lg">
-                  Championship Bracket
-                </h1>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#9BA7C2]">
-                  ELIMINASI 1V1 // MAPPOOL PER BABAK
+              <ToriiCrestIcon className="h-7 w-7" />
+              <div className="hidden leading-none sm:block">
+                <p className="font-display text-sm font-bold tracking-tight text-[#ECEAE4]">
+                  Isekai University
+                </p>
+                <p className="text-[11px] font-normal text-[#949BA8]">
+                  Turnamen
                 </p>
               </div>
+            </Link>
+            <div className="border-l border-[#252B3B] pl-4">
+              <h1 className="font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
+                Championship Bracket
+              </h1>
+              <p className="text-[11px] text-[#949BA8]">
+                Eliminasi 1v1 · Mappool per babak
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/characters"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#283248] bg-[#13161F] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#9BA7C2] transition-colors hover:border-[#2979FF]/60 hover:text-[#F2F5FA]"
-            >
-              Mappool
-            </Link>
-            <Link
-              href="/daily"
-              className="esports-chamfer-sm inline-flex min-h-[44px] items-center border border-[#18E299]/40 bg-[#18E299]/12 px-3.5 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299] transition-colors hover:bg-[#18E299]/22"
-            >
-              Daily
-            </Link>
+          <div className="flex flex-wrap items-center gap-5">
+            <nav className="flex items-center gap-5" aria-label="Navigasi turnamen">
+              <Link href="/" className="ui-nav-link inline-flex items-center gap-1">
+                <ChevronLeftIcon className="h-3.5 w-3.5" />
+                Beranda
+              </Link>
+              <Link href="/characters" className="ui-nav-link">
+                Mappool
+              </Link>
+              <Link href="/daily" className="ui-nav-link">
+                Daily
+              </Link>
+            </nav>
             {isSuperAdmin ? (
               <button
                 type="button"
                 onClick={() => setCreateOpen((v) => !v)}
-                className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#2979FF] px-4 py-2 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[#448AFF]"
+                className="inline-flex min-h-[40px] items-center rounded-lg bg-[#3D67B5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
               >
                 {createOpen ? "Tutup Panel" : "+ Buat Turnamen"}
               </button>
@@ -239,13 +241,13 @@ export default function TournamentsClient() {
         {notice ? (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-sm border border-[#FFC83B]/50 bg-[#FFC83B]/12 px-4 py-3 font-mono text-xs font-bold text-[#FFC83B]"
+            className="flex items-center justify-between gap-3 rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-4 py-3 text-xs font-semibold text-[#CFA861]"
           >
             <span>{notice}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="min-h-[36px] rounded-sm border border-[#FFC83B]/40 px-2.5 text-[11px] uppercase hover:bg-[#FFC83B]/20"
+              className="min-h-[36px] rounded-md border border-[#5E4E2E] bg-[#181B22] px-2.5 text-[11px] text-[#ECEAE4] hover:border-[#CFA861]"
             >
               Tutup
             </button>
@@ -256,15 +258,15 @@ export default function TournamentsClient() {
         {isSuperAdmin && createOpen ? (
           <form
             onSubmit={handleCreateTournament}
-            className="hud-panel esports-chamfer space-y-4 border-[#2979FF]/50 p-5"
+            className="space-y-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-5"
           >
-            <div className="flex items-center justify-between border-b border-[#283248] pb-3">
+            <div className="flex items-center justify-between border-b border-[#252B3B] pb-3">
               <div>
-                <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-                  TOURNAMENT DIRECTOR // ADMIN CONSOLE
+                <p className="text-[11px] font-semibold text-[#8EB0EC]">
+                  Admin Console
                 </p>
-                <h2 className="font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
-                  Buka Bracket Turnamen Resmi Baru
+                <h2 className="font-display text-lg font-bold tracking-tight text-[#ECEAE4]">
+                  Buka Bracket Turnamen Baru
                 </h2>
               </div>
             </div>
@@ -272,7 +274,7 @@ export default function TournamentsClient() {
               <div>
                 <label
                   htmlFor="trn-title"
-                  className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]"
+                  className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
                 >
                   Nama Turnamen
                 </label>
@@ -283,14 +285,14 @@ export default function TournamentsClient() {
                   value={titleInput}
                   onChange={(e) => setTitleInput(e.target.value)}
                   placeholder="Contoh: Masters Pekan 1 · Isekai Open"
-                  className="min-h-[44px] w-full rounded-sm border border-[#283248] bg-[#0B0C10] px-3.5 text-xs font-semibold text-[#F2F5FA] placeholder:text-[#697796] focus:border-[#2979FF] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="trn-size"
-                  className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]"
+                  className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
                 >
                   Kapasitas Bracket
                 </label>
@@ -300,18 +302,18 @@ export default function TournamentsClient() {
                   onChange={(e) =>
                     setSizeInput(Number(e.target.value) as 4 | 8 | 16)
                   }
-                  className="min-h-[44px] w-full rounded-sm border border-[#283248] bg-[#0B0C10] px-3.5 font-mono text-xs font-bold text-[#F2F5FA] focus:border-[#2979FF] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                 >
-                  <option value={4}>4 PEMAIN // 2 BABAK</option>
-                  <option value={8}>8 PEMAIN // 3 BABAK</option>
-                  <option value={16}>16 PEMAIN // 4 BABAK</option>
+                  <option value={4}>4 Pemain (2 Babak)</option>
+                  <option value={8}>8 Pemain (3 Babak)</option>
+                  <option value={16}>16 Pemain (4 Babak)</option>
                 </select>
               </div>
 
               <div>
                 <label
                   htmlFor="trn-champ-title"
-                  className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]"
+                  className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
                 >
                   Gelar Profil Juara 1
                 </label>
@@ -320,24 +322,24 @@ export default function TournamentsClient() {
                   type="text"
                   value={champTitleInput}
                   onChange={(e) => setChampTitleInput(e.target.value)}
-                  className="min-h-[44px] w-full rounded-sm border border-[#283248] bg-[#0B0C10] px-3.5 text-xs font-semibold text-[#F2F5FA] focus:border-[#2979FF] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <p className="mb-2 font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#18E299]">
-                MAPPOOL TEMA KARAKTER PER BABAK
+              <p className="mb-2 text-xs font-semibold text-[#8EB0EC]">
+                Mappool Tema Karakter per Babak
               </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {roundNamesForCreate.map((rName, idx) => (
                   <div
                     key={rName}
-                    className="rounded-sm border border-[#283248] bg-[#0B0C10] p-3"
+                    className="rounded-lg border border-[#2B303C] bg-[#111318] p-3"
                   >
                     <label
                       htmlFor={`round-theme-${idx}`}
-                      className="mb-1.5 block font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FFC83B]"
+                      className="mb-1.5 block text-[11px] font-semibold text-[#CFA861]"
                     >
                       0{idx + 1} · {rName}
                     </label>
@@ -349,7 +351,7 @@ export default function TournamentsClient() {
                         next[idx] = e.target.value;
                         setRoundThemeIds(next);
                       }}
-                      className="min-h-[44px] w-full rounded-sm border border-[#283248] bg-[#13161F] px-2.5 text-xs font-bold text-[#F2F5FA] focus:border-[#2979FF] focus:outline-none"
+                      className="min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#181B22] px-2.5 text-xs font-semibold text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                     >
                       {(payload?.themePresets ?? []).map((preset) => (
                         <option key={preset.id} value={preset.id}>
@@ -366,38 +368,38 @@ export default function TournamentsClient() {
               <button
                 type="submit"
                 disabled={busy}
-                className="esports-chamfer-sm min-h-[44px] bg-[#18E299] px-6 font-mono text-xs font-black uppercase tracking-wider text-[#071510] transition-colors hover:bg-[#34F0AC] disabled:opacity-50"
+                className="min-h-[44px] rounded-lg bg-[#3D67B5] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-50"
               >
-                {busy ? "MENYIMPAN..." : "TERBITKAN TURNAMEN"}
+                {busy ? "Menyimpan..." : "Terbitkan Turnamen"}
               </button>
             </div>
           </form>
         ) : null}
 
         {loading ? (
-          <div className="hud-panel esports-chamfer p-8 text-center font-mono text-xs font-bold uppercase tracking-widest text-[#9BA7C2]">
-            MEMUAT JADWAL DAN BRACKET CHAMPIONSHIP...
+          <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center text-xs font-semibold text-[#949BA8]">
+            Memuat jadwal dan bracket turnamen...
           </div>
         ) : error ? (
-          <div className="hud-panel esports-chamfer border-[#FF3355]/50 p-8 text-center">
-            <p className="text-sm font-bold text-[#FF5C77]">{error}</p>
+          <div className="rounded-xl border border-[#6E3843] bg-[#181B22] p-8 text-center">
+            <p className="text-sm font-semibold text-[#E68A95]">{error}</p>
             <button
               type="button"
               onClick={() => void loadTournaments()}
-              className="esports-chamfer-sm mt-4 min-h-[44px] bg-[#2979FF] px-5 font-mono text-xs font-extrabold uppercase tracking-wider text-white"
+              className="mt-4 min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4]"
             >
               Coba Lagi
             </button>
           </div>
         ) : !payload || payload.tournaments.length === 0 ? (
-          <div className="hud-panel esports-chamfer space-y-2 p-10 text-center">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#68A3FF]">
-              CHAMPIONSHIP STAGE // STANDBY
+          <div className="space-y-2 rounded-xl border border-[#2B303C] bg-[#181B22] p-10 text-center">
+            <p className="text-xs font-semibold text-[#8EB0EC]">
+              Championship Stage
             </p>
-            <h2 className="font-display text-xl uppercase tracking-wide text-[#F2F5FA]">
+            <h2 className="font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
               Belum Ada Turnamen Aktif
             </h2>
-            <p className="mx-auto max-w-lg text-xs leading-relaxed text-[#9BA7C2]">
+            <p className="mx-auto max-w-lg text-xs leading-relaxed text-[#949BA8]">
               Super Admin dapat membuka bracket eliminasi 4, 8, atau 16 pemain
               lengkap dengan tema mappool berbeda di setiap babak dan mode
               Broadcast Spectator Live.
@@ -419,10 +421,10 @@ export default function TournamentsClient() {
                         setMobileRoundFilter("ALL");
                         setConfirmWo(null);
                       }}
-                      className={`esports-chamfer-sm min-h-[44px] px-4 font-mono text-xs font-extrabold uppercase tracking-wider transition-colors ${
+                      className={`min-h-[44px] rounded-lg px-4 text-xs font-semibold transition-colors ${
                         selected
-                          ? "bg-[#2979FF] text-white"
-                          : "border border-[#283248] bg-[#13161F] text-[#9BA7C2] hover:border-[#2979FF]/60 hover:text-[#F2F5FA]"
+                          ? "bg-[#3D67B5] text-white"
+                          : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                       }`}
                     >
                       {t.title} · {t.status}
@@ -435,38 +437,37 @@ export default function TournamentsClient() {
             {activeTournament ? (
               <section className="space-y-6">
                 {/* Championship Stage Banner Header */}
-                <div className="hud-panel esports-chamfer p-5 sm:p-6">
+                <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
                             activeTournament.status === "ACTIVE"
-                              ? "bg-[#FF3355]/18 text-[#FF5C77] ring-1 ring-[#FF3355]/50"
+                              ? "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                               : activeTournament.status === "OPEN"
-                                ? "bg-[#2979FF]/18 text-[#78ACFF] ring-1 ring-[#2979FF]/50"
-                                : "bg-[#18E299]/16 text-[#18E299] ring-1 ring-[#18E299]/40"
+                                ? "border-[#3D67B5] bg-[#181B22] text-[#8EB0EC]"
+                                : "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                           }`}
                         >
                           {activeTournament.status === "ACTIVE" ? (
-                            <span className="h-2 w-2 rounded-full bg-[#FF3355]" />
+                            <span className="h-2 w-2 rounded-full bg-[#D96B78]" />
                           ) : null}
                           {activeTournament.status === "OPEN"
-                            ? "REGISTRATION OPEN"
+                            ? "Pendaftaran Dibuka"
                             : activeTournament.status === "ACTIVE"
-                              ? "LIVE BRACKET"
-                              : "COMPLETED"}
+                              ? "Bracket Berlangsung"
+                              : "Selesai"}
                         </span>
-                        <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#9BA7C2]">
-                          {activeTournament.maxPlayers}-PLAYER SINGLE ELIMINATION
-                          {" // "}TITLE:{" "}
-                          <strong className="text-[#FFC83B]">
+                        <span className="text-xs text-[#949BA8]">
+                          Eliminasi {activeTournament.maxPlayers} pemain · Gelar:{" "}
+                          <strong className="font-semibold text-[#CFA861]">
                             {activeTournament.championTitle}
                           </strong>
                         </span>
                       </div>
 
-                      <h2 className="font-display text-2xl uppercase tracking-wide text-[#F2F5FA] sm:text-3xl">
+                      <h2 className="font-display text-2xl font-bold tracking-tight text-[#ECEAE4] sm:text-3xl">
                         {activeTournament.title}
                       </h2>
 
@@ -474,10 +475,10 @@ export default function TournamentsClient() {
                         {activeTournament.roundThemes.map((rt) => (
                           <span
                             key={rt.roundIndex}
-                            className="rounded-sm border border-[#283248] bg-[#0B0C10] px-2.5 py-1 font-mono text-[11px] font-bold text-[#9BA7C2]"
+                            className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-[11px] text-[#949BA8]"
                           >
-                            {rt.roundName.toUpperCase()}:{" "}
-                            <strong className="text-[#18E299]">
+                            {rt.roundName}:{" "}
+                            <strong className="font-semibold text-[#8EB0EC]">
                               {rt.themeLabel}
                             </strong>
                           </span>
@@ -500,7 +501,7 @@ export default function TournamentsClient() {
                                   action: "unregister",
                                 })
                               }
-                              className="esports-chamfer-sm min-h-[44px] border border-[#FF3355]/50 bg-[#FF3355]/14 px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF5C77] hover:bg-[#FF3355]/24 disabled:opacity-50"
+                              className="min-h-[44px] rounded-lg border border-[#6E3843] bg-[#331F25] px-4 text-xs font-semibold text-[#E68A95] hover:bg-[#442830] disabled:opacity-50"
                             >
                               Batalkan Daftar
                             </button>
@@ -517,7 +518,7 @@ export default function TournamentsClient() {
                                   action: "register",
                                 })
                               }
-                              className="esports-chamfer-sm min-h-[44px] bg-[#18E299] px-5 font-mono text-xs font-black uppercase tracking-wider text-[#071510] hover:bg-[#34F0AC] disabled:opacity-50"
+                              className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-50"
                             >
                               Daftar Bracket
                             </button>
@@ -525,7 +526,7 @@ export default function TournamentsClient() {
                         ) : (
                           <a
                             href="/api/auth/discord"
-                            className="esports-chamfer-sm inline-flex min-h-[44px] items-center bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+                            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white hover:bg-[#4974C4]"
                           >
                             Login Discord untuk Daftar
                           </a>
@@ -543,9 +544,9 @@ export default function TournamentsClient() {
                               action: "start_tournament",
                             })
                           }
-                          className="esports-chamfer-sm min-h-[44px] bg-[#FFC83B] px-5 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] hover:bg-[#FFD566] disabled:opacity-50"
+                          className="min-h-[44px] rounded-lg bg-[#CFA861] px-5 text-xs font-bold text-[#121318] hover:bg-[#DFBF7D] disabled:opacity-50"
                         >
-                          Kunci Bracket & Buat Room Match
+                          Kunci Bracket & Buat Room
                         </button>
                       ) : null}
                     </div>
@@ -554,16 +555,16 @@ export default function TournamentsClient() {
                   {/* Champion Podium Callout */}
                   {activeTournament.status === "FINISHED" &&
                   activeTournament.championUserId ? (
-                    <div className="mt-5 rounded-sm border border-[#FFC83B]/55 bg-[#FFC83B]/10 p-4 text-center">
-                      <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#FFC83B]">
-                        GRAND CHAMPION // TOURNAMENT WINNER
+                    <div className="mt-5 rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-4 text-center">
+                      <p className="text-[11px] font-semibold text-[#CFA861]">
+                        Juara Turnamen
                       </p>
-                      <p className="mt-1 font-display text-2xl uppercase tracking-wide text-[#F2F5FA]">
+                      <p className="mt-1 font-display text-2xl font-bold tracking-tight text-[#ECEAE4]">
                         {activeTournament.participants.find(
                           (p) => p.userId === activeTournament.championUserId
                         )?.nickname ?? "Champion"}{" "}
-                        <span className="text-[#FFC83B]">
-                          // {activeTournament.championTitle}
+                        <span className="text-[#CFA861]">
+                          · {activeTournament.championTitle}
                         </span>
                       </p>
                     </div>
@@ -572,18 +573,18 @@ export default function TournamentsClient() {
 
                 {/* OPEN Phase: Seeded Roster Grid */}
                 {activeTournament.status === "OPEN" ? (
-                  <div className="hud-panel rounded-sm p-5">
-                    <div className="flex items-center justify-between border-b border-[#283248] pb-3">
-                      <h3 className="font-display text-sm uppercase tracking-wide text-[#F2F5FA]">
+                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
+                    <div className="flex items-center justify-between border-b border-[#252B3B] pb-3">
+                      <h3 className="font-display text-sm font-bold text-[#ECEAE4]">
                         Roster Peserta Terdaftar
                       </h3>
-                      <span className="font-mono text-xs font-extrabold tabular-nums text-[#68A3FF]">
+                      <span className="text-xs font-semibold tabular-nums text-[#8EB0EC]">
                         {activeTournament.participants.length} /{" "}
-                        {activeTournament.maxPlayers} SEED
+                        {activeTournament.maxPlayers} slot
                       </span>
                     </div>
                     {activeTournament.participants.length === 0 ? (
-                      <p className="mt-4 text-xs text-[#9BA7C2]">
+                      <p className="mt-4 text-xs text-[#949BA8]">
                         Belum ada peserta yang mengambil slot seed. Jadilah
                         pendaftar pertama di bracket ini.
                       </p>
@@ -592,18 +593,18 @@ export default function TournamentsClient() {
                         {activeTournament.participants.map((p, idx) => (
                           <div
                             key={p.userId}
-                            className="flex items-center justify-between rounded-sm border border-[#283248] bg-[#0B0C10] px-3.5 py-2.5 text-xs"
+                            className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5 text-xs"
                           >
                             <div className="flex min-w-0 items-center gap-2">
-                              <span className="font-mono text-[11px] font-extrabold tabular-nums text-[#68A3FF]">
+                              <span className="text-[11px] font-bold tabular-nums text-[#8EB0EC]">
                                 #{String(idx + 1).padStart(2, "0")}
                               </span>
-                              <span className="truncate font-bold text-[#F2F5FA]">
+                              <span className="truncate font-semibold text-[#ECEAE4]">
                                 {p.nickname}
                               </span>
                             </div>
-                            <span className="rounded-sm bg-[#18E299]/16 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#18E299]">
-                              LOCKED
+                            <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2 py-0.5 text-[10px] font-semibold text-[#8EB0EC]">
+                              Siap
                             </span>
                           </div>
                         ))}
@@ -618,10 +619,10 @@ export default function TournamentsClient() {
                       <button
                         type="button"
                         onClick={() => setMobileRoundFilter("ALL")}
-                        className={`min-h-[44px] shrink-0 rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider ${
+                        className={`min-h-[44px] shrink-0 rounded-lg px-3.5 text-xs font-semibold ${
                           mobileRoundFilter === "ALL"
-                            ? "bg-[#2979FF] text-white"
-                            : "border border-[#283248] bg-[#13161F] text-[#9BA7C2]"
+                            ? "bg-[#3D67B5] text-white"
+                            : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
                         }`}
                       >
                         Semua Babak
@@ -631,10 +632,10 @@ export default function TournamentsClient() {
                           key={rt.roundIndex}
                           type="button"
                           onClick={() => setMobileRoundFilter(rt.roundIndex)}
-                          className={`min-h-[44px] shrink-0 rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider ${
+                          className={`min-h-[44px] shrink-0 rounded-lg px-3.5 text-xs font-semibold ${
                             mobileRoundFilter === rt.roundIndex
-                              ? "bg-[#2979FF] text-white"
-                              : "border border-[#283248] bg-[#13161F] text-[#9BA7C2]"
+                              ? "bg-[#3D67B5] text-white"
+                              : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
                           }`}
                         >
                           {rt.roundName}
@@ -642,7 +643,7 @@ export default function TournamentsClient() {
                       ))}
                     </div>
 
-                    {/* Horizontal Connected Bracket Stage (never wraps 4-round 16P brackets!) */}
+                    {/* Horizontal Connected Bracket Stage */}
                     <div className="overflow-x-auto pb-3">
                       <div
                         className={`grid gap-6 ${
@@ -678,28 +679,28 @@ export default function TournamentsClient() {
                               >
                                 {/* Column Header */}
                                 <div
-                                  className={`mb-4 rounded-sm border p-3 ${
+                                  className={`mb-4 rounded-xl border p-3 ${
                                     isGrandFinal
-                                      ? "border-[#FFC83B]/50 bg-[#181712]"
-                                      : "border-[#283248] bg-[#13161F]"
+                                      ? "border-[#5E4E2E] bg-[#2B2418]"
+                                      : "border-[#2B303C] bg-[#181B22]"
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <span
-                                      className={`font-display text-xs uppercase tracking-wider ${
+                                      className={`font-display text-xs font-bold ${
                                         isGrandFinal
-                                          ? "text-[#FFC83B]"
-                                          : "text-[#F2F5FA]"
+                                          ? "text-[#CFA861]"
+                                          : "text-[#ECEAE4]"
                                       }`}
                                     >
                                       {roundMeta.roundName}
                                     </span>
-                                    <span className="font-mono text-[10px] font-bold uppercase text-[#697796]">
+                                    <span className="text-[11px] font-semibold tabular-nums text-[#949BA8]">
                                       R{roundMeta.roundIndex + 1}
                                     </span>
                                   </div>
-                                  <div className="mt-1 font-mono text-[11px] font-bold text-[#18E299]">
-                                    MAPPOOL: {roundMeta.themeLabel}
+                                  <div className="mt-1 text-[11px] font-semibold text-[#8EB0EC]">
+                                    Mappool: {roundMeta.themeLabel}
                                   </div>
                                 </div>
 
@@ -741,35 +742,35 @@ export default function TournamentsClient() {
                                         className="relative flex items-center"
                                       >
                                         <article
-                                          className={`w-full rounded-sm border bg-[#13161F] p-3 transition-colors ${
+                                          className={`w-full rounded-xl border bg-[#181B22] p-3 transition-colors ${
                                             cardHighlighted
-                                              ? "border-[#2979FF] shadow-[0_0_0_1px_rgba(41,121,255,0.45)]"
+                                              ? "border-[#5682D4]"
                                               : isLive
-                                                ? "border-[#FF3355]/60"
+                                                ? "border-[#6E3843]"
                                                 : isGrandFinal
-                                                  ? "border-[#FFC83B]/45"
-                                                  : "border-[#283248]"
+                                                  ? "border-[#5E4E2E]"
+                                                  : "border-[#2B303C]"
                                           }`}
                                         >
-                                          {/* Match Telemetry Top Strip */}
-                                          <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider">
-                                            <span className="text-[#697796]">
-                                              MATCH #{matchIdx + 1}
+                                          {/* Match Top Strip */}
+                                          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold">
+                                            <span className="tabular-nums text-[#949BA8]">
+                                              Match #{matchIdx + 1}
                                               {m.roomCode
-                                                ? ` // ${m.roomCode}`
+                                                ? ` · ${m.roomCode}`
                                                 : ""}
                                             </span>
                                             {isLive ? (
-                                              <span className="inline-flex items-center gap-1 text-[#FF5C77]">
-                                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF3355]" />
-                                                LIVE
+                                              <span className="inline-flex items-center gap-1 text-[#E68A95]">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-[#D96B78]" />
+                                                Live
                                               </span>
                                             ) : m.status === "FINISHED" ? (
-                                              <span className="text-[#18E299]">
-                                                FINAL
+                                              <span className="text-[#8EB0EC]">
+                                                Selesai
                                               </span>
                                             ) : (
-                                              <span className="text-[#697796]">
+                                              <span className="text-[#949BA8]">
                                                 TBD
                                               </span>
                                             )}
@@ -810,14 +811,14 @@ export default function TournamentsClient() {
                                                     onMouseLeave={() =>
                                                       setHoveredUserId(null)
                                                     }
-                                                    className={`flex min-h-[36px] items-center justify-between rounded-sm border px-2.5 py-1.5 font-bold transition-colors ${
+                                                    className={`flex min-h-[36px] items-center justify-between rounded-lg border px-2.5 py-1.5 font-semibold transition-colors ${
                                                       won
-                                                        ? "border-[#18E299]/50 bg-[#18E299]/14 text-[#18E299]"
+                                                        ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                                                         : hovered
-                                                          ? "border-[#2979FF] bg-[#2979FF]/16 text-white"
+                                                          ? "border-[#5682D4] bg-[#181B22] text-[#ECEAE4]"
                                                           : lost
-                                                            ? "border-[#1E2536] bg-[#0B0C10]/60 text-[#697796]"
-                                                            : "border-[#242D40] bg-[#0B0C10] text-[#F2F5FA]"
+                                                            ? "border-[#252B3B] bg-[#111318] text-[#949BA8]"
+                                                            : "border-[#2B303C] bg-[#111318] text-[#ECEAE4]"
                                                     }`}
                                                   >
                                                     <span className="truncate">
@@ -825,8 +826,8 @@ export default function TournamentsClient() {
                                                         "Menunggu Lawan"}
                                                     </span>
                                                     {won ? (
-                                                      <span className="ml-2 shrink-0 font-mono text-[10px] font-black uppercase tracking-wider text-[#18E299]">
-                                                        WIN
+                                                      <span className="ml-2 shrink-0 text-[10px] font-bold text-[#8EB0EC]">
+                                                        Menang
                                                       </span>
                                                     ) : null}
                                                   </div>
@@ -835,20 +836,20 @@ export default function TournamentsClient() {
                                             )}
                                           </div>
 
-                                          {/* Match Action Row (All >=44px touch targets) */}
+                                          {/* Match Action Row */}
                                           {isLive && m.roomCode ? (
                                             <div className="mt-2.5 flex flex-wrap gap-1.5">
                                               {isMyMatch ? (
                                                 <Link
                                                   href={`/room/${m.roomCode}`}
-                                                  className="esports-chamfer-sm inline-flex min-h-[44px] flex-1 items-center justify-center bg-[#2979FF] px-3 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+                                                  className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-[#3D67B5] px-3 text-xs font-semibold text-white hover:bg-[#4974C4]"
                                                 >
                                                   Masuk Match
                                                 </Link>
                                               ) : null}
                                               <Link
                                                 href={`/room/${m.roomCode}?spectate=1`}
-                                                className="esports-chamfer-sm inline-flex min-h-[44px] flex-1 items-center justify-center border border-[#FF3355]/50 bg-[#FF3355]/14 px-3 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white"
+                                                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-[#6E3843] bg-[#331F25] px-3 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
                                               >
                                                 Tonton Live
                                               </Link>
@@ -865,7 +866,7 @@ export default function TournamentsClient() {
                                                   )
                                                 }
                                                 aria-label="Sinkronkan hasil match"
-                                                className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#283248] bg-[#0B0C10] px-3 font-mono text-[11px] font-bold uppercase text-[#9BA7C2] hover:border-[#2979FF] hover:text-white disabled:opacity-50"
+                                                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-[11px] font-semibold text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4] disabled:opacity-50"
                                               >
                                                 Sync
                                               </button>
@@ -877,11 +878,11 @@ export default function TournamentsClient() {
                                           m.status !== "FINISHED" &&
                                           m.player1 &&
                                           m.player2 ? (
-                                            <div className="mt-2.5 border-t border-[#242D40] pt-2.5">
+                                            <div className="mt-2.5 border-t border-[#252B3B] pt-2.5">
                                               {isConfirmingP1Wo ||
                                               isConfirmingP2Wo ? (
-                                                <div className="space-y-2 rounded-sm border border-[#FFC83B]/50 bg-[#FFC83B]/10 p-2.5">
-                                                  <p className="font-mono text-[11px] font-bold text-[#FFC83B]">
+                                                <div className="space-y-2 rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-2.5">
+                                                  <p className="text-[11px] font-semibold text-[#CFA861]">
                                                     Konfirmasi menang WO untuk{" "}
                                                     <strong>
                                                       {confirmWo?.nickname}
@@ -906,7 +907,7 @@ export default function TournamentsClient() {
                                                           }
                                                         )
                                                       }
-                                                      className="min-h-[44px] flex-1 rounded-sm bg-[#FFC83B] px-2.5 font-mono text-[11px] font-black uppercase text-[#0B0C10] disabled:opacity-50"
+                                                      className="min-h-[44px] flex-1 rounded-lg bg-[#CFA861] px-2.5 text-[11px] font-bold text-[#121318] disabled:opacity-50"
                                                     >
                                                       Ya, Sahkan WO
                                                     </button>
@@ -915,7 +916,7 @@ export default function TournamentsClient() {
                                                       onClick={() =>
                                                         setConfirmWo(null)
                                                       }
-                                                      className="min-h-[44px] rounded-sm border border-[#283248] bg-[#0B0C10] px-3 font-mono text-[11px] font-bold uppercase text-[#F2F5FA]"
+                                                      className="min-h-[44px] rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-[11px] font-semibold text-[#ECEAE4]"
                                                     >
                                                       Batal
                                                     </button>
@@ -935,7 +936,7 @@ export default function TournamentsClient() {
                                                           m.player1!.nickname,
                                                       })
                                                     }
-                                                    className="min-h-[44px] flex-1 rounded-sm border border-[#283248] bg-[#0B0C10] px-2 font-mono text-[10px] font-bold uppercase text-[#FFC83B] hover:border-[#FFC83B]/60 hover:bg-[#FFC83B]/12"
+                                                    className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-2 text-[11px] font-semibold text-[#CFA861] hover:border-[#5E4E2E] hover:bg-[#2B2418]"
                                                   >
                                                     WO: {m.player1.nickname}
                                                   </button>
@@ -951,7 +952,7 @@ export default function TournamentsClient() {
                                                           m.player2!.nickname,
                                                       })
                                                     }
-                                                    className="min-h-[44px] flex-1 rounded-sm border border-[#283248] bg-[#0B0C10] px-2 font-mono text-[10px] font-bold uppercase text-[#FFC83B] hover:border-[#FFC83B]/60 hover:bg-[#FFC83B]/12"
+                                                    className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-2 text-[11px] font-semibold text-[#CFA861] hover:border-[#5E4E2E] hover:bg-[#2B2418]"
                                                   >
                                                     WO: {m.player2.nickname}
                                                   </button>
@@ -966,14 +967,14 @@ export default function TournamentsClient() {
                                           <svg
                                             aria-hidden="true"
                                             viewBox="0 0 24 24"
-                                            className="pointer-events-none absolute -right-6 top-1/2 h-6 w-6 -translate-y-1/2 text-[#2B3856]"
+                                            className="pointer-events-none absolute -right-6 top-1/2 h-6 w-6 -translate-y-1/2 text-[#2B303C]"
                                           >
                                             <path
                                               d="M 0 12 H 18 L 14 8 M 18 12 L 14 16"
                                               fill="none"
                                               stroke={
                                                 cardHighlighted
-                                                  ? "#2979FF"
+                                                  ? "#5682D4"
                                                   : "currentColor"
                                               }
                                               strokeWidth="1.75"

@@ -1367,25 +1367,23 @@ export default function LiveRoomClient({
   return (
     <div
       style={themeStyle}
-      className="relative flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[#F6F3EC]"
+      className="relative flex min-h-screen flex-col bg-[#0D1019] text-[#ECEAE4]"
     >
-      <ThemeBackdrop themeId={currentTheme.id} />
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-40">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-40 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="flex min-h-[44px] items-center gap-2.5 pr-2"
+            className="flex min-h-[44px] items-center gap-2.5 pr-2 transition-opacity hover:opacity-85"
           >
-            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white shadow-[0_0_16px_rgba(41,121,255,0.35)]">
-              <ToriiCrestIcon className="h-5 w-5" />
-            </span>
+            <ToriiCrestIcon className="h-8 w-8" />
             <span>
-              <span className="block font-display text-base uppercase tracking-wide leading-tight text-[#F2F5FA]">
+              <span className="block font-display text-sm font-bold leading-tight tracking-tight text-[#ECEAE4]">
                 Isekai University
               </span>
-              <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#68A3FF]">
-                ARENA // {normalizedCode}
+              <span className="block text-[11px] font-normal tabular-nums text-[#8EB0EC]">
+                Room {normalizedCode}
               </span>
             </span>
           </Link>
@@ -1397,10 +1395,10 @@ export default function LiveRoomClient({
               title={sfxMuted ? "Aktifkan efek suara" : "Bisukan efek suara"}
               aria-label={sfxMuted ? "Aktifkan efek suara" : "Bisukan efek suara"}
               aria-pressed={sfxMuted}
-              className={`esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#13161F] transition-colors ${
+              className={`flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] transition-colors ${
                 sfxMuted
-                  ? "text-[#697796] hover:text-[#F2F5FA]"
-                  : "text-[#68A3FF] hover:border-[#2979FF] hover:bg-[#2979FF] hover:text-white"
+                  ? "text-[#949BA8] hover:text-[#ECEAE4]"
+                  : "text-[#8EB0EC] hover:border-[#4A5366] hover:bg-[#1F232C]"
               }`}
             >
               <SoundToggleIcon muted={sfxMuted} className="h-4 w-4" />
@@ -1410,7 +1408,7 @@ export default function LiveRoomClient({
               onClick={() => setTutorialOpen(true)}
               title="Panduan cara main"
               aria-label="Buka panduan cara main"
-              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#13161F] text-[#18E299] transition-colors hover:border-[#18E299] hover:bg-[#18E299] hover:text-[#071510]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
             >
               <HelpGuideIcon className="h-4 w-4" />
             </button>
@@ -1421,7 +1419,7 @@ export default function LiveRoomClient({
               aria-label={
                 copiedLink ? "Link room tersalin" : "Salin link undangan"
               }
-              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#13161F] text-[#18E299] transition-colors hover:border-[#18E299] hover:bg-[#18E299] hover:text-[#071510]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
             >
               {copiedLink ? (
                 <CheckSealIcon className="h-4 w-4" />
@@ -1436,28 +1434,28 @@ export default function LiveRoomClient({
               }
               title={`Ganti tema (${themeIndex + 1}/10)`}
               aria-label="Ganti tema latar"
-              className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#283248] bg-[#13161F] text-[#FFC83B] transition-colors hover:border-[#FFC83B]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#CFA861] transition-colors hover:border-[#5E4E2E] hover:bg-[#2B2418]"
             >
               <ShuffleThemeIcon className="h-4 w-4" />
             </button>
             {state?.joined ? (
               confirmAction === "leave_room" ? (
-                <div className="flex items-center gap-1.5 rounded-sm border border-[#FF3355]/55 bg-[#FF3355]/15 p-1 pl-3">
-                  <span className="font-mono text-[11px] font-bold uppercase text-[#FF5C77]">
+                <div className="flex items-center gap-1.5 rounded-lg border border-[#6E3843] bg-[#331F25] p-1 pl-3">
+                  <span className="text-[11px] font-semibold text-[#E68A95]">
                     Keluar?
                   </span>
                   <button
                     type="button"
                     disabled={actionBusy}
                     onClick={handleLeaveRoom}
-                    className="min-h-[34px] rounded-sm bg-[#FF3355] px-3 font-mono text-[11px] font-extrabold uppercase text-white hover:bg-[#FF4D6A] disabled:opacity-50"
+                    className="min-h-[34px] rounded-md bg-[#D96B78] px-3 text-[11px] font-bold text-[#121318] hover:bg-[#E68A95] disabled:opacity-50"
                   >
                     Ya
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmAction(null)}
-                    className="min-h-[34px] rounded-sm border border-[#283248] bg-[#0B0C10] px-2.5 font-mono text-[11px] font-bold uppercase text-[#F2F5FA]"
+                    className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-[11px] font-semibold text-[#ECEAE4]"
                   >
                     Batal
                   </button>
@@ -1466,7 +1464,7 @@ export default function LiveRoomClient({
                 <button
                   type="button"
                   onClick={() => setConfirmAction("leave_room")}
-                  className="esports-chamfer-sm inline-flex min-h-[40px] items-center border border-[#FF3355]/45 bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white"
+                  className="inline-flex min-h-[40px] items-center rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
                 >
                   Keluar
                 </button>
@@ -1478,49 +1476,49 @@ export default function LiveRoomClient({
 
       <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         {loading ? (
-          <div className="hud-panel esports-chamfer mx-auto max-w-md p-8 text-center">
-            <p className="font-display text-xl uppercase tracking-wide text-[#F2F5FA]">
+          <div className="mx-auto max-w-md rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center">
+            <p className="font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
               Menyambung ke Room {normalizedCode}...
             </p>
-            <p className="mt-2 font-mono text-xs uppercase tracking-wider text-[#9BA7C2]">
-              SINKRONISASI TELEMETRI SERVER...
+            <p className="mt-2 text-xs text-[#949BA8]">
+              Menyinkronkan status server...
             </p>
           </div>
         ) : roomError ? (
-          <div className="hud-panel esports-chamfer mx-auto max-w-md border-[#FF3355]/50 p-8 text-center">
-            <h1 className="font-display text-2xl uppercase tracking-wide text-[#FF5C77]">
+          <div className="mx-auto max-w-md rounded-xl border border-[#6E3843] bg-[#181B22] p-8 text-center">
+            <h1 className="font-display text-2xl font-bold text-[#E68A95]">
               Room Tidak Tersedia
             </h1>
-            <p className="mt-2 text-sm text-[#9BA7C2]">{roomError}</p>
+            <p className="mt-2 text-sm text-[#B8BDC8]">{roomError}</p>
             <Link
               href="/"
-              className="esports-chamfer-sm mt-5 inline-flex min-h-[44px] items-center bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+              className="mt-5 inline-flex min-h-[44px] items-center rounded-lg bg-[#3D67B5] px-6 text-xs font-semibold text-white hover:bg-[#4974C4]"
             >
               Kembali ke Beranda
             </Link>
           </div>
         ) : state && !state.joined && state.spectating ? (
-          /* VCT BROADCAST SPECTATOR HUD (READ-ONLY, ANTI-SPOILER, ALL MODES) */
+          /* BROADCAST SPECTATOR HUD (READ-ONLY, ANTI-SPOILER, ALL MODES) */
           <div className="space-y-5">
             {/* Top Broadcast Control Strip */}
-            <div className="hud-panel esports-chamfer flex flex-wrap items-center justify-between gap-3 border-[#FF3355]/45 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-sm bg-[#FF3355]/20 px-2.5 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FF5C77] ring-1 ring-[#FF3355]/50">
-                    <span className="h-2 w-2 rounded-full bg-[#FF3355]" />
-                    BROADCAST SPECTATOR // {normalizedCode}
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#6E3843] bg-[#331F25] px-2.5 py-0.5 text-[11px] font-semibold text-[#E68A95]">
+                    <span className="h-2 w-2 rounded-full bg-[#D96B78]" />
+                    Penonton Live · {normalizedCode}
                   </span>
                   {settings.tournamentThemeLabel ? (
-                    <span className="rounded-sm border border-[#FFC83B]/45 bg-[#FFC83B]/12 px-2.5 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FFC83B]">
-                      MAPPOOL: {settings.tournamentThemeLabel}
+                    <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[11px] font-semibold text-[#CFA861]">
+                      Mappool: {settings.tournamentThemeLabel}
                     </span>
                   ) : null}
-                  <span className="rounded-sm border border-[#283248] bg-[#0B0C10] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#68A3FF]">
-                    MODE: {activeGameMode.toUpperCase()}
+                  <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2 py-0.5 text-[10px] font-semibold text-[#8EB0EC]">
+                    Mode: {activeGameMode}
                   </span>
                 </div>
-                <p className="text-xs text-[#9BA7C2]">
-                  Status: <strong className="text-[#F2F5FA]">{state.room.status}</strong> ·{" "}
+                <p className="text-xs text-[#949BA8]">
+                  Status: <strong className="text-[#ECEAE4]">{state.room.status}</strong> ·{" "}
                   {players.length} peserta · Kartu aktif tersegel otomatis agar siaran bebas spoiler.
                 </p>
               </div>
@@ -1528,7 +1526,7 @@ export default function LiveRoomClient({
                 {settings.tournamentId ? (
                   <Link
                     href="/tournaments"
-                    className="esports-chamfer-sm inline-flex min-h-[40px] items-center border border-[#FFC83B]/45 bg-[#FFC83B]/12 px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FFC83B] hover:bg-[#FFC83B] hover:text-[#0B0C10]"
+                    className="inline-flex min-h-[40px] items-center rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3.5 text-xs font-semibold text-[#CFA861] hover:bg-[#CFA861] hover:text-[#121318]"
                   >
                     Bracket Turnamen
                   </Link>
@@ -1537,7 +1535,7 @@ export default function LiveRoomClient({
                   <button
                     type="button"
                     onClick={() => setSpectating(false)}
-                    className="esports-chamfer-sm min-h-[40px] bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF]"
+                    className="min-h-[40px] rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white hover:bg-[#4974C4]"
                   >
                     Gabung Lobby
                   </button>
@@ -1545,22 +1543,22 @@ export default function LiveRoomClient({
                 <button
                   type="button"
                   onClick={() => setSpectating(false)}
-                  className="esports-chamfer-sm min-h-[40px] border border-[#283248] bg-[#0B0C10] px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#F2F5FA] hover:border-[#FF3355]"
+                  className="min-h-[40px] rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-xs font-semibold text-[#ECEAE4] hover:border-[#6E3843]"
                 >
                   Tutup Stream
                 </button>
               </div>
             </div>
 
-            {/* Symmetrical 1v1 Esports Scoreboard Strip when 2 players are competing */}
+            {/* Symmetrical 1v1 Scoreboard Strip when 2 players are competing */}
             {players.length === 2 ? (
-              <div className="grid grid-cols-1 items-center gap-2 rounded-sm border border-[#283248] bg-[#13161F] p-3 sm:grid-cols-11">
-                <div className="flex items-center justify-between border-l-4 border-[#2979FF] bg-[#0B0C10] px-3.5 py-2.5 sm:col-span-5">
+              <div className="grid grid-cols-1 items-center gap-2 rounded-xl border border-[#2B303C] bg-[#181B22] p-3 sm:grid-cols-11">
+                <div className="flex items-center justify-between rounded-lg border-l-4 border-[#3D67B5] bg-[#111318] px-3.5 py-2.5 sm:col-span-5">
                   <div className="min-w-0">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#68A3FF]">
-                      SIDE A {players[0].id === state.room.activeTurnPlayerId ? "// GILIRAN AKTIF" : ""}
+                    <span className="text-[10px] font-semibold text-[#8EB0EC]">
+                      Side A {players[0].id === state.room.activeTurnPlayerId ? "· Giliran Aktif" : ""}
                     </span>
-                    <p className="truncate font-display text-base uppercase text-[#F2F5FA]">
+                    <p className="truncate font-display text-base font-bold text-[#ECEAE4]">
                       {players[0].nickname}
                     </p>
                   </div>
@@ -1572,28 +1570,28 @@ export default function LiveRoomClient({
                 </div>
 
                 <div className="flex flex-col items-center justify-center py-1 text-center sm:col-span-1">
-                  <span className="font-display text-sm uppercase tracking-widest text-[#FFC83B]">
+                  <span className="font-display text-sm font-bold text-[#CFA861]">
                     VS
                   </span>
                   {isTurnBased && secondsRemaining !== null ? (
-                    <span className="mt-0.5 font-mono text-xs font-black tabular-nums text-[#F2F5FA]">
+                    <span className="mt-0.5 text-xs font-bold tabular-nums text-[#ECEAE4]">
                       {String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:
                       {String(secondsRemaining % 60).padStart(2, "0")}
                     </span>
                   ) : null}
                 </div>
 
-                <div className="flex items-center justify-between border-r-4 border-[#FF3355] bg-[#0B0C10] px-3.5 py-2.5 sm:col-span-5">
+                <div className="flex items-center justify-between rounded-lg border-r-4 border-[#D96B78] bg-[#111318] px-3.5 py-2.5 sm:col-span-5">
                   <PixelHeartRow
                     lives={players[1].livesRemaining}
                     maxLives={settings.maxLives}
                     sizePx={14}
                   />
                   <div className="min-w-0 text-right">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5C77]">
-                      {players[1].id === state.room.activeTurnPlayerId ? "GILIRAN AKTIF // " : ""}SIDE B
+                    <span className="text-[10px] font-semibold text-[#E68A95]">
+                      {players[1].id === state.room.activeTurnPlayerId ? "Giliran Aktif · " : ""}Side B
                     </span>
-                    <p className="truncate font-display text-base uppercase text-[#F2F5FA]">
+                    <p className="truncate font-display text-base font-bold text-[#ECEAE4]">
                       {players[1].nickname}
                     </p>
                   </div>
@@ -1602,51 +1600,51 @@ export default function LiveRoomClient({
             ) : null}
 
             {state.room.status === "LOBBY" ? (
-              <section className="hud-panel rounded-sm p-6">
-                <h2 className="font-display text-lg uppercase tracking-wide text-[#F2F5FA]">
+              <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
+                <h2 className="font-display text-lg font-bold tracking-tight text-[#ECEAE4]">
                   Roster Pemain di Lobby
                 </h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {players.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between rounded-sm border border-[#283248] bg-[#0B0C10] px-4 py-3"
+                      className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-4 py-3"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-display text-sm uppercase text-[#F2F5FA]">
+                        <p className="truncate font-display text-sm font-bold text-[#ECEAE4]">
                           {p.nickname}
                         </p>
-                        <p className="font-mono text-[11px] text-[#9BA7C2]">
+                        <p className="text-[11px] text-[#949BA8]">
                           {p.isHost
-                            ? "HOST"
+                            ? "Host"
                             : p.hasDiscord
-                              ? `${p.wins ?? 0} WIN`
-                              : "GUEST"}
+                              ? `${p.wins ?? 0} menang`
+                              : "Tamu"}
                         </p>
                       </div>
                       <span
-                        className={`rounded-sm px-2.5 py-0.5 font-mono text-[10px] font-black uppercase ${
+                        className={`rounded-md border px-2.5 py-0.5 text-[10px] font-semibold ${
                           p.isReady
-                            ? "bg-[#18E299]/18 text-[#18E299]"
-                            : "bg-[#191E2B] text-[#697796]"
+                            ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                            : "border-[#2B303C] bg-[#181B22] text-[#949BA8]"
                         }`}
                       >
-                        {p.isReady ? "READY" : "WAIT"}
+                        {p.isReady ? "Siap" : "Menunggu"}
                       </span>
                     </div>
                   ))}
                 </div>
               </section>
             ) : state.room.status === "ASSIGNING" ? (
-              <section className="hud-panel esports-chamfer mx-auto max-w-lg p-8 text-center">
-                <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-                  DRAFT & SEAL PHASE
+              <section className="mx-auto max-w-lg rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center">
+                <p className="text-xs font-semibold text-[#8EB0EC]">
+                  Fase Pilih Kartu
                 </p>
-                <h2 className="mt-1 font-display text-2xl uppercase tracking-wide text-[#FFC83B]">
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#CFA861]">
                   Pemain Sedang Mengunci Kartu
                 </h2>
-                <p className="mt-2 text-sm text-[#9BA7C2]">
-                  <strong className="font-mono text-[#F2F5FA]">
+                <p className="mt-2 text-sm text-[#B8BDC8]">
+                  <strong className="tabular-nums text-[#ECEAE4]">
                     {players.filter((p) => p.hasAssigned).length}/{players.length}
                   </strong>{" "}
                   pemain sudah menyegel target rahasia. Siaran arena terbuka otomatis begitu semua siap.
@@ -1654,22 +1652,22 @@ export default function LiveRoomClient({
               </section>
             ) : state.room.status === "PLAYING" ? (
               <section className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#283248] bg-[#13161F] px-4 py-2.5">
-                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-[#9BA7C2]">
-                    <span className="uppercase text-[#68A3FF]">
-                      {settings.rhythm === "turn-based" ? "TURN-BASED" : "FREE-FLOW"}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-2.5">
+                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#949BA8]">
+                    <span className="font-semibold text-[#8EB0EC]">
+                      {settings.rhythm === "turn-based" ? "Turn-Based" : "Free-Flow"}
                     </span>
-                    <span className="text-[#283248]">//</span>
+                    <span className="text-[#4A5366]">·</span>
                     <span>
-                      ACTIVE TURN:{" "}
-                      <strong className="text-[#18E299]">
+                      Giliran aktif:{" "}
+                      <strong className="text-[#8EB0EC]">
                         {activeTurnPlayer?.nickname ?? "-"}
                       </strong>
                     </span>
                     {isTurnBased && secondsRemaining !== null ? (
                       <>
-                        <span className="text-[#283248]">//</span>
-                        <span className="rounded-sm border border-[#283248] bg-[#0B0C10] px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums text-[#FFC83B]">
+                        <span className="text-[#4A5366]">·</span>
+                        <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2 py-0.5 text-xs font-bold tabular-nums text-[#CFA861]">
                           {String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}
                           :{String(secondsRemaining % 60).padStart(2, "0")}
                         </span>
@@ -1678,13 +1676,13 @@ export default function LiveRoomClient({
                   </p>
                   {settings.tabooMode && roomTabooWords.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF5C77]">
-                        TABOO:
+                      <span className="text-[11px] font-semibold text-[#E68A95]">
+                        Taboo:
                       </span>
                       {roomTabooWords.map((w) => (
                         <span
                           key={w}
-                          className="rounded-sm border border-[#FF3355]/45 bg-[#FF3355]/16 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#FF5C77]"
+                          className="rounded-md border border-[#6E3843] bg-[#331F25] px-2 py-0.5 text-[11px] font-semibold text-[#E68A95]"
                         >
                           {w}
                         </span>
@@ -1693,27 +1691,27 @@ export default function LiveRoomClient({
                   ) : null}
                 </div>
 
-                <article className="hud-panel overflow-hidden rounded-sm">
+                <article className="overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]">
                   <div className="grid lg:grid-cols-12">
                     <div className="p-4 sm:p-5 lg:col-span-8">
-                      <div className="poker-table-felt flex min-h-[380px] flex-col justify-between gap-5 rounded-sm px-4 py-5 sm:px-6">
+                      <div className="poker-table-felt flex min-h-[380px] flex-col justify-between gap-5 rounded-xl border border-[#2B303C] px-4 py-5 sm:px-6">
                         {activeGameMode === "trivia" && state.trivia ? (
                           <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-[#283248] pb-2">
-                              <span className="font-display text-sm uppercase text-[#68A3FF]">
-                                SPEED TRIVIA // SOAL {state.trivia.roundNumber}/{state.trivia.totalQuestions}
+                            <div className="flex items-center justify-between border-b border-[#2B303C] pb-2">
+                              <span className="font-display text-sm font-bold text-[#8EB0EC]">
+                                Speed Trivia · Soal {state.trivia.roundNumber}/{state.trivia.totalQuestions}
                               </span>
-                              <span className="font-mono text-xs font-bold text-[#FFC83B]">
-                                CLUE {state.trivia.effectiveStage}/4
+                              <span className="text-xs font-bold tabular-nums text-[#CFA861]">
+                                Clue {state.trivia.effectiveStage}/4
                               </span>
                             </div>
                             <div className="space-y-2">
                               {state.trivia.clues.map((cl, idx) => (
                                 <div
                                   key={idx}
-                                  className="rounded-sm border border-[#283248] bg-[#0B0C10]/90 px-3.5 py-2.5 text-xs font-bold text-[#F2F5FA]"
+                                  className="rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5 text-xs font-semibold text-[#ECEAE4]"
                                 >
-                                  <span className="mr-2 font-mono text-[#FFC83B]">0{idx + 1}</span>
+                                  <span className="mr-2 tabular-nums text-[#CFA861]">0{idx + 1}</span>
                                   {cl}
                                 </div>
                               ))}
@@ -1722,13 +1720,13 @@ export default function LiveRoomClient({
                               {state.trivia.scores.map((sc, idx) => (
                                 <div
                                   key={sc.playerId}
-                                  className="flex items-center justify-between rounded-sm border border-[#242D40] bg-[#13161F] px-3 py-2 text-xs"
+                                  className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#181B22] px-3 py-2 text-xs"
                                 >
-                                  <span className="font-bold text-[#F2F5FA]">
+                                  <span className="font-bold text-[#ECEAE4]">
                                     #{idx + 1} {sc.nickname}
                                   </span>
-                                  <span className="font-mono font-extrabold text-[#18E299]">
-                                    {sc.score} PTS
+                                  <span className="font-bold tabular-nums text-[#8EB0EC]">
+                                    {sc.score} pt
                                   </span>
                                 </div>
                               ))}
@@ -1736,12 +1734,12 @@ export default function LiveRoomClient({
                           </div>
                         ) : activeGameMode === "impostor" && state.impostor ? (
                           <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-[#283248] pb-2">
-                              <span className="font-display text-sm uppercase text-[#68A3FF]">
-                                UNDERCOVER // RONDE {state.impostor.round}/{state.impostor.maxRounds}
+                            <div className="flex items-center justify-between border-b border-[#2B303C] pb-2">
+                              <span className="font-display text-sm font-bold text-[#8EB0EC]">
+                                Undercover · Ronde {state.impostor.round}/{state.impostor.maxRounds}
                               </span>
-                              <span className="font-mono text-xs font-bold text-[#FF5C77]">
-                                {state.impostor.phase} PHASE
+                              <span className="text-xs font-bold text-[#E68A95]">
+                                Fase {state.impostor.phase}
                               </span>
                             </div>
                             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -1754,19 +1752,19 @@ export default function LiveRoomClient({
                                 return (
                                   <div
                                     key={seat.seatId}
-                                    className={`rounded-sm border p-3 ${
+                                    className={`rounded-lg border p-3 ${
                                       seat.alive
-                                        ? "border-[#283248] bg-[#13161F]"
-                                        : "border-[#1E2433] bg-black/40 opacity-55"
+                                        ? "border-[#2B303C] bg-[#181B22]"
+                                        : "border-[#2B303C] bg-[#111318] opacity-55"
                                     }`}
                                   >
                                     <div className="flex items-center justify-between text-xs font-bold">
-                                      <span className="text-[#F2F5FA]">{seat.nickname}</span>
-                                      <span className="font-mono text-[10px] text-[#9BA7C2]">
-                                        {seat.alive ? "ACTIVE" : "ELIMINATED"}
+                                      <span className="text-[#ECEAE4]">{seat.nickname}</span>
+                                      <span className="text-[11px] font-semibold text-[#949BA8]">
+                                        {seat.alive ? "Aktif" : "Tereliminasi"}
                                       </span>
                                     </div>
-                                    <p className="mt-1.5 rounded-sm bg-[#0B0C10] px-2.5 py-1.5 text-xs text-[#9BA7C2]">
+                                    <p className="mt-1.5 rounded-md bg-[#111318] px-2.5 py-1.5 text-xs text-[#949BA8]">
                                       {clue ? `"${clue.text}"` : "Menunggu petunjuk..."}
                                     </p>
                                   </div>
@@ -1776,29 +1774,29 @@ export default function LiveRoomClient({
                           </div>
                         ) : activeGameMode === "pokajan" && state.pokajan ? (
                           <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-[#283248] pb-2">
-                              <span className="font-display text-sm uppercase text-[#68A3FF]">
-                                POKAJAN TABLETOP // SISA DEK {state.pokajan.deckCount}
+                            <div className="flex items-center justify-between border-b border-[#2B303C] pb-2">
+                              <span className="font-display text-sm font-bold text-[#8EB0EC]">
+                                Meja Pokajan · Sisa Dek {state.pokajan.deckCount}
                               </span>
-                              <span className="font-mono text-xs font-bold text-[#FFC83B]">
-                                BONUS: {state.pokajan.bonusCharacter.name}
+                              <span className="text-xs font-bold text-[#CFA861]">
+                                Bonus: {state.pokajan.bonusCharacter.name}
                               </span>
                             </div>
                             <div className="grid gap-2.5 sm:grid-cols-2">
                               {state.pokajan.seats.map((seat, sIdx) => (
                                 <div
                                   key={seat.seatId}
-                                  className={`rounded-sm border p-3 ${
+                                  className={`rounded-lg border p-3 ${
                                     state.pokajan?.activeSeatIndex === sIdx
-                                      ? "border-[#2979FF] bg-[#131C2E]"
-                                      : "border-[#283248] bg-[#13161F]"
+                                      ? "border-[#5682D4] bg-[#1F232C]"
+                                      : "border-[#2B303C] bg-[#181B22]"
                                   }`}
                                 >
                                   <div className="flex items-center justify-between text-xs font-bold">
-                                    <span className="text-[#F2F5FA]">{seat.nickname}</span>
-                                    <span className="font-mono text-[#FFC83B]">{seat.coins} KOIN</span>
+                                    <span className="text-[#ECEAE4]">{seat.nickname}</span>
+                                    <span className="tabular-nums text-[#CFA861]">{seat.coins} Koin</span>
                                   </div>
-                                  <p className="mt-1 font-mono text-[11px] text-[#9BA7C2]">
+                                  <p className="mt-1 text-[11px] text-[#949BA8]">
                                     Tangan: {seat.handCount} kartu · Buangan: {seat.discards.length}
                                   </p>
                                 </div>
@@ -1833,36 +1831,36 @@ export default function LiveRoomClient({
                               )}
                             </div>
 
-                            <div className="mx-auto w-full max-w-lg rounded-sm border border-[#2979FF]/45 bg-[#0B0C10]/92 px-4 py-3.5 text-center">
-                              <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-                                BROADCAST INTERROGATION // PERTANYAAN AKTIF
+                            <div className="mx-auto w-full max-w-lg rounded-xl border border-[#2B303C] bg-[#111318] px-4 py-3.5 text-center">
+                              <p className="text-[11px] font-semibold text-[#8EB0EC]">
+                                Pertanyaan Aktif
                               </p>
                               {latestQuestion ? (
                                 <>
-                                  <p className="mt-1 text-sm font-bold text-[#F2F5FA]">
+                                  <p className="mt-1 text-sm font-bold text-[#ECEAE4]">
                                     {latestQuestion.senderName}: &ldquo;
                                     {latestQuestion.body}&rdquo;
                                   </p>
-                                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5 font-mono text-[11px] font-extrabold tabular-nums">
-                                    <span className="rounded-sm bg-[#18E299]/16 px-2.5 py-0.5 text-[#18E299] ring-1 ring-[#18E299]/40">
-                                      YA · {countVotes(latestQuestion.votes, "Ya")}
+                                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5 text-[11px] font-bold tabular-nums">
+                                    <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[#8EB0EC]">
+                                      Ya · {countVotes(latestQuestion.votes, "Ya")}
                                     </span>
-                                    <span className="rounded-sm bg-[#FFC83B]/16 px-2.5 py-0.5 text-[#FFC83B] ring-1 ring-[#FFC83B]/40">
-                                      DEKAT ·{" "}
+                                    <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[#CFA861]">
+                                      Dekat ·{" "}
                                       {countVotes(latestQuestion.votes, "Mendekati")}
                                     </span>
-                                    <span className="rounded-sm bg-[#FF3355]/16 px-2.5 py-0.5 text-[#FF5C77] ring-1 ring-[#FF3355]/40">
-                                      TIDAK ·{" "}
+                                    <span className="rounded-md border border-[#6E3843] bg-[#331F25] px-2.5 py-0.5 text-[#E68A95]">
+                                      Tidak ·{" "}
                                       {countVotes(latestQuestion.votes, "Tidak")}
                                     </span>
-                                    <span className="rounded-sm bg-[#191E2B] px-2.5 py-0.5 text-[#9BA7C2] ring-1 ring-[#283248]">
+                                    <span className="rounded-md border border-[#2B303C] bg-[#1F232C] px-2.5 py-0.5 text-[#949BA8]">
                                       ? ·{" "}
                                       {countVotes(latestQuestion.votes, "Tidak Tahu")}
                                     </span>
                                   </div>
                                 </>
                               ) : (
-                                <p className="mt-1 text-xs text-[#9BA7C2]">
+                                <p className="mt-1 text-xs text-[#949BA8]">
                                   Menunggu pertanyaan pertama diajukan di meja...
                                 </p>
                               )}
@@ -1872,25 +1870,25 @@ export default function LiveRoomClient({
                       </div>
                     </div>
 
-                    <aside className="flex flex-col border-t border-[#283248] bg-[#0B0C10]/85 p-4 lg:col-span-4 lg:h-[520px] lg:border-l lg:border-t-0">
-                      <p className="mb-3 font-mono text-xs font-extrabold uppercase tracking-widest text-[#68A3FF]">
-                        LIVE DEDUCTION FEED
+                    <aside className="flex flex-col border-t border-[#2B303C] bg-[#111318] p-4 lg:col-span-4 lg:h-[520px] lg:border-l lg:border-t-0">
+                      <p className="mb-3 text-xs font-bold text-[#8EB0EC]">
+                        Log Tanya-Jawab
                       </p>
                       <ul className="flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
                         {messages.length === 0 ? (
-                          <li className="rounded-sm border border-[#242D40] bg-[#13161F] p-3 text-[#9BA7C2]">
+                          <li className="rounded-lg border border-[#2B303C] bg-[#181B22] p-3 text-[#949BA8]">
                             Belum ada log tanya-jawab.
                           </li>
                         ) : (
                           messages.map((m) => (
                             <li
                               key={m.id}
-                              className="rounded-sm border border-[#242D40] bg-[#13161F] p-2.5"
+                              className="rounded-lg border border-[#2B303C] bg-[#181B22] p-2.5"
                             >
-                              <p className="font-mono text-[11px] font-bold text-[#68A3FF]">
+                              <p className="text-[11px] font-bold text-[#8EB0EC]">
                                 {m.senderName}
                               </p>
-                              <p className="mt-0.5 text-[#F2F5FA]">{m.body}</p>
+                              <p className="mt-0.5 text-[#ECEAE4]">{m.body}</p>
                             </li>
                           ))
                         )}
@@ -1900,34 +1898,34 @@ export default function LiveRoomClient({
                 </article>
               </section>
             ) : (
-              <section className="hud-panel rounded-sm p-6">
+              <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
                 {activeGameMode === "impostor" || activeGameMode === "trivia" ? (
                   <PartyFinishedSummary
                     impostor={activeGameMode === "impostor" ? state.impostor : null}
                     trivia={activeGameMode === "trivia" ? state.trivia : null}
                   />
                 ) : null}
-                <h2 className="font-display text-xl uppercase tracking-wide text-[#18E299]">
-                  MATCH FINAL // SEMUA IDENTITAS TERBUKA
+                <h2 className="font-display text-xl font-bold text-[#8EB0EC]">
+                  Hasil Akhir · Semua Identitas Terbuka
                 </h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {players.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-sm border border-[#283248] bg-[#0B0C10] p-4"
+                      className="rounded-lg border border-[#2B303C] bg-[#111318] p-4"
                     >
-                      <p className="font-mono text-xs font-bold text-[#FFC83B]">
+                      <p className="text-xs font-bold text-[#CFA861]">
                         {p.nickname}
                         {p.finishedRank
-                          ? ` // #${p.finishedRank}`
+                          ? ` · #${p.finishedRank}`
                           : p.livesRemaining < 0
-                            ? " // FORFEIT"
+                            ? " · Menyerah"
                             : ""}
                       </p>
-                      <p className="mt-1 font-display text-lg uppercase text-[#F2F5FA]">
+                      <p className="mt-1 font-display text-lg font-bold text-[#ECEAE4]">
                         {p.character?.name ?? "-"}
                       </p>
-                      <p className="text-xs text-[#9BA7C2]">
+                      <p className="text-xs text-[#949BA8]">
                         {p.character
                           ? `${p.character.mediaType} · ${p.character.origin}`
                           : ""}
@@ -1940,28 +1938,28 @@ export default function LiveRoomClient({
           </div>
         ) : state && !state.joined ? (
           /* JOIN GATE */
-          <div className="hud-panel esports-chamfer mx-auto max-w-md p-6 sm:p-8">
-            <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#68A3FF]">
-              ARENA ACCESS // LOBBY CHECK-IN
+          <div className="mx-auto max-w-md rounded-xl border border-[#2B303C] bg-[#181B22] p-6 sm:p-8">
+            <p className="text-xs font-semibold text-[#8EB0EC]">
+              Masuk Room
             </p>
-            <h1 className="mt-1 font-display text-3xl uppercase tracking-wide text-[#F2F5FA]">
-              Gabung Room <span className="text-[#FFC83B]">{normalizedCode}</span>
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#ECEAE4]">
+              Gabung Room <span className="text-[#CFA861]">{normalizedCode}</span>
             </h1>
-            <p className="mt-1.5 font-mono text-xs text-[#9BA7C2]">
-              STATUS: <strong className="text-[#F2F5FA]">{state.room.status}</strong> ·{" "}
-              {state.room.playerCount ?? 0}/8 SLOT
+            <p className="mt-1.5 text-xs tabular-nums text-[#949BA8]">
+              Status: <strong className="text-[#ECEAE4]">{state.room.status}</strong> ·{" "}
+              {state.room.playerCount ?? 0}/8 slot
             </p>
 
             {state.canReconnectDiscord ? (
-              <div className="mt-5 rounded-sm border border-[#18E299]/45 bg-[#18E299]/12 p-4">
-                <p className="font-mono text-xs font-extrabold uppercase text-[#18E299]">
-                  SLOT DISCORD-MU MASIH AKTIF DI ROOM INI
+              <div className="mt-5 rounded-lg border border-[#3D67B5] bg-[#1F232C] p-4">
+                <p className="text-xs font-bold text-[#8EB0EC]">
+                  Slot Discord-mu masih aktif di room ini
                 </p>
-                <p className="mt-1 text-xs text-[#9BA7C2]">
+                <p className="mt-1 text-xs text-[#ECEAE4]">
                   Klik tombol di bawah untuk mengambil alih kembali kursimu.
                 </p>
                 {actionError ? (
-                  <p role="alert" className="mt-2 text-xs font-bold text-[#FF5C77]">
+                  <p role="alert" className="mt-2 text-xs font-semibold text-[#E68A95]">
                     {actionError}
                   </p>
                 ) : null}
@@ -1969,9 +1967,9 @@ export default function LiveRoomClient({
                   type="button"
                   disabled={actionBusy}
                   onClick={handleReconnectDiscord}
-                  className="esports-chamfer-sm mt-3 min-h-[46px] w-full bg-[#18E299] px-5 font-mono text-xs font-black uppercase tracking-wider text-[#071510] transition-colors hover:bg-[#34F0AC] disabled:opacity-60"
+                  className="mt-3 min-h-[46px] w-full rounded-lg bg-[#3D67B5] px-5 text-xs font-bold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-60"
                 >
-                  {actionBusy ? "MENYAMBUNG..." : "SAMBUNG KEMBALI"}
+                  {actionBusy ? "Menyambung..." : "Sambung Kembali"}
                 </button>
               </div>
             ) : null}
@@ -1980,9 +1978,9 @@ export default function LiveRoomClient({
               <div>
                 <label
                   htmlFor="live-join-name"
-                  className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]"
+                  className="block text-xs font-semibold text-[#B8BDC8]"
                 >
-                  Callsign / Nama Panggilan
+                  Nama Panggilan
                 </label>
                 <input
                   id="live-join-name"
@@ -1990,13 +1988,13 @@ export default function LiveRoomClient({
                   maxLength={20}
                   value={joinNickname}
                   onChange={(e) => setJoinNickname(e.target.value)}
-                  placeholder="Ketik callsign kamu"
-                  className="mt-1.5 min-h-[46px] w-full rounded-sm border border-[#283248] bg-[#0B0C10] px-4 text-sm font-semibold text-[#F2F5FA] focus:border-[#2979FF] focus:outline-none"
+                  placeholder="Ketik nama kamu"
+                  className="mt-1.5 min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
               </div>
 
               <fieldset>
-                <legend className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                <legend className="text-xs font-semibold text-[#B8BDC8]">
                   Divisi Fakultas
                 </legend>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -2006,10 +2004,10 @@ export default function LiveRoomClient({
                       type="button"
                       onClick={() => setJoinSigil(s.id)}
                       aria-pressed={joinSigil === s.id}
-                      className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-sm border px-3 text-xs font-bold transition-colors ${
+                      className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                         joinSigil === s.id
-                          ? "border-[#2979FF] bg-[#2979FF] text-white"
-                          : "border-[#283248] bg-[#0B0C10] text-[#9BA7C2] hover:border-[#2979FF]/50 hover:text-[#F2F5FA]"
+                          ? "border-[#3D67B5] bg-[#3D67B5] text-white"
+                          : "border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
                       }`}
                     >
                       <span>{s.kanji}</span>
@@ -2020,7 +2018,7 @@ export default function LiveRoomClient({
               </fieldset>
 
               {actionError ? (
-                <p role="alert" className="text-xs font-bold text-[#FF5C77]">
+                <p role="alert" className="text-xs font-semibold text-[#E68A95]">
                   {actionError}
                 </p>
               ) : null}
@@ -2028,15 +2026,15 @@ export default function LiveRoomClient({
               <button
                 type="submit"
                 disabled={actionBusy}
-                className="esports-chamfer-sm min-h-[48px] w-full bg-[#2979FF] px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#448AFF] disabled:opacity-60"
+                className="min-h-[48px] w-full rounded-lg bg-[#3D67B5] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-60"
               >
-                {actionBusy ? "MASUK..." : "MASUK KE ARENA"}
+                {actionBusy ? "Masuk..." : "Masuk ke Room"}
               </button>
 
               <button
                 type="button"
                 onClick={() => setSpectating(true)}
-                className="esports-chamfer-sm min-h-[44px] w-full border border-[#FF3355]/45 bg-[#FF3355]/12 px-6 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white"
+                className="min-h-[44px] w-full rounded-lg border border-[#6E3843] bg-[#331F25] px-6 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
               >
                 Tonton Sebagai Spectator
               </button>
@@ -2047,29 +2045,29 @@ export default function LiveRoomClient({
             {actionError ? (
               <p
                 role="alert"
-                className="rounded-2xl bg-[#F47C87]/16 px-4 py-2.5 text-xs font-bold text-[#F47C87]"
+                className="rounded-xl border border-[#6E3843] bg-[#331F25] px-4 py-2.5 text-xs font-semibold text-[#E68A95]"
               >
                 {actionError}
               </p>
             ) : null}
 
-            {/* ==================== LIVE LOBBY (BANNER PENNANT PARTY CARDS + HERALDIC READY CREST) ==================== */}
+            {/* ==================== LIVE LOBBY (BANNER PENNANT PARTY CARDS) ==================== */}
             {state.room.status === "LOBBY" ? (
               <section className="space-y-5">
-                {/* Slim Room Phase Header (Tema 1 V2) */}
+                {/* Slim Room Phase Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Link
                       href="/"
                       aria-label="Kembali ke Beranda"
                       title="Kembali ke Beranda"
-                      className="esports-chamfer-sm flex h-10 w-10 items-center justify-center border border-[#2B354B] bg-[#13161F] text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:text-white"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
                     >
                       <ChevronLeftIcon className="h-4 w-4" />
                     </Link>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h1 className="font-display text-lg uppercase tracking-wider text-[#F4F6FA]">
+                        <h1 className="font-display text-lg font-bold tracking-tight text-[#ECEAE4]">
                           Room {normalizedCode}
                         </h1>
                         <button
@@ -2085,7 +2083,7 @@ export default function LiveRoomClient({
                               ? "Link tersalin"
                               : "Salin link undangan"
                           }
-                          className="esports-chamfer-sm flex h-8 w-8 items-center justify-center border border-[#283248] bg-[#13161F] text-[#18E299] transition-colors hover:border-[#18E299] hover:bg-[#18E299] hover:text-[#071510]"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
                         >
                           {copiedLink ? (
                             <CheckSealIcon className="h-3.5 w-3.5" />
@@ -2094,20 +2092,20 @@ export default function LiveRoomClient({
                           )}
                         </button>
                       </div>
-                      <p className="font-mono text-xs text-[#9BA7C2]">
-                        {players.length} / 8 UNIT IN SQUAD
+                      <p className="text-xs tabular-nums text-[#949BA8]">
+                        {players.length} / 8 pemain di room
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider">
-                    <span className="esports-chamfer-sm bg-[#2979FF] px-3 py-1 text-white">
-                      01 // Lobby
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <span className="rounded-md bg-[#3D67B5] px-3 py-1 text-white">
+                      1. Lobby
                     </span>
-                    <span className="text-[#283248]">/</span>
-                    <span className="text-[#9BA7C2]">02 // Mappool</span>
-                    <span className="text-[#283248]">/</span>
-                    <span className="text-[#9BA7C2]">03 // Arena</span>
+                    <span className="text-[#4A5366]">/</span>
+                    <span className="text-[#949BA8]">2. Mappool</span>
+                    <span className="text-[#4A5366]">/</span>
+                    <span className="text-[#949BA8]">3. Meja</span>
                   </div>
                 </div>
 
@@ -2123,27 +2121,21 @@ export default function LiveRoomClient({
                         HOUSE_SIGILS.findIndex((s) => s.id === sig.id) %
                           PROFILE_BANNERS.length
                       ];
-                    const accent = p.accentColor || "#18E299";
+                    const accent = p.accentColor || "#5682D4";
                     const frameBg = p.isHost
-                      ? "bg-gradient-to-b from-[#FFC83B] via-[#FFC83B]/70 to-[#FFC83B]/35"
+                      ? "bg-[#CFA861]"
                       : p.isReady
-                        ? "bg-gradient-to-b from-[#18E299]/80 via-[#18E299]/35 to-[#283248]"
-                        : "bg-[#283248]";
-                    const dropGlow = p.isHost
-                      ? "drop-shadow-[0_14px_24px_rgba(255,200,59,0.16)]"
-                      : "drop-shadow-[0_14px_24px_rgba(0,0,0,0.5)]";
+                        ? "bg-[#3D67B5]"
+                        : "bg-[#2B303C]";
 
                     return (
-                      <div
-                        key={p.id}
-                        className={`party-card-shell hover-zone ${dropGlow}`}
-                      >
+                      <div key={p.id} className="party-card-shell hover-zone">
                         <div
                           className={`shape-pennant ${frameBg} h-[306px] p-[2px] sm:h-[330px]`}
                         >
                           <article
                             style={{ background: presetBanner.background }}
-                            className="shape-pennant relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#0D1018]"
+                            className="shape-pennant relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#181B22]"
                           >
                             {/* Reused Player Profile Banner */}
                             {p.bannerImageUrl ? (
@@ -2153,19 +2145,19 @@ export default function LiveRoomClient({
                                 width={260}
                                 height={340}
                                 referrerPolicy="no-referrer"
-                                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
+                                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
                               />
                             ) : (
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[112px] text-white/[0.08]"
+                                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[112px] text-white/[0.06]"
                               >
                                 {sig.kanji}
                               </span>
                             )}
                             <div
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0C10] via-[#0B0C10]/50 to-black/40"
+                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111318] via-[#111318]/50 to-transparent"
                             />
 
                             {/* Top Row: Online dot + Host badge / Wins + Hover-only Kick */}
@@ -2179,21 +2171,21 @@ export default function LiveRoomClient({
                                   }
                                   className={`h-2 w-2 shrink-0 rounded-full ${
                                     p.isOnline !== false
-                                      ? "bg-[#18E299] shadow-[0_0_8px_rgba(24,226,153,0.75)]"
-                                      : "bg-[#FFC83B]/75"
+                                      ? "bg-[#3D67B5]"
+                                      : "bg-[#CFA861]"
                                   }`}
                                 />
                                 {p.isHost ? (
-                                  <span className="rounded-sm bg-[#FFC83B] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#0B0C10]">
+                                  <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
                                     Host
                                   </span>
                                 ) : (
-                                  <span className="font-mono text-[10px] font-bold tabular-nums text-[#C8D3EA]">
+                                  <span className="text-[10px] font-semibold tabular-nums text-[#B8BDC8]">
                                     {p.isOnline === false
                                       ? "AFK"
                                       : p.hasDiscord
-                                        ? `${p.wins ?? 0} WIN`
-                                        : "GUEST"}
+                                        ? `${p.wins ?? 0} menang`
+                                        : "Tamu"}
                                   </span>
                                 )}
                               </div>
@@ -2209,7 +2201,7 @@ export default function LiveRoomClient({
                                   }
                                   title={`Kick ${p.nickname}`}
                                   aria-label={`Kick ${p.nickname}`}
-                                  className="hover-reveal flex h-7 w-7 items-center justify-center rounded-sm border border-[#FF3355]/45 bg-[#0B0C10]/85 text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white"
+                                  className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
                                 >
                                   <CrossSealIcon className="h-3.5 w-3.5" />
                                 </button>
@@ -2227,7 +2219,7 @@ export default function LiveRoomClient({
                                   rel="noreferrer"
                                   title={`Lihat profil ${p.nickname}`}
                                   style={{ color: accent }}
-                                  className="esports-chamfer-sm flex h-[72px] w-[72px] items-center justify-center overflow-hidden border border-[#2D3852] bg-[#13161F]/95 font-display text-2xl shadow-2xl transition-transform duration-200 hover:scale-105 hover:border-[#2979FF]"
+                                  className="flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-xl border border-[#2B303C] bg-[#111318] font-display text-2xl font-bold transition-colors hover:border-[#5682D4]"
                                 >
                                   {p.avatarImageUrl ? (
                                     <img
@@ -2245,7 +2237,7 @@ export default function LiveRoomClient({
                               ) : (
                                 <span
                                   style={{ color: accent }}
-                                  className="esports-chamfer-sm flex h-[72px] w-[72px] items-center justify-center overflow-hidden border border-[#2D3852] bg-[#13161F]/95 font-display text-2xl shadow-2xl"
+                                  className="flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-xl border border-[#2B303C] bg-[#111318] font-display text-2xl font-bold"
                                 >
                                   {p.avatarImageUrl ? (
                                     <img
@@ -2262,21 +2254,15 @@ export default function LiveRoomClient({
                                 </span>
                               )}
 
-                              <h2 className="mt-3 w-full truncate font-display text-base uppercase tracking-wide text-[#F4F6FA]">
+                              <h2 className="mt-3 w-full truncate font-display text-base font-bold text-[#ECEAE4]">
                                 {p.nickname}
                               </h2>
                               {p.grantedTitle ? (
-                                <span
-                                  style={{
-                                    backgroundColor: accent,
-                                    color: "#071510",
-                                  }}
-                                  className="mt-1 rounded-sm px-2.5 py-0.5 font-mono text-[10px] font-black uppercase"
-                                >
+                                <span className="mt-1 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
                                   {p.grantedTitle}
                                 </span>
                               ) : (
-                                <span className="mt-1 rounded-sm border border-[#283248] bg-[#13161F]/90 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#C8D3EA]">
+                                <span className="mt-1 rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
                                   {sig.shortLabel}
                                 </span>
                               )}
@@ -2286,8 +2272,8 @@ export default function LiveRoomClient({
                             <div className="relative z-10 px-2.5 pb-2 pt-1">
                               {p.isMe ? (
                                 <div
-                                  className={`pennant-crest p-[1.5px] transition hover:brightness-110 ${
-                                    p.isReady ? "bg-[#18E299]" : "bg-[#2D3852]"
+                                  className={`pennant-crest p-[1.5px] transition hover:brightness-105 ${
+                                    p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
                                   }`}
                                 >
                                   <button
@@ -2295,39 +2281,35 @@ export default function LiveRoomClient({
                                     onClick={() =>
                                       runAction({ type: "toggle_ready" })
                                     }
-                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center pt-2.5 font-mono text-xs font-black uppercase tracking-[0.14em] transition-colors ${
+                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center pt-2.5 text-xs font-bold tracking-wider transition-colors ${
                                       p.isReady
-                                        ? "bg-[#18E299] text-[#071510]"
-                                        : "bg-[#13161F] text-[#F4F6FA] hover:bg-[#192136]"
+                                        ? "bg-[#3D67B5] text-white"
+                                        : "bg-[#181B22] text-[#ECEAE4] hover:bg-[#1F232C]"
                                     }`}
                                   >
-                                    {p.isReady ? "READY" : "NOT READY"}
+                                    {p.isReady ? "SIAP" : "BELUM SIAP"}
                                   </button>
                                 </div>
                               ) : (
                                 <div
                                   className={`pennant-crest p-[1.5px] ${
-                                    p.isReady
-                                      ? "bg-[#18E299]/55"
-                                      : "bg-[#283248]"
+                                    p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
                                   }`}
                                 >
                                   <div
-                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center gap-1.5 pt-2.5 font-mono text-[11px] font-black uppercase tracking-[0.12em] ${
+                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center gap-1.5 pt-2.5 text-[11px] font-bold tracking-wider ${
                                       p.isReady
-                                        ? "bg-[#0B221D] text-[#18E299]"
-                                        : "bg-[#0D1018]/95 text-[#9BA7C2]"
+                                        ? "bg-[#1F232C] text-[#8EB0EC]"
+                                        : "bg-[#111318] text-[#949BA8]"
                                     }`}
                                   >
                                     <span
                                       className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                                        p.isReady
-                                          ? "bg-[#18E299]"
-                                          : "bg-[#4A556E]"
+                                        p.isReady ? "bg-[#3D67B5]" : "bg-[#4A5366]"
                                       }`}
                                     />
                                     <span>
-                                      {p.isReady ? "READY" : "NOT READY"}
+                                      {p.isReady ? "SIAP" : "BELUM SIAP"}
                                     </span>
                                   </div>
                                 </div>
@@ -2342,20 +2324,20 @@ export default function LiveRoomClient({
                   {/* Empty Pennant Invite Slot (while < 8 players) */}
                   {players.length < 8 ? (
                     <div className="party-card-shell">
-                      <div className="shape-pennant h-[306px] bg-[#283248] p-[2px] transition-colors hover:bg-[#2979FF] sm:h-[330px]">
+                      <div className="shape-pennant h-[306px] bg-[#2B303C] p-[2px] transition-colors hover:bg-[#5682D4] sm:h-[330px]">
                         <button
                           type="button"
                           onClick={handleCopyInvite}
-                          className="shape-pennant group flex h-full w-full flex-col items-center justify-center gap-3 bg-[#13161F] p-4 pb-10 text-center transition-colors hover:bg-[#171E2E]"
+                          className="shape-pennant group flex h-full w-full flex-col items-center justify-center gap-3 bg-[#181B22] p-4 pb-10 text-center transition-colors hover:bg-[#1F232C]"
                         >
-                          <span className="esports-chamfer-sm flex h-12 w-12 items-center justify-center border border-[#2D3852] bg-[#0D1018] text-[#9BA7C2] transition-colors group-hover:border-[#2979FF] group-hover:bg-[#2979FF] group-hover:text-white">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
                             <PlusInviteIcon className="h-5 w-5" />
                           </span>
                           <div>
-                            <p className="font-display text-sm uppercase tracking-wider text-[#F4F6FA]">
+                            <p className="font-display text-sm font-bold text-[#ECEAE4]">
                               {copiedLink ? "Link Tersalin" : "Undang Teman"}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-[#9BA7C2]">
+                            <p className="mt-0.5 text-[11px] text-[#949BA8]">
                               Klik untuk salin link
                             </p>
                           </div>
@@ -2365,20 +2347,20 @@ export default function LiveRoomClient({
                   ) : null}
                 </div>
 
-                {/* Horizontal Bottom Command Dock (Rule Toggles + Start CTA - Tema 1 V2) */}
-                <div className="hud-panel esports-chamfer-sm flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+                {/* Horizontal Bottom Command Dock */}
+                <div className="flex flex-col gap-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:flex-row lg:items-center lg:justify-between">
                   {state.isHost ? (
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                       {settings.tournamentId ? (
-                        <span className="esports-chamfer-sm inline-flex items-center border border-[#FFC83B]/45 bg-[#FFC83B]/14 px-3 py-1.5 font-mono text-xs font-extrabold text-[#FFC83B]">
-                          MATCH TURNAMEN // {settings.tournamentThemeLabel ?? "UTAMA"}
+                        <span className="inline-flex items-center rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3 py-1.5 text-xs font-semibold text-[#CFA861]">
+                          Match Turnamen · {settings.tournamentThemeLabel ?? "Utama"}
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                          <span className="text-xs font-semibold text-[#949BA8]">
                             Mode
                           </span>
-                          <div className="inline-flex flex-wrap border border-[#283248] bg-[#0B0C10] p-1">
+                          <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                             {(
                               [
                                 { id: "classic" as const, label: "Klasik" },
@@ -2396,10 +2378,10 @@ export default function LiveRoomClient({
                                 onClick={() =>
                                   updateDraftSettings({ gameMode: mOpt.id })
                                 }
-                                className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                   draftSettings.gameMode === mOpt.id
-                                    ? "bg-[#FFC83B] font-black text-[#0B0C10]"
-                                    : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                    ? "bg-[#CFA861] text-[#121318]"
+                                    : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
                                 {mOpt.label}
@@ -2411,10 +2393,10 @@ export default function LiveRoomClient({
                       {!settings.tournamentId &&
                       draftSettings.gameMode === "pokajan" ? (
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                          <span className="text-[11px] font-semibold text-[#949BA8]">
                             Dek Series
                           </span>
-                          <div className="inline-flex flex-wrap border border-[#283248] bg-[#0B0C10] p-1">
+                          <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                             {POKAJAN_SERIES_PRESETS.map((pr) => (
                               <button
                                 key={pr.id}
@@ -2423,10 +2405,10 @@ export default function LiveRoomClient({
                                 onClick={() =>
                                   updateDraftSettings({ pokajanPresetId: pr.id })
                                 }
-                                className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                   draftSettings.pokajanPresetId === pr.id
-                                    ? "bg-[#18E299] font-black text-[#071510]"
-                                    : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                    ? "bg-[#3D67B5] text-white"
+                                    : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
                                 {pr.label}
@@ -2436,20 +2418,20 @@ export default function LiveRoomClient({
                         </div>
                       ) : null}
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Ritme
                         </span>
-                        <div className="inline-flex border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           {(["turn-based", "free-flow"] as const).map((r) => (
                             <button
                               key={r}
                               type="button"
                               aria-pressed={draftSettings.rhythm === r}
                               onClick={() => updateDraftSettings({ rhythm: r })}
-                              className={`min-h-[34px] rounded-sm px-3 font-mono text-xs transition-colors ${
+                              className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
                                 draftSettings.rhythm === r
-                                  ? "bg-[#2979FF] font-black text-white"
-                                  : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                  ? "bg-[#3D67B5] text-white"
+                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
                               {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
@@ -2459,10 +2441,10 @@ export default function LiveRoomClient({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Nyawa
                         </span>
-                        <div className="inline-flex border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           {[
                             { val: 1, label: "1" },
                             { val: 3, label: "3" },
@@ -2476,10 +2458,10 @@ export default function LiveRoomClient({
                               onClick={() =>
                                 updateDraftSettings({ maxLives: opt.val })
                               }
-                              className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                 draftSettings.maxLives === opt.val
-                                  ? "bg-[#2979FF] font-black text-white"
-                                  : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                  ? "bg-[#3D67B5] text-white"
+                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
                               {opt.label}
@@ -2489,10 +2471,10 @@ export default function LiveRoomClient({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Waktu
                         </span>
-                        <div className="inline-flex border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           {[
                             { val: 120, label: "2 mnt" },
                             { val: 150, label: "2.5 mnt" },
@@ -2505,10 +2487,10 @@ export default function LiveRoomClient({
                               onClick={() =>
                                 updateDraftSettings({ turnTimer: opt.val })
                               }
-                              className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                 draftSettings.turnTimer === opt.val
-                                  ? "bg-[#2979FF] font-black text-white"
-                                  : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                  ? "bg-[#3D67B5] text-white"
+                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
                               {opt.label}
@@ -2518,10 +2500,10 @@ export default function LiveRoomClient({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Paket
                         </span>
-                        <div className="inline-flex flex-wrap border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           <button
                             type="button"
                             aria-pressed={
@@ -2530,10 +2512,10 @@ export default function LiveRoomClient({
                             onClick={() =>
                               updateDraftSettings({ allowedCategories: [] })
                             }
-                            className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                            className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                               draftSettings.allowedCategories.length === 0
-                                ? "bg-[#18E299] font-black text-[#071510]"
-                                : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                ? "bg-[#3D67B5] text-white"
+                                : "text-[#949BA8] hover:text-[#ECEAE4]"
                             }`}
                           >
                             Semua
@@ -2553,10 +2535,10 @@ export default function LiveRoomClient({
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => toggleDraftCategory(cat.id)}
-                                className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                   active
-                                    ? "bg-[#18E299] font-black text-[#071510]"
-                                    : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                    ? "bg-[#3D67B5] text-white"
+                                    : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
                                 {cat.label}
@@ -2567,10 +2549,10 @@ export default function LiveRoomClient({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Taboo
                         </span>
-                        <div className="inline-flex border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           {[
                             { val: false, label: "Off" },
                             { val: true, label: "Aktif" },
@@ -2582,12 +2564,12 @@ export default function LiveRoomClient({
                               onClick={() =>
                                 updateDraftSettings({ tabooMode: opt.val })
                               }
-                              className={`min-h-[34px] rounded-sm px-2.5 font-mono text-xs transition-colors ${
+                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
                                 draftSettings.tabooMode === opt.val
                                   ? opt.val
-                                    ? "bg-[#FF3355] font-black text-white"
-                                    : "bg-[#FFC83B] font-black text-[#0B0C10]"
-                                  : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                    ? "bg-[#D96B78] text-[#1A0D10]"
+                                    : "bg-[#CFA861] text-[#121318]"
+                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
                               {opt.label}
@@ -2599,12 +2581,12 @@ export default function LiveRoomClient({
                       <button
                         type="button"
                         onClick={() => setCustomPackOpen(true)}
-                        className={`esports-chamfer-sm inline-flex min-h-[40px] items-center gap-1.5 border px-3.5 font-mono text-xs font-bold uppercase transition-colors ${
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                           draftSettings.allowedCharacterIds.length >= 12
-                            ? "border-[#18E299]/50 bg-[#18E299]/16 text-[#18E299] hover:bg-[#18E299] hover:text-[#071510]"
+                            ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC] hover:bg-[#3D67B5] hover:text-white"
                             : draftSettings.allowedCharacterIds.length > 0
-                              ? "border-[#FFC83B]/50 bg-[#FFC83B]/14 text-[#FFC83B]"
-                              : "border-[#2B354B] bg-[#0B0C10] text-[#9BA7C2] hover:border-[#2979FF] hover:text-[#F4F6FA]"
+                              ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                              : "border-[#2B303C] bg-[#111318] text-[#949BA8] hover:border-[#5682D4] hover:text-[#ECEAE4]"
                         }`}
                       >
                         <span>
@@ -2615,10 +2597,10 @@ export default function LiveRoomClient({
                       </button>
 
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
                           Selesai
                         </span>
-                        <div className="inline-flex border border-[#283248] bg-[#0B0C10] p-1">
+                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                           {[
                             { id: "first-winner" as const, label: "Juara 1" },
                             {
@@ -2635,10 +2617,10 @@ export default function LiveRoomClient({
                               onClick={() =>
                                 updateDraftSettings({ partyFinish: opt.id })
                               }
-                              className={`min-h-[34px] rounded-sm px-3 font-mono text-xs transition-colors ${
+                              className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
                                 draftSettings.partyFinish === opt.id
-                                  ? "bg-[#18E299] font-black text-[#071510]"
-                                  : "font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                  ? "bg-[#3D67B5] text-white"
+                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
                               {opt.label}
@@ -2648,8 +2630,8 @@ export default function LiveRoomClient({
                       </div>
                     </div>
                   ) : (
-                    <p className="font-mono text-xs text-[#C8D3EA]">
-                      Klik tombol <strong className="text-[#18E299]">READY</strong>{" "}
+                    <p className="text-xs text-[#B8BDC8]">
+                      Klik tombol <strong className="text-[#8EB0EC]">Siap</strong>{" "}
                       di kartumu, lalu tunggu Host memulai ronde.
                     </p>
                   )}
@@ -2670,7 +2652,7 @@ export default function LiveRoomClient({
                           settings: draftSettings,
                         })
                       }
-                      className="esports-chamfer-sm min-h-[46px] shrink-0 bg-[#FFC83B] px-7 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] shadow-lg transition-colors hover:bg-[#FFD866] disabled:opacity-45"
+                      className="min-h-[46px] shrink-0 rounded-lg bg-[#CFA861] px-7 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-45"
                     >
                       {draftSettings.gameMode === "pokajan"
                         ? players.length > 4
@@ -2699,17 +2681,17 @@ export default function LiveRoomClient({
               </section>
             ) : null}
 
-            {/* ==================== LIVE ASSIGNING (UNIFIED MAPPOOL SHEET + TEMA 1 V2 HUD) ==================== */}
+            {/* ==================== LIVE ASSIGNING (UNIFIED MAPPOOL SHEET) ==================== */}
             {state.room.status === "ASSIGNING" ? (
               <section>
                 {me.hasAssigned ? (
-                  <div className="hud-panel esports-chamfer mx-auto max-w-lg p-8 text-center">
-                    <h2 className="font-display text-2xl uppercase tracking-wider text-[#18E299]">
+                  <div className="mx-auto max-w-lg rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center">
+                    <h2 className="font-display text-2xl font-bold text-[#8EB0EC]">
                       {activeGameMode === "reverse" && !isMeResponder
                         ? "Menunggu Pemegang Kartu Rahasia"
                         : "Kartumu Sudah Disegel!"}
                     </h2>
-                    <p className="mt-2 text-sm text-[#9BA7C2]">
+                    <p className="mt-2 text-sm text-[#949BA8]">
                       {activeGameMode === "reverse" && !isMeResponder
                         ? `${responderPlayer?.nickname ?? "Pemegang Kartu"} sedang memilih 1 karakter rahasia untuk ditebak semua pemain.`
                         : `${players.filter((p) => p.hasAssigned).length}/${players.length} pemain sudah siap. Permainan segera dibuka otomatis.`}
@@ -2720,27 +2702,27 @@ export default function LiveRoomClient({
                           type="button"
                           disabled={actionBusy}
                           onClick={() => runAction({ type: "auto_assign_afk" })}
-                          className="esports-chamfer-sm min-h-[40px] border border-[#FFC83B]/45 bg-[#FFC83B]/12 px-4 font-mono text-xs font-extrabold uppercase text-[#FFC83B] transition-colors hover:bg-[#FFC83B] hover:text-[#0B0C10] disabled:opacity-45"
+                          className="min-h-[40px] rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-4 text-xs font-bold text-[#CFA861] transition-colors hover:bg-[#CFA861] hover:text-[#121318] disabled:opacity-45"
                         >
                           Auto-Assign Acak
                         </button>
                         {confirmAction === "cancel_game" ? (
-                          <div className="esports-chamfer-sm flex items-center gap-1.5 border border-[#FF3355]/50 bg-[#FF3355]/18 p-1 pl-3">
-                            <span className="font-mono text-[11px] font-bold text-[#FF5C77]">
+                          <div className="flex items-center gap-1.5 rounded-lg border border-[#6E3843] bg-[#331F25] p-1 pl-3">
+                            <span className="text-[11px] font-semibold text-[#E68A95]">
                               Batalkan ronde?
                             </span>
                             <button
                               type="button"
                               disabled={actionBusy}
                               onClick={handleCancelGame}
-                              className="min-h-[32px] rounded-sm bg-[#FF3355] px-3 font-mono text-[11px] font-extrabold uppercase text-white hover:bg-[#FF4D6A] disabled:opacity-50"
+                              className="min-h-[32px] rounded-md bg-[#D96B78] px-3 text-[11px] font-bold text-[#1A0D10] hover:bg-[#E68A95] disabled:opacity-50"
                             >
                               Ya
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmAction(null)}
-                              className="min-h-[32px] rounded-sm border border-[#2D3852] bg-[#13161F] px-2.5 font-mono text-[11px] font-bold text-[#F4F6FA] hover:border-[#2979FF]"
+                              className="min-h-[32px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#5682D4]"
                             >
                               Tidak
                             </button>
@@ -2750,7 +2732,7 @@ export default function LiveRoomClient({
                             type="button"
                             disabled={actionBusy}
                             onClick={() => setConfirmAction("cancel_game")}
-                            className="esports-chamfer-sm min-h-[40px] border border-[#FF3355]/45 bg-[#FF3355]/12 px-4 font-mono text-xs font-bold uppercase text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white disabled:opacity-45"
+                            className="min-h-[40px] rounded-lg border border-[#6E3843] bg-[#331F25] px-4 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#1A0D10] disabled:opacity-45"
                           >
                             Batalkan Game
                           </button>
@@ -2759,16 +2741,16 @@ export default function LiveRoomClient({
                     ) : null}
                   </div>
                 ) : activeGameMode === "draft" ? (
-                  <article className="hud-panel esports-chamfer overflow-hidden p-5 sm:p-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252D40] pb-4">
+                  <article className="overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2B303C] pb-4">
                       <div>
-                        <p className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#FFC83B]">
-                          Draft Battle // Anime &gt; VTuber &gt; Game &gt; Anime
+                        <p className="text-xs font-semibold text-[#CFA861]">
+                          Draft Battle · Anime &gt; VTuber &gt; Game &gt; Anime
                         </p>
-                        <h1 className="mt-1 font-display text-xl uppercase tracking-wide text-[#F4F6FA]">
+                        <h1 className="mt-1 font-display text-xl font-bold text-[#ECEAE4]">
                           Pilih 3 Karakter Terbaik dari 9 Kandidat ({draftBattlePickIds.length}/3)
                         </h1>
-                        <p className="mt-0.5 text-xs text-[#9BA7C2]">
+                        <p className="mt-0.5 text-xs text-[#949BA8]">
                           Kartu pertama menjadi Kapten untuk bonus Counter +6. Kumpulkan 3 kategori berbeda untuk Tri-Fakultas +12 atau series kembar untuk Ikatan Series +10.
                         </p>
                       </div>
@@ -2781,7 +2763,7 @@ export default function LiveRoomClient({
                             characterIds: draftBattlePickIds,
                           })
                         }
-                        className="esports-chamfer-sm min-h-[46px] bg-[#FFC83B] px-6 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] transition-colors hover:bg-[#FFD866] disabled:opacity-45"
+                        className="min-h-[46px] rounded-lg bg-[#CFA861] px-6 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-45"
                       >
                         {actionBusy ? "Mengunci Skuad..." : "Kunci 3 Kartu Draft"}
                       </button>
@@ -2799,7 +2781,7 @@ export default function LiveRoomClient({
                               onSelect={() => toggleDraftBattlePick(card.id)}
                             />
                             {isPicked ? (
-                              <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-sm bg-[#FFC83B] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#0B0C10]">
+                              <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
                                 {pickIdx === 0 ? "Kapten #1" : `Slot #${pickIdx + 1}`}
                               </span>
                             ) : null}
@@ -2809,28 +2791,28 @@ export default function LiveRoomClient({
                     </div>
                   </article>
                 ) : (
-                  <article className="hud-panel esports-chamfer overflow-hidden">
+                  <article className="overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]">
                     {/* Top Strip */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252D40] bg-[#0D1018]/90 px-5 py-4 sm:px-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2B303C] bg-[#111318] px-5 py-4 sm:px-7">
                       <div>
-                        <h1 className="font-display text-lg uppercase tracking-wider text-[#F4F6FA]">
+                        <h1 className="font-display text-lg font-bold text-[#ECEAE4]">
                           {activeGameMode === "reverse" ? (
                             <>
-                              Reverse Mode // Pilihkan 1 Kartu Rahasia untuk{" "}
-                              <span className="text-[#FFC83B]">Semua Penebak</span>
+                              Reverse Mode · Pilihkan 1 Kartu Rahasia untuk{" "}
+                              <span className="text-[#CFA861]">Semua Penebak</span>
                             </>
                           ) : (
                             <>
                               Pilihkan Kartu untuk{" "}
-                              <span className="text-[#FFC83B]">
+                              <span className="text-[#CFA861]">
                                 {assignTargetPlayer?.nickname ?? "Lawan"}
                               </span>
                             </>
                           )}
                         </h1>
-                        <p className="mt-0.5 font-mono text-xs text-[#9BA7C2]">
+                        <p className="mt-0.5 text-xs tabular-nums text-[#949BA8]">
                           {players.filter((p) => p.hasAssigned).length} /{" "}
-                          {players.length} UNIT LOCKED
+                          {players.length} pemain sudah menyegel
                         </p>
                       </div>
                       {state.isHost ? (
@@ -2841,27 +2823,27 @@ export default function LiveRoomClient({
                             onClick={() =>
                               runAction({ type: "auto_assign_afk" })
                             }
-                            className="esports-chamfer-sm min-h-[40px] border border-[#FFC83B]/45 bg-[#13161F] px-4 font-mono text-xs font-extrabold uppercase tracking-wider text-[#FFC83B] transition-colors hover:bg-[#FFC83B] hover:text-[#0B0C10] disabled:opacity-45"
+                            className="min-h-[40px] rounded-lg border border-[#5E4E2E] bg-[#181B22] px-4 text-xs font-bold text-[#CFA861] transition-colors hover:bg-[#CFA861] hover:text-[#121318] disabled:opacity-45"
                           >
                             Auto-Assign Acak
                           </button>
                           {confirmAction === "cancel_game" ? (
-                            <div className="esports-chamfer-sm flex items-center gap-1.5 border border-[#FF3355]/50 bg-[#FF3355]/18 p-1 pl-3">
-                              <span className="font-mono text-[11px] font-bold text-[#FF5C77]">
+                            <div className="flex items-center gap-1.5 rounded-lg border border-[#6E3843] bg-[#331F25] p-1 pl-3">
+                              <span className="text-[11px] font-semibold text-[#E68A95]">
                                 Batalkan ronde?
                               </span>
                               <button
                                 type="button"
                                 disabled={actionBusy}
                                 onClick={handleCancelGame}
-                                className="min-h-[32px] rounded-sm bg-[#FF3355] px-3 font-mono text-[11px] font-extrabold uppercase text-white hover:bg-[#FF4D6A] disabled:opacity-50"
+                                className="min-h-[32px] rounded-md bg-[#D96B78] px-3 text-[11px] font-bold text-[#1A0D10] hover:bg-[#E68A95] disabled:opacity-50"
                               >
                                 Ya
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmAction(null)}
-                                className="min-h-[32px] rounded-sm border border-[#2D3852] bg-[#13161F] px-2.5 font-mono text-[11px] font-bold text-[#F4F6FA] hover:border-[#2979FF]"
+                                className="min-h-[32px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#5682D4]"
                               >
                                 Tidak
                               </button>
@@ -2871,7 +2853,7 @@ export default function LiveRoomClient({
                               type="button"
                               disabled={actionBusy}
                               onClick={() => setConfirmAction("cancel_game")}
-                              className="esports-chamfer-sm min-h-[40px] border border-[#FF3355]/45 bg-[#FF3355]/12 px-4 font-mono text-xs font-bold uppercase text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white disabled:opacity-45"
+                              className="min-h-[40px] rounded-lg border border-[#6E3843] bg-[#331F25] px-4 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#1A0D10] disabled:opacity-45"
                             >
                               Batalkan Game
                             </button>
@@ -2882,12 +2864,12 @@ export default function LiveRoomClient({
 
                     {/* Attached 8/4 Body */}
                     <div className="grid lg:grid-cols-12">
-                      {/* Left 8 Cols: Wide Search + On-Demand Filter Drawer + 2-Col Mappool Grid */}
+                      {/* Left 8 Cols: Wide Search + On-Demand Filter Drawer + 2-Col Grid */}
                       <div className="space-y-3.5 p-5 sm:p-6 lg:col-span-8">
                         <div className="relative">
-                          <div className="flex items-center gap-2">
-                            <div className="esports-chamfer-sm flex flex-1 items-center gap-2 border border-[#2B354B] bg-[#0B0C10] px-3.5 focus-within:border-[#2979FF]">
-                              <SearchGlassIcon className="h-4 w-4 shrink-0 text-[#9BA7C2]" />
+                          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                            <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 focus-within:border-[#5682D4]">
+                              <SearchGlassIcon className="h-4 w-4 shrink-0 text-[#949BA8]" />
                               <label
                                 htmlFor="live-char-search"
                                 className="sr-only"
@@ -2900,7 +2882,7 @@ export default function LiveRoomClient({
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Cari nama karakter atau series..."
-                                className="min-h-[42px] w-full bg-transparent text-sm text-[#F4F6FA] placeholder:text-[#7A87A3] focus:outline-none"
+                                className="min-h-[42px] w-full bg-transparent text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:outline-none"
                               />
                             </div>
 
@@ -2909,7 +2891,7 @@ export default function LiveRoomClient({
                               disabled={randomPicking}
                               onClick={handleRandomPick}
                               title="Pilih karakter acak dari katalog"
-                              className="esports-chamfer-sm flex min-h-[42px] shrink-0 items-center gap-1.5 border border-[#18E299]/50 bg-[#18E299]/14 px-3.5 font-mono text-xs font-extrabold uppercase tracking-wider text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#071510] disabled:opacity-50"
+                              className="flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 text-xs font-bold text-[#8EB0EC] transition-colors hover:bg-[#3D67B5] hover:text-white disabled:opacity-50"
                             >
                               <ShuffleThemeIcon className="h-3.5 w-3.5" />
                               <span>
@@ -2921,28 +2903,28 @@ export default function LiveRoomClient({
                               type="button"
                               aria-expanded={filterDrawerOpen}
                               onClick={() => setFilterDrawerOpen((v) => !v)}
-                              className={`esports-chamfer-sm relative flex min-h-[42px] shrink-0 items-center gap-2 border px-3.5 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+                              className={`relative flex min-h-[42px] shrink-0 items-center gap-2 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                                 filterDrawerOpen ||
                                 filterCategory !== "all" ||
                                 seriesQuery.trim()
-                                  ? "border-[#FFC83B]/60 bg-[#FFC83B]/14 text-[#FFC83B]"
-                                  : "border-[#2B354B] bg-[#0B0C10] text-[#9BA7C2] hover:border-[#2979FF] hover:text-[#F4F6FA]"
+                                  ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                                  : "border-[#2B303C] bg-[#111318] text-[#949BA8] hover:border-[#5682D4] hover:text-[#ECEAE4]"
                               }`}
                             >
                               <FilterSlidersIcon className="h-4 w-4" />
                               <span>Filter</span>
                               {filterCategory !== "all" ||
                               seriesQuery.trim() ? (
-                                <span className="h-2 w-2 rounded-full bg-[#FFC83B]" />
+                                <span className="h-2 w-2 rounded-full bg-[#CFA861]" />
                               ) : null}
                             </button>
                           </div>
 
                           {/* On-Demand Filter Drawer */}
                           {filterDrawerOpen ? (
-                            <div className="esports-chamfer-sm mt-2.5 space-y-3 border border-[#2D3852] bg-[#0B0C10] p-3.5 shadow-2xl">
+                            <div className="mt-2.5 space-y-3 rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9BA7C2]">
+                                <span className="text-[11px] font-semibold text-[#949BA8]">
                                   Filter Kategori &amp; Series
                                 </span>
                                 <button
@@ -2952,7 +2934,7 @@ export default function LiveRoomClient({
                                     setSeriesQuery("");
                                     setFilterDrawerOpen(false);
                                   }}
-                                  className="font-mono text-[11px] font-bold text-[#68A3FF] hover:underline"
+                                  className="ui-text-link text-[11px] font-semibold"
                                 >
                                   Reset ke Top Karakter
                                 </button>
@@ -2965,10 +2947,10 @@ export default function LiveRoomClient({
                                     setFilterCategory("all");
                                     setFilterDrawerOpen(false);
                                   }}
-                                  className={`min-h-[36px] rounded-sm px-3 font-mono text-xs ${
+                                  className={`min-h-[36px] rounded-md px-3 text-xs font-semibold ${
                                     filterCategory === "all"
-                                      ? "bg-[#2979FF] font-black text-white"
-                                      : "border border-[#283248] bg-[#13161F] font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                      ? "bg-[#3D67B5] text-white"
+                                      : "border border-[#2B303C] bg-[#181B22] text-[#949BA8] hover:text-[#ECEAE4]"
                                   }`}
                                 >
                                   {roomAllowedCategories.length > 0
@@ -2987,10 +2969,10 @@ export default function LiveRoomClient({
                                       setFilterCategory(cat.id);
                                       setFilterDrawerOpen(false);
                                     }}
-                                    className={`min-h-[36px] rounded-sm px-3 font-mono text-xs ${
+                                    className={`min-h-[36px] rounded-md px-3 text-xs font-semibold ${
                                       filterCategory === cat.id
-                                        ? "bg-[#2979FF] font-black text-white"
-                                        : "border border-[#283248] bg-[#13161F] font-bold text-[#9BA7C2] hover:text-[#F4F6FA]"
+                                        ? "bg-[#3D67B5] text-white"
+                                        : "border border-[#2B303C] bg-[#181B22] text-[#949BA8] hover:text-[#ECEAE4]"
                                     }`}
                                   >
                                     {cat.id === "anime-japan"
@@ -3018,7 +3000,7 @@ export default function LiveRoomClient({
                                     setSeriesQuery(e.target.value)
                                   }
                                   placeholder="Filter series tertentu (opsional): Blue Archive, Genshin, Hololive..."
-                                  className="esports-chamfer-sm min-h-[38px] w-full border border-[#2B354B] bg-[#13161F] px-3 text-xs text-[#F4F6FA] placeholder:text-[#7A87A3] focus:border-[#2979FF] focus:outline-none"
+                                  className="min-h-[38px] w-full rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                                 />
                                 <datalist id="live-series-list">
                                   {uniqueSeries.map((s) => (
@@ -3032,7 +3014,7 @@ export default function LiveRoomClient({
 
                         {/* Quiet Status Line + Active Filter Chips */}
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-mono font-bold text-[#9BA7C2]">
+                          <span className="font-semibold text-[#949BA8]">
                             {catalogLoading
                               ? "Mencari di database..."
                               : isDefaultTop20
@@ -3042,11 +3024,11 @@ export default function LiveRoomClient({
 
                           <div className="flex flex-wrap items-center gap-1.5">
                             {roomCustomPackIds.length >= 12 ? (
-                              <span className="inline-flex items-center rounded-sm border border-[#FFC83B]/45 bg-[#FFC83B]/14 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#FFC83B]">
+                              <span className="inline-flex items-center rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[11px] font-semibold text-[#CFA861]">
                                 Custom Pack · {roomCustomPackIds.length} kartu
                               </span>
                             ) : roomAllowedCategories.length > 0 ? (
-                              <span className="inline-flex items-center rounded-sm border border-[#18E299]/40 bg-[#18E299]/14 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#18E299]">
+                              <span className="inline-flex items-center rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[11px] font-semibold text-[#8EB0EC]">
                                 Paket:{" "}
                                 {roomAllowedCategories
                                   .map((c) =>
@@ -3063,15 +3045,15 @@ export default function LiveRoomClient({
                               <button
                                 type="button"
                                 onClick={() => setFilterCategory("all")}
-                                className="inline-flex items-center gap-1.5 rounded-sm border border-[#2979FF]/45 bg-[#2979FF]/16 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#68A3FF] hover:bg-[#2979FF]/25"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[11px] font-semibold text-[#8EB0EC] hover:border-[#5682D4]"
                               >
                                 <span>
                                   Kategori:{" "}
                                   {filterCategory === "anime-japan"
-                                    ? "ANIME"
+                                    ? "Anime"
                                     : filterCategory === "game-anime"
-                                      ? "GAME"
-                                      : "VTUBER"}
+                                      ? "Game"
+                                      : "VTuber"}
                                 </span>
                                 <span aria-hidden="true">&times;</span>
                               </button>
@@ -3080,7 +3062,7 @@ export default function LiveRoomClient({
                               <button
                                 type="button"
                                 onClick={() => setSeriesQuery("")}
-                                className="inline-flex items-center gap-1.5 rounded-sm border border-[#18E299]/40 bg-[#18E299]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#18E299] hover:bg-[#18E299]/25"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[11px] font-semibold text-[#8EB0EC] hover:border-[#5682D4]"
                               >
                                 <span>Series: {seriesQuery.trim()}</span>
                                 <span aria-hidden="true">&times;</span>
@@ -3106,7 +3088,7 @@ export default function LiveRoomClient({
                               type="button"
                               onClick={handleLoadMoreAssignCatalog}
                               disabled={catalogLoadingMore}
-                              className="esports-chamfer-sm inline-flex min-h-[44px] items-center justify-center border border-[#2979FF]/45 bg-[#13161F] px-5 py-2 font-mono text-xs font-bold uppercase text-[#68A3FF] transition-colors hover:bg-[#2979FF] hover:text-white disabled:opacity-50"
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#2B303C] bg-[#111318] px-5 py-2 text-xs font-semibold text-[#8EB0EC] transition-colors hover:border-[#5682D4] hover:bg-[#3D67B5] hover:text-white disabled:opacity-50"
                             >
                               {catalogLoadingMore ? "Memuat..." : "Muat Lebih Banyak"}
                             </button>
@@ -3115,7 +3097,7 @@ export default function LiveRoomClient({
                       </div>
 
                       {/* Right 4 Cols: Attached Preview Pedestal */}
-                      <aside className="flex flex-col items-center justify-between gap-4 border-t border-[#252D40] bg-[#0D1018]/75 p-5 sm:p-6 lg:col-span-4 lg:border-l lg:border-t-0">
+                      <aside className="flex flex-col items-center justify-between gap-4 border-t border-[#2B303C] bg-[#111318] p-5 sm:p-6 lg:col-span-4 lg:border-l lg:border-t-0">
                         <div className="flex w-full flex-col items-center">
                           {pickedChar ? (
                             <>
@@ -3135,7 +3117,7 @@ export default function LiveRoomClient({
                                 }
                                 size="md"
                               />
-                              <p className="esports-chamfer-sm mt-3.5 w-full border border-[#252D40] bg-[#0B0C10] p-3 text-xs leading-relaxed text-[#C8D3EA]">
+                              <p className="mt-3.5 w-full rounded-lg border border-[#2B303C] bg-[#181B22] p-3 text-xs leading-relaxed text-[#B8BDC8]">
                                 {pickedChar.factSheet}
                               </p>
                             </>
@@ -3152,7 +3134,7 @@ export default function LiveRoomClient({
                               characterId: pickedChar.id,
                             })
                           }
-                          className="esports-chamfer-sm min-h-[48px] w-full bg-[#FFC83B] px-5 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] shadow-lg transition-colors hover:bg-[#FFD866] disabled:opacity-50"
+                          className="min-h-[48px] w-full rounded-lg bg-[#CFA861] px-5 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-50"
                         >
                           Segel Kartu Ini
                         </button>
@@ -3163,43 +3145,43 @@ export default function LiveRoomClient({
               </section>
             ) : null}
 
-            {/* ==================== LIVE PLAYING (ZERO-SCROLL UNIFIED SPLIT ARENA - TEMA 1 V2) ==================== */}
+            {/* ==================== LIVE PLAYING (ZERO-SCROLL UNIFIED SPLIT ARENA) ==================== */}
             {state.room.status === "PLAYING" ? (
               <section className="space-y-4 pb-24 lg:pb-0">
-                <div className="hud-header-bar esports-chamfer-sm flex flex-wrap items-center justify-between gap-3 border border-[#283248] px-3.5 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-2.5">
                   <div>
-                    <h1 className="font-display text-lg uppercase tracking-wider text-[#F4F6FA] sm:text-xl">
+                    <h1 className="font-display text-lg font-bold text-[#ECEAE4] sm:text-xl">
                       Meja Permainan{" "}
-                      <span className="font-mono text-[#FFC83B]">{normalizedCode}</span>
+                      <span className="text-[#CFA861]">{normalizedCode}</span>
                     </h1>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-[#9BA7C2]">
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#949BA8]">
                       <span>
                         {settings.rhythm === "turn-based"
-                          ? "TURN-BASED"
-                          : "FREE-FLOW"}
+                          ? "Turn-Based"
+                          : "Free-Flow"}
                       </span>
-                      <span className="text-[#283248]">//</span>
+                      <span className="text-[#4A5366]">·</span>
                       <span>
-                        GILIRAN:{" "}
-                        <strong className="text-[#18E299]">
+                        Giliran:{" "}
+                        <strong className="text-[#8EB0EC]">
                           {activeTurnPlayer?.nickname ?? "-"}
                         </strong>
                         {activeTurnPlayer && activeTurnPlayer.isOnline === false ? (
-                          <span className="ml-1.5 rounded-sm bg-[#FFC83B]/18 px-1.5 py-0.5 text-[10px] font-bold text-[#FFC83B]">
+                          <span className="ml-1.5 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-1.5 py-0.5 text-[10px] font-bold text-[#CFA861]">
                             AFK
                           </span>
                         ) : null}
                       </span>
                       {isTurnBased && secondsRemaining !== null ? (
                         <>
-                          <span className="text-[#283248]">//</span>
+                          <span className="text-[#4A5366]">·</span>
                           <span
-                            className={`rounded-sm border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                               secondsRemaining <= 10
-                                ? "border-[#FF3355]/55 bg-[#FF3355]/20 text-[#FF5C77]"
+                                ? "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                                 : secondsRemaining <= 25
-                                  ? "border-[#FFC83B]/50 bg-[#FFC83B]/16 text-[#FFC83B]"
-                                  : "border-[#283248] bg-[#0B0C10] text-[#F4F6FA]"
+                                  ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                                  : "border-[#2B303C] bg-[#111318] text-[#ECEAE4]"
                             }`}
                           >
                             {String(Math.floor(secondsRemaining / 60)).padStart(
@@ -3219,7 +3201,7 @@ export default function LiveRoomClient({
                         type="button"
                         disabled={actionBusy}
                         onClick={() => runAction({ type: "skip_turn" })}
-                        className="esports-chamfer-sm min-h-[38px] border border-[#18E299]/50 bg-[#18E299]/14 px-3.5 font-mono text-xs font-extrabold uppercase text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#071510] disabled:opacity-45"
+                        className="min-h-[38px] rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 text-xs font-bold text-[#8EB0EC] transition-colors hover:bg-[#3D67B5] hover:text-white disabled:opacity-45"
                       >
                         Akhiri Giliran
                       </button>
@@ -3228,7 +3210,7 @@ export default function LiveRoomClient({
                         type="button"
                         disabled={actionBusy}
                         onClick={() => runAction({ type: "skip_turn" })}
-                        className="esports-chamfer-sm min-h-[38px] border border-[#FFC83B]/45 bg-[#FFC83B]/12 px-3.5 font-mono text-xs font-bold uppercase text-[#FFC83B] transition-colors hover:bg-[#FFC83B] hover:text-[#0B0C10] disabled:opacity-45"
+                        className="min-h-[38px] rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3.5 text-xs font-bold text-[#CFA861] transition-colors hover:bg-[#CFA861] hover:text-[#121318] disabled:opacity-45"
                       >
                         Skip Giliran
                       </button>
@@ -3236,22 +3218,22 @@ export default function LiveRoomClient({
 
                     {meStillPlayable ? (
                       confirmAction === "forfeit" ? (
-                        <div className="esports-chamfer-sm flex items-center gap-1.5 border border-[#FFC83B]/50 bg-[#FFC83B]/14 p-1 pl-3">
-                          <span className="font-mono text-[11px] font-bold text-[#FFC83B]">
+                        <div className="flex items-center gap-1.5 rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-1 pl-3">
+                          <span className="text-[11px] font-semibold text-[#CFA861]">
                             Yakin menyerah?
                           </span>
                           <button
                             type="button"
                             disabled={actionBusy}
                             onClick={handleForfeit}
-                            className="min-h-[30px] rounded-sm bg-[#FFC83B] px-3 font-mono text-[11px] font-black uppercase text-[#0B0C10] hover:bg-[#FFD866] disabled:opacity-50"
+                            className="min-h-[30px] rounded-md bg-[#CFA861] px-3 text-[11px] font-bold text-[#121318] hover:bg-[#DFBF7D] disabled:opacity-50"
                           >
                             Ya
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmAction(null)}
-                            className="min-h-[30px] rounded-sm border border-[#2D3852] bg-[#13161F] px-2.5 font-mono text-[11px] font-bold text-[#F4F6FA] hover:border-[#2979FF]"
+                            className="min-h-[30px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#5682D4]"
                           >
                             Batal
                           </button>
@@ -3261,7 +3243,7 @@ export default function LiveRoomClient({
                           type="button"
                           disabled={actionBusy}
                           onClick={() => setConfirmAction("forfeit")}
-                          className="esports-chamfer-sm min-h-[38px] border border-[#2D3852] bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase text-[#FFC83B] transition-colors hover:border-[#FFC83B] disabled:opacity-45"
+                          className="min-h-[38px] rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#CFA861] transition-colors hover:border-[#CFA861] disabled:opacity-45"
                         >
                           Menyerah
                         </button>
@@ -3270,22 +3252,22 @@ export default function LiveRoomClient({
 
                     {state.isHost ? (
                       confirmAction === "cancel_game" ? (
-                        <div className="esports-chamfer-sm flex items-center gap-1.5 border border-[#FF3355]/55 bg-[#FF3355]/18 p-1 pl-3">
-                          <span className="font-mono text-[11px] font-bold text-[#FF5C77]">
+                        <div className="flex items-center gap-1.5 rounded-lg border border-[#6E3843] bg-[#331F25] p-1 pl-3">
+                          <span className="text-[11px] font-semibold text-[#E68A95]">
                             Batalkan ronde?
                           </span>
                           <button
                             type="button"
                             disabled={actionBusy}
                             onClick={handleCancelGame}
-                            className="min-h-[30px] rounded-sm bg-[#FF3355] px-3 font-mono text-[11px] font-extrabold uppercase text-white hover:bg-[#FF4D6A] disabled:opacity-50"
+                            className="min-h-[30px] rounded-md bg-[#D96B78] px-3 text-[11px] font-bold text-[#1A0D10] hover:bg-[#E68A95] disabled:opacity-50"
                           >
                             Ya
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmAction(null)}
-                            className="min-h-[30px] rounded-sm border border-[#2D3852] bg-[#13161F] px-2.5 font-mono text-[11px] font-bold text-[#F4F6FA] hover:border-[#2979FF]"
+                            className="min-h-[30px] rounded-md border border-[#2B303C] bg-[#181B22] px-2.5 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#5682D4]"
                           >
                             Tidak
                           </button>
@@ -3295,7 +3277,7 @@ export default function LiveRoomClient({
                           type="button"
                           disabled={actionBusy}
                           onClick={() => setConfirmAction("cancel_game")}
-                          className="esports-chamfer-sm min-h-[38px] border border-[#FF3355]/45 bg-[#FF3355]/12 px-3.5 font-mono text-xs font-bold uppercase text-[#FF5C77] transition-colors hover:bg-[#FF3355] hover:text-white disabled:opacity-45"
+                          className="min-h-[38px] rounded-lg border border-[#6E3843] bg-[#331F25] px-3.5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#1A0D10] disabled:opacity-45"
                         >
                           Batalkan Game
                         </button>
@@ -3304,16 +3286,16 @@ export default function LiveRoomClient({
                   </div>
                 </div>
 
-                {/* 16:9 Perspective Tabletop Arena (Desktop & Mobile Landscape) */}
+                  {/* 16:9 Perspective Tabletop Arena */}
                 <div
                   ref={tableStageRef}
-                  className={`relative w-full overflow-hidden rounded-2xl border border-white/10 shadow-2xl min-[600px]:aspect-[16/9] min-[600px]:max-h-[calc(100dvh-145px)] ${
+                  className={`relative w-full overflow-hidden rounded-xl border border-[#2B303C] min-[600px]:aspect-[16/9] min-[600px]:max-h-[calc(100dvh-145px)] ${
                     tableFeltTheme === "emerald"
                       ? "table-felt-emerald"
                       : "table-felt-night"
                   }`}
                 >
-                  {/* Tactical Broadcast Arch, Telemetry Grid, Center Interrogator Ring & Timer Arc */}
+                  {/* Matte Broadcast Arch, Center Hexagon & Focus Arrow */}
                   <svg
                     viewBox="0 0 1280 720"
                     preserveAspectRatio="none"
@@ -3325,19 +3307,16 @@ export default function LiveRoomClient({
                         <stop
                           offset="0%"
                           stopColor={
-                            tableFeltTheme === "emerald" ? "#161E2E" : "#111A2E"
+                            tableFeltTheme === "emerald" ? "#1F232C" : "#181B22"
                           }
                         />
                         <stop
                           offset="55%"
                           stopColor={
-                            tableFeltTheme === "emerald" ? "#0F1420" : "#0C1324"
+                            tableFeltTheme === "emerald" ? "#111318" : "#0D1019"
                           }
                         />
-                        <stop
-                          offset="100%"
-                          stopColor="#090B10"
-                        />
+                        <stop offset="100%" stopColor="#0D1019" />
                       </linearGradient>
                     </defs>
                     <path
@@ -3347,26 +3326,26 @@ export default function LiveRoomClient({
                     <path
                       d="M 0 104 L 220 22 L 640 22"
                       fill="none"
-                      stroke="rgba(41, 121, 255, 0.55)"
-                      strokeWidth="3"
+                      stroke="rgba(86, 130, 212, 0.5)"
+                      strokeWidth="2.5"
                     />
                     <path
                       d="M 640 22 L 1060 22 L 1280 104"
                       fill="none"
-                      stroke="rgba(255, 51, 85, 0.55)"
-                      strokeWidth="3"
+                      stroke="rgba(207, 168, 97, 0.45)"
+                      strokeWidth="2.5"
                     />
                     <polygon
                       points="110,136 1170,136 1218,392 1170,646 110,646 62,392"
                       fill="none"
-                      stroke="rgba(155, 167, 194, 0.11)"
+                      stroke="rgba(184, 189, 200, 0.1)"
                       strokeWidth="1.5"
                     />
                     <text
                       x="640"
                       y="244"
                       textAnchor="middle"
-                      fill="rgba(155, 167, 194, 0.14)"
+                      fill="rgba(236, 234, 228, 0.12)"
                       fontFamily="var(--font-display), sans-serif"
                       fontSize="20"
                       letterSpacing="7"
@@ -3377,24 +3356,24 @@ export default function LiveRoomClient({
                       x="640"
                       y="514"
                       textAnchor="middle"
-                      fill="rgba(41, 121, 255, 0.16)"
-                      fontFamily="var(--font-mono), monospace"
-                      fontSize="14"
+                      fill="rgba(142, 176, 236, 0.14)"
+                      fontFamily="var(--font-sans), sans-serif"
+                      fontSize="13"
                       fontWeight="700"
-                      letterSpacing="6"
+                      letterSpacing="5"
                     >
-                      TACTICAL DEDUCTION ARENA
+                      MEJA DEDUKSI IDENTITAS
                     </text>
                     <polygon
                       points="384,264 896,264 924,292 924,452 896,480 384,480 356,452 356,292"
-                      fill="rgba(11, 12, 16, 0.76)"
-                      stroke="rgba(41, 121, 255, 0.42)"
+                      fill="rgba(17, 19, 24, 0.85)"
+                      stroke="rgba(61, 103, 181, 0.45)"
                       strokeWidth="2"
                     />
                     <polygon
                       points="394,274 886,274 912,300 912,444 886,470 394,470 368,444 368,300"
                       fill="none"
-                      stroke="rgba(255, 255, 255, 0.06)"
+                      stroke="rgba(236, 234, 228, 0.06)"
                       strokeWidth="1"
                     />
                     <line
@@ -3404,11 +3383,11 @@ export default function LiveRoomClient({
                       y2="448"
                       stroke={
                         isTurnBased && secondsRemaining !== null && secondsRemaining <= 10
-                          ? "#FF3355"
-                          : "#2979FF"
+                          ? "#D96B78"
+                          : "#5682D4"
                       }
-                      strokeWidth="5"
-                      strokeLinecap="square"
+                      strokeWidth="4"
+                      strokeLinecap="round"
                     />
                     {activeGameMode !== "pokajan" &&
                     activeGameMode !== "impostor" &&
@@ -3427,23 +3406,23 @@ export default function LiveRoomClient({
                         type="button"
                         onClick={() => setTutorialOpen(true)}
                         aria-label="Buka panduan cara main"
-                        className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#283248] bg-[#0B0C10]/94 font-mono text-xs font-black text-[#68A3FF] hover:border-[#2979FF] hover:text-white"
+                        className="flex h-9 w-9 items-center justify-center rounded-md border border-[#2B303C] bg-[#111318] text-xs font-bold text-[#8EB0EC] hover:border-[#5682D4] hover:text-[#ECEAE4]"
                       >
                         ?
                       </button>
                       <div
                         role="group"
                         aria-label="Tema permukaan arena"
-                        className="inline-flex rounded-sm border border-[#283248] bg-[#0B0C10]/94 p-0.5 font-mono text-[10px]"
+                        className="inline-flex rounded-md border border-[#2B303C] bg-[#111318] p-0.5 text-[10px]"
                       >
                         <button
                           type="button"
                           aria-pressed={tableFeltTheme === "emerald"}
                           onClick={() => handleSelectTableFelt("emerald")}
-                          className={`rounded-sm px-2.5 py-1 font-extrabold uppercase ${
+                          className={`rounded-sm px-2.5 py-1 font-semibold ${
                             tableFeltTheme === "emerald"
-                              ? "bg-[#2979FF] text-white"
-                              : "text-[#9BA7C2] hover:text-white"
+                              ? "bg-[#3D67B5] text-white"
+                              : "text-[#949BA8] hover:text-[#ECEAE4]"
                           }`}
                         >
                           Carbon
@@ -3452,10 +3431,10 @@ export default function LiveRoomClient({
                           type="button"
                           aria-pressed={tableFeltTheme === "night"}
                           onClick={() => handleSelectTableFelt("night")}
-                          className={`rounded-sm px-2.5 py-1 font-extrabold uppercase ${
+                          className={`rounded-sm px-2.5 py-1 font-semibold ${
                             tableFeltTheme === "night"
-                              ? "bg-[#18E299] text-[#071510]"
-                              : "text-[#9BA7C2] hover:text-white"
+                              ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                              : "text-[#949BA8] hover:text-[#ECEAE4]"
                           }`}
                         >
                           Cobalt
@@ -3465,20 +3444,20 @@ export default function LiveRoomClient({
 
                     <div className="flex items-center gap-1.5">
                       {settings.tournamentThemeLabel ? (
-                        <span className="rounded-sm border border-[#FFC83B]/45 bg-[#0B0C10]/94 px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase text-[#FFC83B]">
+                        <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-1 text-[11px] font-semibold text-[#CFA861]">
                           {settings.tournamentThemeLabel}
                         </span>
                       ) : null}
                       {settings.tabooMode && roomTabooWords.length > 0 ? (
-                        <span className="rounded-sm border border-[#FF3355]/50 bg-[#0B0C10]/94 px-2.5 py-1 font-mono text-[11px] font-bold text-[#FF5C77]">
-                          TABOO: {roomTabooWords.join(" · ")}
+                        <span className="rounded-md border border-[#6E3843] bg-[#331F25] px-2.5 py-1 text-[11px] font-semibold text-[#E68A95]">
+                          Taboo: {roomTabooWords.join(" · ")}
                         </span>
                       ) : null}
                       {activeTurnPlayer ? (
-                        <span className="rounded-sm border border-[#2979FF]/50 bg-[#0B0C10]/94 px-2.5 py-1 font-mono text-[11px] font-extrabold text-[#78ACFF] tabular-nums">
-                          TURN: {activeTurnPlayer.nickname}
+                        <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#8EB0EC]">
+                          Giliran: {activeTurnPlayer.nickname}
                           {isTurnBased && secondsRemaining !== null
-                            ? ` // ${String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:${String(secondsRemaining % 60).padStart(2, "0")}`
+                            ? ` · ${String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:${String(secondsRemaining % 60).padStart(2, "0")}`
                             : ""}
                         </span>
                       ) : null}
@@ -3901,17 +3880,17 @@ export default function LiveRoomClient({
                               ? "eliminated"
                               : "active";
                       const badgeBorder = isActive
-                        ? "border-[#FFC83B]"
+                        ? "border-[#CFA861]"
                         : opp.finishedRank !== null
-                          ? "border-[#18E299]"
+                          ? "border-[#5682D4]"
                           : oppOut
-                            ? "border-[#FF3355]/55"
-                            : "border-[#2D3852]";
+                            ? "border-[#6E3843]"
+                            : "border-[#2B303C]";
                       const avatarBg = isActive
-                        ? "bg-[#FFC83B] text-[#0B0C10]"
+                        ? "bg-[#CFA861] text-[#121318]"
                         : opp.finishedRank !== null
-                          ? "bg-[#18E299] text-[#071510]"
-                          : "bg-[#192136] text-[#F4F6FA]";
+                          ? "bg-[#3D67B5] text-white"
+                          : "bg-[#1F232C] text-[#ECEAE4]";
                       const callout = state.callouts?.[opp.id];
 
                       return (
@@ -3930,30 +3909,30 @@ export default function LiveRoomClient({
                             />
                           ) : null}
                           {callout ? (
-                            <span className="esports-chamfer-sm absolute -top-7 z-30 whitespace-nowrap bg-[#FFC83B] px-2 py-0.5 font-mono text-[11px] font-black text-[#0B0C10] shadow-lg">
+                            <span className="absolute -top-7 z-30 whitespace-nowrap rounded-md bg-[#CFA861] px-2 py-0.5 text-[11px] font-bold text-[#121318]">
                               {callout.text}
                             </span>
                           ) : null}
 
                           <div
-                            className={`flex items-center gap-1.5 rounded-sm border bg-[#0B0C10]/94 py-0.5 pl-1 pr-2 shadow transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${badgeBorder} ${
+                            className={`flex items-center gap-1.5 rounded-md border bg-[#111318] py-0.5 pl-1 pr-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${badgeBorder} ${
                               isActive
-                                ? "-translate-y-1.5 ring-2 ring-[#FFC83B]/75 shadow-[0_0_18px_rgba(255,200,59,0.48)]"
+                                ? "-translate-y-1.5 ring-2 ring-[#CFA861]/60"
                                 : ""
                             }`}
                           >
                             <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm font-mono text-[10px] font-black ${avatarBg}`}
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-[10px] font-bold ${avatarBg}`}
                             >
                               {opp.nickname.charAt(0).toUpperCase()}
                             </span>
                             <span
-                              className={`max-w-[74px] truncate text-[11px] font-extrabold ${
+                              className={`max-w-[74px] truncate text-[11px] font-bold ${
                                 isActive
-                                  ? "text-[#FFC83B]"
+                                  ? "text-[#CFA861]"
                                   : opp.finishedRank !== null
-                                    ? "text-[#18E299]"
-                                    : "text-[#F4F6FA]"
+                                    ? "text-[#8EB0EC]"
+                                    : "text-[#ECEAE4]"
                               }`}
                             >
                               {opp.nickname}
@@ -4007,16 +3986,16 @@ export default function LiveRoomClient({
                     })}
                   </div>
 
-                  {/* Center Interrogator Question & Votes (Tema 1 V2) */}
-                  <div className="relative z-20 mx-3 my-2 rounded-sm border border-[#2979FF]/45 bg-[#0B0C10]/90 p-3 text-center min-[600px]:absolute min-[600px]:left-1/2 min-[600px]:top-[51.5%] min-[600px]:m-0 min-[600px]:w-[41%] min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 min-[600px]:border-0 min-[600px]:bg-transparent min-[600px]:p-0">
-                    <div className="flex items-center justify-center gap-2 font-mono text-[11px] font-bold uppercase">
-                      <span className="text-[#FFC83B]">Pertanyaan Meja</span>
+                  {/* Center Interrogator Question & Votes */}
+                  <div className="relative z-20 mx-3 my-2 rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center min-[600px]:absolute min-[600px]:left-1/2 min-[600px]:top-[51.5%] min-[600px]:m-0 min-[600px]:w-[41%] min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 min-[600px]:border-0 min-[600px]:bg-transparent min-[600px]:p-0">
+                    <div className="flex items-center justify-center gap-2 text-[11px] font-semibold">
+                      <span className="text-[#CFA861]">Pertanyaan Meja</span>
                       {latestQuestion ? (
                         <>
-                          <span className="text-[#2D3852]" aria-hidden="true">
-                            //
+                          <span className="text-[#4A5366]" aria-hidden="true">
+                            ·
                           </span>
-                          <span className="tabular-nums text-[#18E299]">
+                          <span className="tabular-nums text-[#8EB0EC]">
                             {Object.keys(latestQuestion.votes).length}/
                             {Math.max(1, players.length - 1)} dijawab
                           </span>
@@ -4026,7 +4005,7 @@ export default function LiveRoomClient({
 
                     {latestQuestion ? (
                       <>
-                        <p className="mt-1 text-xs font-extrabold leading-snug text-[#F4F6FA] sm:text-sm">
+                        <p className="mt-1 text-xs font-bold leading-snug text-[#ECEAE4] sm:text-sm">
                           {latestQuestion.senderName}: &ldquo;
                           {latestQuestion.body}&rdquo;
                         </p>
@@ -4058,10 +4037,10 @@ export default function LiveRoomClient({
                                       vote: choice,
                                     })
                                   }
-                                  className={`esports-chamfer-sm min-h-[36px] border px-2.5 font-mono text-[11px] font-extrabold uppercase transition-colors ${
+                                  className={`min-h-[36px] rounded-md border px-2.5 text-[11px] font-semibold transition-colors ${
                                     picked
-                                      ? "border-[#18E299] bg-[#18E299] text-[#071510]"
-                                      : "border-[#2D3852] bg-[#13161F]/95 text-[#F4F6FA] hover:border-[#2979FF] hover:bg-[#192238]"
+                                      ? "border-[#5682D4] bg-[#3D67B5] text-white"
+                                      : "border-[#2B303C] bg-[#181B22] text-[#ECEAE4] hover:border-[#5682D4] hover:bg-[#1F232C]"
                                   }`}
                                 >
                                   {choice}
@@ -4071,24 +4050,24 @@ export default function LiveRoomClient({
                             })}
                           </div>
                         ) : (
-                          <div className="mt-2 flex flex-wrap justify-center gap-1.5 font-mono text-[11px] font-extrabold uppercase tabular-nums">
+                          <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] font-semibold tabular-nums">
                             {(
                               [
                                 {
                                   key: "Ya" as const,
-                                  cls: "bg-[#18E299]/18 text-[#18E299] border-[#18E299]/40",
+                                  cls: "bg-[#1F232C] text-[#8EB0EC] border-[#3D67B5]",
                                 },
                                 {
                                   key: "Mendekati" as const,
-                                  cls: "bg-[#FFC83B]/18 text-[#FFC83B] border-[#FFC83B]/40",
+                                  cls: "bg-[#2B2418] text-[#CFA861] border-[#5E4E2E]",
                                 },
                                 {
                                   key: "Tidak" as const,
-                                  cls: "bg-[#FF3355]/18 text-[#FF5C77] border-[#FF3355]/45",
+                                  cls: "bg-[#331F25] text-[#E68A95] border-[#6E3843]",
                                 },
                                 {
                                   key: "Tidak Tahu" as const,
-                                  cls: "bg-[#13161F] text-[#9BA7C2] border-[#2D3852]",
+                                  cls: "bg-[#181B22] text-[#B8BDC8] border-[#2B303C]",
                                 },
                               ] as const
                             ).map((opt) => {
@@ -4099,7 +4078,7 @@ export default function LiveRoomClient({
                               return (
                                 <span
                                   key={opt.key}
-                                  className={`rounded-sm border px-2 py-0.5 ${opt.cls} ${
+                                  className={`rounded-md border px-2 py-0.5 ${opt.cls} ${
                                     cnt === 0 ? "opacity-55" : ""
                                   }`}
                                 >
@@ -4111,33 +4090,33 @@ export default function LiveRoomClient({
                         )}
                       </>
                     ) : (
-                      <p className="mt-1.5 text-xs text-[#9BA7C2]">
+                      <p className="mt-1.5 text-xs text-[#949BA8]">
                         Belum ada pertanyaan. Klik Tanya-Jawab di kiri bawah untuk
                         mulai bertanya.
                       </p>
                     )}
                   </div>
 
-                  {/* Bottom Local Player HUD (Tema 1 V2) */}
+                  {/* Bottom Local Player HUD */}
                   <div className="relative z-20 flex flex-col gap-2.5 p-3.5 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:bottom-3 min-[600px]:flex-row min-[600px]:items-end min-[600px]:justify-between min-[600px]:p-0">
-                    {/* Bottom-Left: Chamfered Profile + Pixel Hearts + Drawers */}
+                    {/* Bottom-Left: Profile + Pixel Hearts + Drawers */}
                     <div className="space-y-2">
                       <div className="relative flex items-center gap-2.5">
                         {state.callouts?.[me.id] ? (
-                          <span className="esports-chamfer-sm absolute -top-8 left-0 z-30 whitespace-nowrap bg-[#FFC83B] px-2.5 py-0.5 font-mono text-xs font-black text-[#0B0C10] shadow-lg">
+                          <span className="absolute -top-8 left-0 z-30 whitespace-nowrap rounded-md bg-[#CFA861] px-2.5 py-0.5 text-xs font-bold text-[#121318]">
                             {state.callouts[me.id].text}
                           </span>
                         ) : null}
-                        <div className="esports-chamfer-sm flex h-10 w-10 shrink-0 items-center justify-center border border-[#FFC83B] bg-[#FFC83B] font-mono text-sm font-black text-[#0B0C10] shadow">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#CFA861] bg-[#CFA861] text-sm font-bold text-[#121318]">
                           {me.nickname.charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-display text-sm uppercase leading-tight tracking-wide text-[#F4F6FA]">
+                            <span className="font-display text-sm font-bold leading-tight text-[#ECEAE4]">
                               {me.nickname}
                             </span>
                             {me.finishedRank ? (
-                              <span className="rounded-sm bg-[#18E299] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#071510]">
+                              <span className="rounded-sm bg-[#3D67B5] px-1.5 py-0.5 text-[10px] font-bold text-white">
                                 #{me.finishedRank}
                               </span>
                             ) : null}
@@ -4161,14 +4140,14 @@ export default function LiveRoomClient({
                               prev === "qa" ? null : "qa"
                             )
                           }
-                          className={`esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1.5 border px-2.5 font-mono text-xs font-bold uppercase transition-colors ${
+                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                             arenaDrawer === "qa"
-                              ? "border-[#2979FF] bg-[#2979FF] text-white"
-                              : "border-[#283248] bg-[#0B0C10]/94 text-[#F4F6FA] hover:border-[#2979FF]"
+                              ? "border-[#3D67B5] bg-[#3D67B5] text-white"
+                              : "border-[#2B303C] bg-[#111318] text-[#ECEAE4] hover:border-[#4A5366]"
                           }`}
                         >
                           <span>Tanya-Jawab</span>
-                          <span className="rounded-sm bg-[#FF3355] px-1.5 py-0.5 font-mono text-[10px] font-black text-white tabular-nums">
+                          <span className="rounded-sm bg-[#D96B78] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#121318]">
                             {officialMessages.length}
                           </span>
                         </button>
@@ -4180,14 +4159,14 @@ export default function LiveRoomClient({
                               prev === "chat" ? null : "chat"
                             )
                           }
-                          className={`esports-chamfer-sm inline-flex min-h-[38px] items-center gap-1.5 border px-2.5 font-mono text-xs font-bold uppercase transition-colors ${
+                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                             arenaDrawer === "chat"
-                              ? "border-[#18E299] bg-[#18E299] text-[#071510]"
-                              : "border-[#18E299]/35 bg-[#0B0C10]/94 text-[#18E299] hover:border-[#18E299]"
+                              ? "border-[#5682D4] bg-[#3D67B5] text-white"
+                              : "border-[#3D67B5] bg-[#111318] text-[#8EB0EC] hover:bg-[#1F232C]"
                           }`}
                         >
                           <span>Live Chat</span>
-                          <span className="rounded-sm bg-[#18E299]/20 px-1.5 py-0.5 font-mono text-[10px] font-black text-[#18E299] tabular-nums">
+                          <span className="rounded-sm border border-[#3D67B5] bg-[#1F232C] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#8EB0EC]">
                             {liveChatMessages.length}
                           </span>
                         </button>
@@ -4199,10 +4178,10 @@ export default function LiveRoomClient({
                               prev === "notes" ? null : "notes"
                             )
                           }
-                          className={`esports-chamfer-sm inline-flex min-h-[38px] items-center border px-2.5 font-mono text-xs font-bold uppercase transition-colors ${
+                          className={`inline-flex min-h-[38px] items-center rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                             arenaDrawer === "notes"
-                              ? "border-[#FFC83B] bg-[#FFC83B] text-[#0B0C10]"
-                              : "border-[#283248] bg-[#0B0C10]/94 text-[#C8D3EA] hover:border-[#FFC83B]"
+                              ? "border-[#CFA861] bg-[#CFA861] text-[#121318]"
+                              : "border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#CFA861]"
                           }`}
                         >
                           Catatan
@@ -4212,7 +4191,7 @@ export default function LiveRoomClient({
 
                     {/* Center-Bottom: 3D Flip Local Card + Card-Only Impact + Inline Guess */}
                     {isMeResponder ? (
-                      <div className="esports-chamfer-sm flex items-center gap-3 border border-[#18E299]/45 bg-[#0B0C10]/94 p-2.5">
+                      <div className="flex items-center gap-3 rounded-lg border border-[#3D67B5] bg-[#111318] p-2.5">
                         {state.reverseSecretCharacter ? (
                           <div className="w-[74px] shrink-0">
                             <RevealedIdentityCard
@@ -4232,10 +4211,10 @@ export default function LiveRoomClient({
                           </div>
                         ) : null}
                         <div className="max-w-[260px] text-xs">
-                          <span className="inline-block rounded-sm bg-[#18E299]/18 px-2 py-0.5 font-mono text-[10px] font-black uppercase text-[#18E299]">
+                          <span className="inline-block rounded-md border border-[#3D67B5] bg-[#1F232C] px-2 py-0.5 text-[10px] font-bold text-[#8EB0EC]">
                             Pemegang Kartu Rahasia
                           </span>
-                          <p className="mt-1 font-semibold text-[#F4F6FA]">
+                          <p className="mt-1 font-semibold text-[#ECEAE4]">
                             Jawab pertanyaan penebak lewat tombol di tengah meja.
                           </p>
                         </div>
@@ -4262,7 +4241,7 @@ export default function LiveRoomClient({
                             {justSolvedImpact ? (
                               <div
                                 aria-hidden="true"
-                                className="animate-impact-wave pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-[#18E299]"
+                                className="animate-impact-wave pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-[#5682D4]"
                               />
                             ) : null}
                             <div
@@ -4316,12 +4295,12 @@ export default function LiveRoomClient({
 
                         <form
                           onSubmit={handleSubmitGuess}
-                          className="esports-chamfer-sm flex-1 border border-[#283248] bg-[#0B0C10]/95 p-2.5 shadow-xl min-[600px]:w-[310px]"
+                          className="flex-1 rounded-xl border border-[#2B303C] bg-[#111318] p-2.5 min-[600px]:w-[310px]"
                         >
-                          <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] font-bold uppercase">
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-semibold">
                             <label
                               htmlFor="live-guess-input"
-                              className="text-[#F4F6FA]"
+                              className="text-[#ECEAE4]"
                             >
                               Tebak Karaktermu
                             </label>
@@ -4331,7 +4310,7 @@ export default function LiveRoomClient({
                                 actionBusy || !meStillPlayable || Boolean(state.myHint)
                               }
                               onClick={handleRequestHint}
-                              className="rounded-sm border border-[#FFC83B]/45 bg-[#13161F] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFC83B] hover:border-[#FFC83B] hover:bg-[#FFC83B] hover:text-[#0B0C10] disabled:opacity-55"
+                              className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2 py-0.5 text-[10px] font-semibold text-[#CFA861] hover:bg-[#CFA861] hover:text-[#121318] disabled:opacity-55"
                             >
                               {state.myHint ? "Hint Terbuka" : "1x Hint Trait"}
                             </button>
@@ -4348,28 +4327,28 @@ export default function LiveRoomClient({
                                   ? "Kamu menyerah"
                                   : "Ketik nama karakter..."
                               }
-                              className="min-h-[38px] min-w-0 flex-1 rounded-sm border border-[#2D3852] bg-[#13161F] px-2.5 text-xs text-[#F4F6FA] placeholder:text-[#7A87A3] focus:border-[#2979FF] focus:outline-none disabled:opacity-45"
+                              className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-2.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none disabled:opacity-45"
                             />
                             <button
                               type="submit"
                               disabled={actionBusy || !meStillPlayable}
-                              className="esports-chamfer-sm min-h-[38px] shrink-0 bg-[#FFC83B] px-3.5 font-mono text-xs font-black uppercase text-[#0B0C10] transition-colors hover:bg-[#FFD866] disabled:opacity-45"
+                              className="min-h-[38px] shrink-0 rounded-lg bg-[#CFA861] px-3.5 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-45"
                             >
                               Tebak
                             </button>
                           </div>
                           {state.myHint ? (
-                            <p className="mt-1.5 rounded-sm bg-[#FFC83B]/15 px-2 py-1 font-mono text-[11px] font-bold text-[#FFC83B]">
+                            <p className="mt-1.5 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2 py-1 text-[11px] font-semibold text-[#CFA861]">
                               {state.myHint}
                             </p>
                           ) : null}
                           {guessFeedback ? (
                             <p
                               role="status"
-                              className={`mt-1.5 rounded-sm px-2 py-1 font-mono text-[11px] font-bold ${
+                              className={`mt-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold ${
                                 guessFeedback.tone === "success"
-                                  ? "bg-[#18E299]/16 text-[#18E299]"
-                                  : "bg-[#FF3355]/18 text-[#FF5C77]"
+                                  ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                                  : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
                               }`}
                             >
                               {guessFeedback.text}
@@ -4394,7 +4373,7 @@ export default function LiveRoomClient({
                             onClick={() =>
                               runAction({ type: "send_callout", callout: label })
                             }
-                            className="esports-chamfer-sm min-h-[36px] border border-[#283248] bg-[#0B0C10]/94 px-2.5 font-mono text-[11px] font-bold text-[#F4F6FA] hover:border-[#FFC83B] disabled:opacity-50"
+                            className="min-h-[36px] rounded-md border border-[#2B303C] bg-[#111318] px-2.5 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#CFA861] disabled:opacity-50"
                           >
                             {label}
                           </button>
@@ -4405,7 +4384,7 @@ export default function LiveRoomClient({
                     </>
                   )}
 
-                  {/* Animated Slide-Up Drawer (Tanya-Jawab / Live Chat / Catatan — Auto-Closes on Outside Click) */}
+                  {/* Animated Slide-Up Drawer (Tanya-Jawab / Live Chat / Catatan) */}
                   <TabletopDrawer<"qa" | "chat" | "notes">
                     activeKey={arenaDrawer}
                     onClose={() => setArenaDrawer(null)}
@@ -4416,25 +4395,25 @@ export default function LiveRoomClient({
                           ? "Live Chat Meja"
                           : "Catatan Deduksi"
                     }
-                    className="esports-chamfer-sm absolute bottom-20 left-3 right-3 z-30 flex max-h-[calc(100%-108px)] max-w-md flex-col border border-[#2979FF]/55 bg-[#0B0C10]/96 p-3.5 shadow-2xl backdrop-blur-md"
+                    className="absolute bottom-20 left-3 right-3 z-30 flex max-h-[calc(100%-108px)] max-w-md flex-col rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5"
                     renderContent={(key) =>
                       key === "qa" ? (
                         <div className="space-y-2.5">
                           <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
                             {officialMessages.length === 0 ? (
-                              <li className="rounded-lg bg-[#13161F] p-2.5 text-[#9BA7C2]">
+                              <li className="rounded-lg bg-[#111318] p-2.5 text-[#949BA8]">
                                 Belum ada pertanyaan di meja ini.
                               </li>
                             ) : (
                               officialMessages.map((m) => (
                                 <li
                                   key={m.id}
-                                  className="rounded-lg bg-[#13161F] px-2.5 py-1.5"
+                                  className="rounded-lg bg-[#111318] px-2.5 py-1.5"
                                 >
-                                  <span className="font-bold text-[#FFC83B]">
+                                  <span className="font-semibold text-[#CFA861]">
                                     {m.senderName}:{" "}
                                   </span>
-                                  <span className="text-[#F4F6FA]">{m.body}</span>
+                                  <span className="text-[#ECEAE4]">{m.body}</span>
                                 </li>
                               ))
                             )}
@@ -4442,7 +4421,7 @@ export default function LiveRoomClient({
                           {tabooNotice ? (
                             <p
                               role="alert"
-                              className="rounded-lg bg-[#FF3355]/20 px-2.5 py-1.5 text-[11px] font-bold text-[#FF5C77]"
+                              className="rounded-lg border border-[#6E3843] bg-[#331F25] px-2.5 py-1.5 text-[11px] font-semibold text-[#E68A95]"
                             >
                               {tabooNotice}
                             </p>
@@ -4467,12 +4446,12 @@ export default function LiveRoomClient({
                                     ? `Menunggu giliran ${activeTurnPlayer?.nickname ?? "..."}`
                                     : "Tulis pertanyaan..."
                               }
-                              className="min-h-[40px] min-w-0 flex-1 rounded-sm border border-[#2D3852] bg-[#13161F] px-3 text-xs text-[#F4F6FA] focus:border-[#2979FF] focus:outline-none disabled:opacity-45"
+                              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-xs text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none disabled:opacity-45"
                             />
                             <button
                               type="submit"
                               disabled={actionBusy || !canChatQuestion}
-                              className="esports-chamfer-sm min-h-[40px] shrink-0 bg-[#FFC83B] px-3.5 font-mono text-xs font-black uppercase text-[#0B0C10] disabled:opacity-45"
+                              className="min-h-[40px] shrink-0 rounded-lg bg-[#CFA861] px-3.5 text-xs font-bold text-[#121318] disabled:opacity-45"
                             >
                               Kirim
                             </button>
@@ -4482,19 +4461,19 @@ export default function LiveRoomClient({
                         <div className="space-y-2.5">
                           <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-xs">
                             {liveChatMessages.length === 0 ? (
-                              <li className="rounded-lg bg-[#13161F] p-2.5 text-[#9BA7C2]">
+                              <li className="rounded-lg bg-[#111318] p-2.5 text-[#949BA8]">
                                 Belum ada obrolan santai. Sapa teman semeja!
                               </li>
                             ) : (
                               liveChatMessages.map((m) => (
                                 <li
                                   key={m.id}
-                                  className="rounded-lg bg-[#13161F] px-2.5 py-1.5"
+                                  className="rounded-lg bg-[#111318] px-2.5 py-1.5"
                                 >
-                                  <span className="font-bold text-[#18E299]">
+                                  <span className="font-semibold text-[#8EB0EC]">
                                     {m.senderName}:{" "}
                                   </span>
-                                  <span className="text-[#F4F6FA]">{m.body}</span>
+                                  <span className="text-[#ECEAE4]">{m.body}</span>
                                 </li>
                               ))
                             )}
@@ -4513,12 +4492,12 @@ export default function LiveRoomClient({
                               value={chatInput}
                               onChange={(e) => setChatInput(e.target.value)}
                               placeholder="Ngobrol bebas di meja..."
-                              className="min-h-[40px] min-w-0 flex-1 rounded-sm border border-[#2D3852] bg-[#13161F] px-3 text-xs text-[#F4F6FA] focus:border-[#18E299] focus:outline-none"
+                              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-xs text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                             />
                             <button
                               type="submit"
                               disabled={actionBusy || !chatInput.trim()}
-                              className="esports-chamfer-sm min-h-[40px] shrink-0 bg-[#18E299] px-3.5 font-mono text-xs font-black uppercase text-[#071510] disabled:opacity-45"
+                              className="min-h-[40px] shrink-0 rounded-lg bg-[#3D67B5] px-3.5 text-xs font-bold text-white disabled:opacity-45"
                             >
                               Kirim
                             </button>
@@ -4543,7 +4522,7 @@ export default function LiveRoomClient({
                                     prev ? `${prev} · ${tag}` : tag
                                   )
                                 }
-                                className="rounded-sm border border-[#2D3852] bg-[#13161F] px-2 py-1 text-[11px] font-bold text-[#F4F6FA] hover:border-[#FFC83B]"
+                                className="rounded-md border border-[#2B303C] bg-[#111318] px-2 py-1 text-[11px] font-semibold text-[#ECEAE4] hover:border-[#CFA861]"
                               >
                                 + {tag}
                               </button>
@@ -4558,38 +4537,38 @@ export default function LiveRoomClient({
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             placeholder="Catat petunjuk yang sudah kamu temukan..."
-                            className="w-full resize-none rounded-sm border border-[#2D3852] bg-[#13161F] p-2.5 text-xs leading-relaxed text-[#F4F6FA] focus:border-[#FFC83B] focus:outline-none"
+                            className="w-full resize-none rounded-lg border border-[#2B303C] bg-[#111318] p-2.5 text-xs leading-relaxed text-[#ECEAE4] focus:border-[#CFA861] focus:outline-none"
                           />
                         </div>
                       )
                     }
                   />
 
-                  {/* Portrait Mobile Rotate Prompt Overlay (Tema 1 V2) */}
+                  {/* Portrait Mobile Rotate Prompt Overlay */}
                   {isNarrowPortrait && !portraitDismissed ? (
-                    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#0B0C10]/95 p-6 text-center backdrop-blur-md">
-                      <div className="hud-panel esports-chamfer max-w-xs space-y-3.5 border-[#FFC83B]/45 p-5 shadow-2xl">
-                        <div className="esports-chamfer-sm mx-auto flex h-12 w-18 items-center justify-center border border-[#FFC83B] bg-[#0B0C10] font-mono text-xs font-black text-[#FFC83B]">
+                    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#06080D]/92 p-6 text-center">
+                      <div className="max-w-xs space-y-3.5 rounded-xl border border-[#5E4E2E] bg-[#181B22] p-5">
+                        <div className="mx-auto flex h-12 w-18 items-center justify-center rounded-lg border border-[#CFA861] bg-[#111318] text-xs font-bold text-[#CFA861]">
                           16:9
                         </div>
-                        <h2 className="font-display text-lg uppercase tracking-wider text-[#F4F6FA]">
+                        <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
                           Putar HP ke Mode Horizontal
                         </h2>
-                        <p className="text-xs leading-relaxed text-[#9BA7C2]">
-                          Meja 2–8 pemain dirancang untuk layar landscape agar posisi seluruh kursi dan kartu full-art tetap lega.
+                        <p className="text-xs leading-relaxed text-[#B8BDC8]">
+                          Meja 2 sampai 8 pemain dirancang untuk layar landscape agar posisi seluruh kursi dan kartu tetap lega.
                         </p>
                         <div className="space-y-2 pt-1">
                           <button
                             type="button"
                             onClick={handleEnterFullscreenLandscape}
-                            className="esports-chamfer-sm min-h-[44px] w-full bg-[#FFC83B] px-4 font-mono text-xs font-black uppercase text-[#0B0C10] hover:bg-[#FFD866]"
+                            className="min-h-[44px] w-full rounded-lg bg-[#CFA861] px-4 text-xs font-bold text-[#121318] hover:bg-[#DFBF7D]"
                           >
                             Masuk Fullscreen Landscape
                           </button>
                           <button
                             type="button"
                             onClick={() => setPortraitDismissed(true)}
-                            className="esports-chamfer-sm min-h-[42px] w-full border border-[#2D3852] bg-[#13161F] px-4 font-mono text-xs font-bold uppercase text-[#F4F6FA] hover:border-[#2979FF]"
+                            className="min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-xs font-semibold text-[#ECEAE4] hover:border-[#4A5366]"
                           >
                             Tetap Lanjut di Portrait
                           </button>
@@ -4601,20 +4580,20 @@ export default function LiveRoomClient({
               </section>
             ) : null}
 
-            {/* ==================== LIVE FINISHED (REVEAL - TEMA 1 V2 HUD) ==================== */}
+            {/* ==================== LIVE FINISHED (REVEAL) ==================== */}
             {state.room.status === "FINISHED" ? (
               <section className="mx-auto max-w-4xl space-y-8">
                 <div className="text-center">
-                  <h1 className="font-display text-3xl uppercase tracking-wider text-[#F4F6FA] sm:text-4xl">
+                  <h1 className="font-display text-3xl font-bold tracking-tight text-[#ECEAE4] sm:text-4xl">
                     Ronde Selesai!{" "}
-                    <span className="text-[#18E299]">Semua Segel Dibuka</span>
+                    <span className="text-[#8EB0EC]">Semua Segel Dibuka</span>
                   </h1>
                   {awardedPointsBanner !== null ? (
                     <p
-                      className={`mt-2 font-mono text-xs font-bold ${
+                      className={`mt-2 text-xs font-semibold ${
                         awardedPointsBanner > 0
-                          ? "text-[#18E299]"
-                          : "text-[#FFC83B]"
+                          ? "text-[#8EB0EC]"
+                          : "text-[#CFA861]"
                       }`}
                     >
                       {awardedPointsBanner > 0
@@ -4666,14 +4645,14 @@ export default function LiveRoomClient({
                     <button
                       type="button"
                       onClick={() => setIsCardFlipped((p) => !p)}
-                      className="esports-chamfer-sm min-h-[42px] border border-[#2D3852] bg-[#13161F] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#F4F6FA] transition-colors hover:border-[#2979FF] hover:bg-[#2979FF]"
+                      className="min-h-[42px] rounded-lg border border-[#2B303C] bg-[#181B22] px-5 text-xs font-semibold text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
                     >
                       {isCardFlipped ? "Balik ke ???" : "Buka Segel"}
                     </button>
                   </div>
                 ) : null}
 
-                <div className="hud-panel esports-chamfer p-6">
+                <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
                   {activeGameMode === "impostor" || activeGameMode === "trivia" ? (
                     <PartyFinishedSummary
                       impostor={activeGameMode === "impostor" ? state.impostor : null}
@@ -4683,7 +4662,7 @@ export default function LiveRoomClient({
 
                   {activeGameMode === "pokajan" && state.pokajan ? (
                     <div className="mb-6 space-y-3">
-                      <h2 className="font-display text-lg uppercase tracking-wider text-[#FFC83B]">
+                      <h2 className="font-display text-lg font-bold text-[#CFA861]">
                         Klasemen Akhir Pokajan
                       </h2>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -4693,13 +4672,13 @@ export default function LiveRoomClient({
                           .map((seat, idx) => (
                             <div
                               key={seat.seatId}
-                              className="esports-chamfer-sm flex items-center justify-between border border-[#252D40] bg-[#0B0C10]/85 px-4 py-3"
+                              className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-4 py-3"
                             >
-                              <span className="text-sm font-extrabold text-[#F4F6FA]">
+                              <span className="text-sm font-bold text-[#ECEAE4]">
                                 #{idx + 1} · {seat.nickname}
                                 {seat.isBot ? " · Bot" : ""}
                               </span>
-                              <span className="rounded-sm bg-[#FFC83B]/18 px-3 py-1 font-mono text-xs font-black text-[#FFC83B]">
+                              <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-3 py-1 text-xs font-bold tabular-nums text-[#CFA861]">
                                 {seat.coins} Koin
                               </span>
                             </div>
@@ -4711,25 +4690,25 @@ export default function LiveRoomClient({
                   {activeGameMode === "draft" &&
                   (state.draftStandings ?? []).length > 0 ? (
                     <div className="mb-6 space-y-3">
-                      <h2 className="font-display text-lg uppercase tracking-wider text-[#FFC83B]">
+                      <h2 className="font-display text-lg font-bold text-[#CFA861]">
                         Klasemen Akhir Draft Battle
                       </h2>
                       <div className="space-y-3">
                         {(state.draftStandings ?? []).map((st) => (
                           <div
                             key={st.playerId}
-                            className="esports-chamfer-sm border border-[#252D40] bg-[#0B0C10]/85 p-4"
+                            className="rounded-lg border border-[#2B303C] bg-[#111318] p-4"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <span className="font-mono text-sm font-extrabold text-[#FFC83B]">
-                                  Juara #{st.rank} // {st.nickname}
+                                <span className="text-sm font-bold text-[#CFA861]">
+                                  Juara #{st.rank} · {st.nickname}
                                 </span>
-                                <p className="font-mono text-xs text-[#9BA7C2]">
+                                <p className="text-xs text-[#949BA8]">
                                   Dasar {st.baseScore} + {st.synergyLabel} + Counter {st.counterBonus}
                                 </p>
                               </div>
-                              <span className="rounded-sm bg-[#18E299]/16 px-3 py-1 font-mono text-sm font-black text-[#18E299]">
+                              <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-3 py-1 text-sm font-bold tabular-nums text-[#8EB0EC]">
                                 {st.totalScore} Skor
                               </span>
                             </div>
@@ -4737,12 +4716,12 @@ export default function LiveRoomClient({
                               {st.cards.map((c, idx) => (
                                 <div
                                   key={c.id}
-                                  className="rounded-sm border border-[#252D40] bg-[#13161F] px-3 py-2 text-xs"
+                                  className="rounded-md border border-[#2B303C] bg-[#181B22] px-3 py-2 text-xs"
                                 >
-                                  <div className="font-bold text-[#F4F6FA]">
+                                  <div className="font-bold text-[#ECEAE4]">
                                     {idx === 0 ? `Kapten: ${c.name}` : c.name}
                                   </div>
-                                  <div className="font-mono text-[11px] text-[#9BA7C2]">
+                                  <div className="text-[11px] tabular-nums text-[#949BA8]">
                                     {c.origin} · RT {c.previewRating}
                                   </div>
                                 </div>
@@ -4754,27 +4733,27 @@ export default function LiveRoomClient({
                     </div>
                   ) : null}
 
-                  <h2 className="font-display text-lg uppercase tracking-wider text-[#F4F6FA]">
-                    Hasil Seluruh Pemain // {players.length} Peserta
+                  <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
+                    Hasil Seluruh Pemain ({players.length} Peserta)
                   </h2>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {players.map((p) => (
                       <div
                         key={p.id}
-                        className="esports-chamfer-sm border border-[#252D40] bg-[#0B0C10]/80 p-4"
+                        className="rounded-lg border border-[#2B303C] bg-[#111318] p-4"
                       >
-                        <p className="font-mono text-xs font-bold text-[#FFC83B]">
+                        <p className="text-xs font-semibold text-[#CFA861]">
                           {p.nickname}
                           {p.finishedRank
-                            ? ` // JUARA #${p.finishedRank}`
+                            ? ` · Juara #${p.finishedRank}`
                             : p.livesRemaining < 0
-                              ? " // MENYERAH"
+                              ? " · Menyerah"
                               : ""}
                         </p>
-                        <p className="mt-1 font-display text-lg text-[#F4F6FA]">
+                        <p className="mt-1 font-display text-lg font-bold text-[#ECEAE4]">
                           {p.character?.name ?? "-"}
                         </p>
-                        <p className="font-mono text-xs text-[#9BA7C2]">
+                        <p className="text-xs text-[#949BA8]">
                           {p.character
                             ? `${p.character.mediaType} · ${p.character.origin}`
                             : ""}
@@ -4792,7 +4771,7 @@ export default function LiveRoomClient({
                             setDraftBattlePickIds([]);
                             void runAction({ type: "rematch" });
                           }}
-                          className="esports-chamfer-sm min-h-[46px] bg-[#FFC83B] px-6 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] hover:bg-[#FFD866]"
+                          className="min-h-[46px] rounded-lg bg-[#CFA861] px-6 text-xs font-bold text-[#121318] hover:bg-[#DFBF7D]"
                         >
                           Main Ronde Baru
                         </button>
@@ -4800,14 +4779,14 @@ export default function LiveRoomClient({
                       {settings.tournamentId ? (
                         <Link
                           href="/tournaments"
-                          className="esports-chamfer-sm inline-flex min-h-[46px] items-center bg-[#FFC83B] px-6 font-mono text-xs font-black uppercase tracking-wider text-[#0B0C10] hover:bg-[#FFD866]"
+                          className="inline-flex min-h-[46px] items-center rounded-lg bg-[#CFA861] px-6 text-xs font-bold text-[#121318] hover:bg-[#DFBF7D]"
                         >
                           Kembali ke Bracket Turnamen
                         </Link>
                       ) : null}
                       <Link
                         href="/"
-                        className="esports-chamfer-sm inline-flex min-h-[46px] items-center border border-[#2D3852] bg-[#13161F] px-6 font-mono text-xs font-bold uppercase tracking-wider text-[#F4F6FA] hover:border-[#2979FF] hover:bg-[#2979FF]"
+                        className="inline-flex min-h-[46px] items-center rounded-lg border border-[#2B303C] bg-[#111318] px-6 text-xs font-semibold text-[#ECEAE4] hover:border-[#4A5366] hover:bg-[#1F232C]"
                       >
                         Kembali ke Beranda
                       </Link>

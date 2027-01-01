@@ -488,31 +488,29 @@ export default function BulkImportStudio({
   }
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <ThemeBackdrop themeId="aizome" />
+    <div className="relative min-h-screen bg-[#0D1019] text-[#ECEAE4]">
+      <ThemeBackdrop themeId="matte" />
 
-      <header className="hud-header-bar sticky top-0 z-40">
+      <header className="sticky top-[var(--demo-nav-h,0px)] z-40 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/admin"
-            className="flex min-h-[44px] items-center gap-2.5 pr-2"
+            className="flex min-h-[44px] items-center gap-2.5 pr-2 transition-opacity hover:opacity-85"
           >
-            <span className="esports-chamfer-sm flex h-10 w-10 items-center justify-center bg-[#2979FF] text-white">
-              <ToriiCrestIcon className="h-5 w-5" />
-            </span>
+            <ToriiCrestIcon className="h-8 w-8" />
             <span>
-              <span className="block font-display text-base uppercase tracking-wide leading-tight text-[#F2F5FA]">
+              <span className="block font-display text-sm font-bold leading-tight tracking-tight text-[#ECEAE4]">
                 Bulk Import Studio
               </span>
-              <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#18E299]">
-                MAPPOOL CURATION // ZERO DUPLICATE
+              <span className="block text-[11px] font-semibold text-[#8EB0EC]">
+                Kurasi Mappool · Zero Duplicate
               </span>
             </span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-sm border border-[#18E299]/40 bg-[#18E299]/12 px-3 py-1.5 font-mono text-xs font-extrabold tabular-nums text-[#18E299]">
-              DB: {totalInDb} KARAKTER
+          <nav className="flex flex-wrap items-center gap-4" aria-label="Navigasi import">
+            <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-3 py-1 text-xs font-semibold tabular-nums text-[#8EB0EC]">
+              DB: {totalInDb} karakter
             </span>
             {isLiveMode ? (
               <button
@@ -520,39 +518,34 @@ export default function BulkImportStudio({
                 disabled={fixingVtuberCats}
                 onClick={handleFixVtuberCategories}
                 title="Pindahkan karakter Holo no Graffiti dan VTuber lain yang masih di kategori Anime ke VTuber"
-                className="esports-chamfer-sm inline-flex min-h-[42px] items-center border border-[#18E299]/45 bg-[#13161F] px-3.5 font-mono text-xs font-bold uppercase text-[#18E299] transition-colors hover:bg-[#18E299] hover:text-[#071510] disabled:opacity-55"
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs font-semibold text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C] disabled:opacity-55"
               >
-                {fixingVtuberCats
-                  ? "Memperbaiki..."
-                  : "Fix Kategori VTuber"}
+                {fixingVtuberCats ? "Memperbaiki..." : "Fix Kategori VTuber"}
               </button>
             ) : null}
-            <Link
-              href="/admin"
-              className="esports-chamfer-sm inline-flex min-h-[42px] items-center border border-[#283248] bg-[#13161F] px-4 font-mono text-xs font-bold uppercase text-[#F2F5FA] hover:border-[#2979FF]"
-            >
+            <Link href="/admin" className="ui-nav-link">
               Admin
             </Link>
             <Link
               href="/"
-              className="esports-chamfer-sm inline-flex min-h-[42px] items-center bg-[#2979FF] px-4 font-mono text-xs font-extrabold uppercase text-white hover:bg-[#448AFF]"
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4]"
             >
               Beranda
             </Link>
-          </div>
+          </nav>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {/* Step 1: Fetch Preview Control Panel */}
-        <section className="hud-panel esports-chamfer p-6">
+        <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h1 className="font-display text-2xl uppercase tracking-wide text-[#F2F5FA] sm:text-3xl">
-                Tarik & Kurasi{" "}
-                <span className="text-[#68A3FF]">Game, Anime & VTuber</span>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-[#ECEAE4] sm:text-3xl">
+                Tarik &amp; Kurasi{" "}
+                <span className="text-[#8EB0EC]">Game, Anime &amp; VTuber</span>
               </h1>
-              <p className="mt-1 text-xs text-[#9BA7C2] sm:text-sm">
+              <p className="mt-1 text-xs text-[#B8BDC8] sm:text-sm">
                 Tarik langsung dari API game, Holodex VTuber, atau AniList ke staging preview, saring duplikat otomatis, lalu komit ke database.
               </p>
             </div>
@@ -560,17 +553,17 @@ export default function BulkImportStudio({
             <div
               role="tablist"
               aria-label="Sumber Bulk Import"
-              className="inline-flex shrink-0 flex-wrap rounded-sm border border-[#283248] bg-[#0B0C10] p-1"
+              className="inline-flex shrink-0 flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={sourceMode === "game"}
                 onClick={() => setSourceMode("game")}
-                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
+                className={`min-h-[38px] rounded-md px-3.5 text-xs font-semibold transition-colors ${
                   sourceMode === "game"
-                    ? "bg-[#2979FF] text-white"
-                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                    ? "bg-[#3D67B5] text-white"
+                    : "text-[#B8BDC8] hover:text-[#ECEAE4]"
                 }`}
               >
                 Game
@@ -580,10 +573,10 @@ export default function BulkImportStudio({
                 role="tab"
                 aria-selected={sourceMode === "vtuber"}
                 onClick={() => setSourceMode("vtuber")}
-                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
+                className={`min-h-[38px] rounded-md px-3.5 text-xs font-semibold transition-colors ${
                   sourceMode === "vtuber"
-                    ? "bg-[#18E299] text-[#071510]"
-                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                    ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                    : "text-[#B8BDC8] hover:text-[#ECEAE4]"
                 }`}
               >
                 VTuber
@@ -593,10 +586,10 @@ export default function BulkImportStudio({
                 role="tab"
                 aria-selected={sourceMode === "franchise"}
                 onClick={() => setSourceMode("franchise")}
-                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
+                className={`min-h-[38px] rounded-md px-3.5 text-xs font-semibold transition-colors ${
                   sourceMode === "franchise"
-                    ? "bg-[#FF3355] text-white"
-                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                    ? "border border-[#6E3843] bg-[#331F25] text-[#E68A95]"
+                    : "text-[#B8BDC8] hover:text-[#ECEAE4]"
                 }`}
               >
                 Per Series
@@ -606,10 +599,10 @@ export default function BulkImportStudio({
                 role="tab"
                 aria-selected={sourceMode === "top"}
                 onClick={() => setSourceMode("top")}
-                className={`min-h-[38px] rounded-sm px-3.5 font-mono text-xs font-extrabold uppercase transition-colors ${
+                className={`min-h-[38px] rounded-md px-3.5 text-xs font-semibold transition-colors ${
                   sourceMode === "top"
-                    ? "bg-[#FFC83B] text-[#0B0C10]"
-                    : "text-[#9BA7C2] hover:text-[#F2F5FA]"
+                    ? "bg-[#CFA861] text-[#121318]"
+                    : "text-[#B8BDC8] hover:text-[#ECEAE4]"
                 }`}
               >
                 Top Populer
@@ -627,7 +620,7 @@ export default function BulkImportStudio({
                     );
                     return (
                       <div key={groupName} className="space-y-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                        <p className="text-[11px] font-semibold text-[#949BA8]">
                           {groupName}
                         </p>
                         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -639,19 +632,19 @@ export default function BulkImportStudio({
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => setSelectedVtuber(src.id)}
-                                className={`rounded-2xl p-3.5 text-left transition-all ${
+                                className={`rounded-xl border p-3.5 text-left transition-colors ${
                                   active
-                                    ? "bg-[#41DFB3]/16 ring-2 ring-[#41DFB3]"
-                                    : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
+                                    ? "border-[#3D67B5] bg-[#1F232C]"
+                                    : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366] hover:bg-[#1F232C]"
                                 }`}
                               >
-                                <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                                <p className="font-display text-sm font-bold text-[#ECEAE4]">
                                   {src.label}
                                 </p>
-                                <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
+                                <p className="mt-0.5 text-[11px] font-semibold text-[#8EB0EC]">
                                   Holodex API v2
                                 </p>
-                                <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
+                                <p className="mt-1.5 text-[11px] leading-snug text-[#B8BDC8]">
                                   {src.description}
                                 </p>
                               </button>
@@ -663,11 +656,11 @@ export default function BulkImportStudio({
                   }
                 )}
 
-                <div className="flex flex-col gap-3 rounded-2xl bg-[#0D111C]/75 p-4 ring-1 ring-white/10 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-4 sm:flex-row sm:items-end sm:justify-between">
                   <div className="flex-1 space-y-2">
                     <label
                       htmlFor="holodex-api-key"
-                      className="block text-xs font-bold text-[#C4CADB]"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
                     >
                       Holodex API Key (opsional jika HOLODEX_API_KEY sudah diisi di Vercel)
                     </label>
@@ -677,16 +670,16 @@ export default function BulkImportStudio({
                       value={holodexApiKey}
                       onChange={(e) => setHolodexApiKey(e.target.value)}
                       placeholder="Kosongkan jika pakai ENV server, atau paste key gratis dari holodex.net..."
-                      className="min-h-[42px] w-full rounded-xl bg-[#141C2E] px-3.5 text-xs text-[#F6F3EC] placeholder:text-[#8E9AB8] ring-1 ring-white/12 focus:outline-none focus:ring-2 focus:ring-[#41DFB3]"
+                      className="min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                     />
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#B8BDC8]">
                       <input
                         type="checkbox"
                         checked={includeInactiveVtuber}
                         onChange={(e) =>
                           setIncludeInactiveVtuber(e.target.checked)
                         }
-                        className="h-4 w-4 accent-[#41DFB3]"
+                        className="h-4 w-4 accent-[#3D67B5]"
                       />
                       Sertakan VTuber graduated atau non-aktif
                     </label>
@@ -695,7 +688,7 @@ export default function BulkImportStudio({
                   <button
                     type="submit"
                     disabled={fetching}
-                    className="min-h-[46px] shrink-0 rounded-full bg-[#41DFB3] px-6 text-sm font-extrabold text-[#0B1512] hover:bg-[#62e9c2] disabled:opacity-55"
+                    className="min-h-[46px] shrink-0 rounded-lg bg-[#3D67B5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-55"
                   >
                     {fetching
                       ? "Menarik Data VTuber..."
@@ -720,7 +713,7 @@ export default function BulkImportStudio({
                   );
                   return (
                     <div key={groupName} className="space-y-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CA8C2]">
+                      <p className="text-[11px] font-semibold text-[#949BA8]">
                         {groupName}
                       </p>
                       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -732,19 +725,19 @@ export default function BulkImportStudio({
                               type="button"
                               aria-pressed={active}
                               onClick={() => setSelectedGame(game.id)}
-                              className={`rounded-2xl p-3.5 text-left transition-all ${
+                              className={`rounded-xl border p-3.5 text-left transition-colors ${
                                 active
-                                  ? "bg-[#F0C457]/16 ring-2 ring-[#F0C457]"
-                                  : "bg-[#0D111C]/80 ring-1 ring-white/12 hover:bg-[#161D31]"
+                                  ? "border-[#CFA861] bg-[#2B2418]"
+                                  : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366] hover:bg-[#1F232C]"
                               }`}
                             >
-                              <p className="font-display text-sm font-extrabold text-[#F6F3EC]">
+                              <p className="font-display text-sm font-bold text-[#ECEAE4]">
                                 {game.label}
                               </p>
-                              <p className="mt-0.5 text-[11px] font-bold text-[#41DFB3]">
+                              <p className="mt-0.5 text-[11px] font-semibold text-[#8EB0EC]">
                                 {game.provider}
                               </p>
-                              <p className="mt-1.5 text-[11px] leading-snug text-[#C4CADB]">
+                              <p className="mt-1.5 text-[11px] leading-snug text-[#B8BDC8]">
                                 {game.description}
                               </p>
                             </button>
@@ -757,12 +750,12 @@ export default function BulkImportStudio({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <div className="flex flex-wrap items-center gap-4">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#41DFB3]">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#8EB0EC]">
                       <input
                         type="checkbox"
                         checked={includeNpcs}
                         onChange={(e) => setIncludeNpcs(e.target.checked)}
-                        className="h-4 w-4 accent-[#41DFB3]"
+                        className="h-4 w-4 accent-[#3D67B5]"
                       />
                       Sertakan NPC &amp; karakter non-playable
                     </label>
@@ -771,14 +764,14 @@ export default function BulkImportStudio({
                         (g) => g.id === selectedGame
                       );
                       return activeGame?.variantLabel ? (
-                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#B8BDC8]">
                           <input
                             type="checkbox"
                             checked={includeVariants}
                             onChange={(e) =>
                               setIncludeVariants(e.target.checked)
                             }
-                            className="h-4 w-4 accent-[#F0C457]"
+                            className="h-4 w-4 accent-[#CFA861]"
                           />
                           {activeGame.variantLabel}
                         </label>
@@ -789,7 +782,7 @@ export default function BulkImportStudio({
                   <button
                     type="submit"
                     disabled={fetching}
-                    className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
+                    className="min-h-[46px] shrink-0 rounded-lg bg-[#CFA861] px-6 text-sm font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-55"
                   >
                     {fetching
                       ? "Menarik Data Game..."
@@ -808,21 +801,21 @@ export default function BulkImportStudio({
                       <label htmlFor="import-series-input" className="sr-only">
                         Nama Series atau Franchise
                       </label>
-                      <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C4CADB]" />
+                      <SearchGlassIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#949BA8]" />
                       <input
                         id="import-series-input"
                         type="text"
                         value={franchiseQuery}
                         onChange={(e) => setFranchiseQuery(e.target.value)}
                         placeholder="Ketik judul anime: misal Frieren, Jujutsu Kaisen, One Piece, Solo Leveling..."
-                        className="min-h-[46px] w-full rounded-2xl bg-[#0D111C] pl-11 pr-4 text-sm text-[#F6F3EC] ring-1 ring-white/15"
+                        className="min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] pl-11 pr-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
                   ) : (
-                    <div className="flex flex-1 items-center gap-3 rounded-2xl bg-[#0D111C] px-4 ring-1 ring-white/15">
+                    <div className="flex flex-1 items-center gap-3 rounded-lg border border-[#2B303C] bg-[#111318] px-4">
                       <label
                         htmlFor="import-page-input"
-                        className="text-xs font-bold text-[#C4CADB]"
+                        className="text-xs font-semibold text-[#B8BDC8]"
                       >
                         Halaman Top 50 AniList
                       </label>
@@ -837,7 +830,7 @@ export default function BulkImportStudio({
                             Math.min(300, Math.max(1, Number(e.target.value) || 1))
                           )
                         }
-                        className="min-h-[46px] w-24 bg-transparent text-sm font-extrabold text-[#F0C457] focus:outline-none"
+                        className="min-h-[46px] w-24 bg-transparent text-sm font-bold tabular-nums text-[#CFA861] focus:outline-none"
                       />
                     </div>
                   )}
@@ -848,10 +841,10 @@ export default function BulkImportStudio({
                     onChange={(e) =>
                       setCategory(e.target.value as CategoryId | "auto")
                     }
-                    className="min-h-[46px] rounded-2xl bg-[#0D111C] px-4 text-xs font-bold text-[#F6F3EC] ring-1 ring-white/15"
+                    className="min-h-[46px] rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-xs font-semibold text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                   >
                     <option value="auto">Kategori: Deteksi Otomatis</option>
-                    <option value="anime-japan">Anime & Kultur Jepang</option>
+                    <option value="anime-japan">Anime &amp; Kultur Jepang</option>
                     <option value="game-anime">Game Anime Style</option>
                     <option value="vtuber">Streamer / VTuber</option>
                   </select>
@@ -859,7 +852,7 @@ export default function BulkImportStudio({
                   <button
                     type="submit"
                     disabled={fetching || autoSyncing}
-                    className="min-h-[46px] shrink-0 rounded-full bg-[#F0C457] px-6 text-sm font-extrabold text-[#0D111C] hover:bg-[#f7d57b] disabled:opacity-55"
+                    className="min-h-[46px] shrink-0 rounded-lg bg-[#CFA861] px-6 text-sm font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-55"
                   >
                     {fetching
                       ? "Menarik Preview..."
@@ -870,13 +863,13 @@ export default function BulkImportStudio({
                 </div>
 
                 {sourceMode === "top" ? (
-                  <div className="rounded-2xl bg-[#0D111C]/85 p-4 ring-1 ring-[#41DFB3]/30">
+                  <div className="rounded-xl border border-[#3D67B5] bg-[#111318] p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <p className="font-display text-sm font-extrabold text-[#41DFB3]">
+                        <p className="font-display text-sm font-bold text-[#8EB0EC]">
                           Tarik Semua Karakter AniList Otomatis
                         </p>
-                        <p className="mt-0.5 text-xs text-[#C4CADB]">
+                        <p className="mt-0.5 text-xs text-[#B8BDC8]">
                           Berjalan halaman demi halaman tanpa henti, otomatis
                           melewati karakter yang sudah ada di database dan
                           menyesuaikan jeda jika terkena rate limit.
@@ -887,7 +880,7 @@ export default function BulkImportStudio({
                           <button
                             type="button"
                             onClick={handleStopAutoSyncAniList}
-                            className="min-h-[44px] rounded-full bg-[#B42336] px-5 text-xs font-extrabold text-[#F6F3EC] transition-colors hover:bg-[#cf2c42]"
+                            className="min-h-[44px] rounded-lg border border-[#6E3843] bg-[#331F25] px-5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
                           >
                             Berhenti
                           </button>
@@ -896,7 +889,7 @@ export default function BulkImportStudio({
                             type="button"
                             disabled={!isLiveMode || fetching}
                             onClick={handleStartAutoSyncAniList}
-                            className="min-h-[44px] rounded-full bg-[#41DFB3] px-5 text-xs font-extrabold text-[#0B1512] transition-colors hover:bg-[#62e9c2] disabled:opacity-50"
+                            className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-50"
                           >
                             Tarik Semua AniList
                           </button>
@@ -905,17 +898,17 @@ export default function BulkImportStudio({
                     </div>
 
                     {autoSyncStats ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 pt-3 text-xs tabular-nums">
-                        <span className="font-bold text-[#F6F3EC]">
+                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#252B3B] pt-3 text-xs tabular-nums">
+                        <span className="font-semibold text-[#ECEAE4]">
                           {autoSyncStats.statusText}
                         </span>
-                        <span className="font-bold text-[#41DFB3]">
+                        <span className="font-semibold text-[#8EB0EC]">
                           +{autoSyncStats.totalInserted} baru
                         </span>
-                        <span className="text-[#9CA8C2]">
+                        <span className="text-[#949BA8]">
                           {autoSyncStats.totalSkipped} duplikat dilewati
                         </span>
-                        <span className="text-[#F0C457]">
+                        <span className="text-[#CFA861]">
                           {autoSyncStats.pagesDone} halaman selesai
                         </span>
                       </div>
@@ -924,12 +917,12 @@ export default function BulkImportStudio({
                 ) : null}
 
                 {sourceMode === "franchise" ? (
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#C4CADB]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#B8BDC8]">
                     <input
                       type="checkbox"
                       checked={includeBackground}
                       onChange={(e) => setIncludeBackground(e.target.checked)}
-                      className="h-4 w-4 accent-[#41DFB3]"
+                      className="h-4 w-4 accent-[#3D67B5]"
                     />
                     Sertakan karakter figuran / background dari series ini
                   </label>
@@ -941,7 +934,7 @@ export default function BulkImportStudio({
           {errorMsg ? (
             <p
               role="alert"
-              className="mt-4 rounded-2xl bg-[#F47C87]/16 px-4 py-2.5 text-xs font-bold text-[#F47C87]"
+              className="mt-4 rounded-lg border border-[#6E3843] bg-[#331F25] px-4 py-2.5 text-xs font-semibold text-[#E68A95]"
             >
               {errorMsg}
             </p>
@@ -950,7 +943,7 @@ export default function BulkImportStudio({
           {resultNotice ? (
             <p
               role="status"
-              className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-[#41DFB3]/16 px-4 py-2.5 text-xs font-bold text-[#41DFB3]"
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-4 py-2.5 text-xs font-semibold text-[#8EB0EC]"
             >
               <CheckSealIcon className="h-4 w-4 shrink-0" />
               {resultNotice}
@@ -961,26 +954,26 @@ export default function BulkImportStudio({
         {/* Step 2: Staging Review & Selective Commit */}
         {stagedList.length > 0 ? (
           <section className="space-y-4">
-            {/* Responsive Action & Filter Bar (only sticky on lg: so mobile cards are never covered!) */}
-            <div className="hud-panel flex flex-col gap-3 rounded-sm border-[#2979FF]/45 p-4 lg:sticky lg:top-[72px] lg:z-30 lg:flex-row lg:items-center lg:justify-between">
+            {/* Responsive Action & Filter Bar */}
+            <div className="flex flex-col gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:sticky lg:top-[72px] lg:z-30 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-1">
-                <p className="font-display text-lg font-extrabold text-[#F6F3EC]">
+                <p className="font-display text-lg font-bold text-[#ECEAE4]">
                   {batchLabel}
                 </p>
                 {summary ? (
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[#F6F3EC]">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold tabular-nums">
+                    <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-0.5 text-[#ECEAE4]">
                       Ditarik: {summary.fetched}
                     </span>
-                    <span className="rounded-full bg-[#41DFB3]/18 px-2.5 py-0.5 text-[#41DFB3]">
+                    <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-2.5 py-0.5 text-[#8EB0EC]">
                       Baru: {summary.newCount}
                     </span>
                     {summary.disambiguateCount > 0 ? (
-                      <span className="rounded-full bg-[#F0C457]/18 px-2.5 py-0.5 text-[#F0C457]">
+                      <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[#CFA861]">
                         Beda Series: {summary.disambiguateCount}
                       </span>
                     ) : null}
-                    <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[#C4CADB]">
+                    <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-0.5 text-[#949BA8]">
                       Sudah di DB: {summary.duplicateCount}
                     </span>
                   </div>
@@ -994,28 +987,28 @@ export default function BulkImportStudio({
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
                   placeholder="Filter nama di preview..."
-                  className="min-h-[40px] w-44 rounded-full bg-[#0D111C] px-3.5 text-xs text-[#F6F3EC] ring-1 ring-white/15"
+                  className="min-h-[40px] w-44 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
-                <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full bg-[#0D111C] px-3 text-xs font-semibold text-[#C4CADB] ring-1 ring-white/12">
+                <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#B8BDC8]">
                   <input
                     type="checkbox"
                     checked={hideDuplicates}
                     onChange={(e) => setHideDuplicates(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#F0C457]"
+                    className="h-3.5 w-3.5 accent-[#CFA861]"
                   />
                   Hanya Baru
                 </label>
                 <button
                   type="button"
                   onClick={selectAllNew}
-                  className="min-h-[40px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#F6F3EC] hover:bg-white/18"
+                  className="min-h-[40px] rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#ECEAE4] hover:border-[#4A5366]"
                 >
                   Pilih Semua Baru
                 </button>
                 <button
                   type="button"
                   onClick={clearSelection}
-                  className="min-h-[40px] rounded-full bg-white/10 px-3.5 text-xs font-bold text-[#C4CADB] hover:text-[#F6F3EC]"
+                  className="min-h-[40px] rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs font-semibold text-[#B8BDC8] hover:text-[#ECEAE4]"
                 >
                   Batal Pilih
                 </button>
@@ -1023,7 +1016,7 @@ export default function BulkImportStudio({
                   type="button"
                   disabled={committing || selectedIds.size === 0}
                   onClick={handleCommitSelected}
-                  className="min-h-[42px] rounded-full bg-[#41DFB3] px-5 text-xs font-extrabold text-[#0B1512] hover:bg-[#5ce8c0] disabled:opacity-45"
+                  className="min-h-[42px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
                 >
                   {committing
                     ? commitProgress || "Menyimpan ke database..."
@@ -1034,7 +1027,7 @@ export default function BulkImportStudio({
 
             {/* Staging Character Grid */}
             {visibleItems.length === 0 ? (
-              <div className="panel-soft rounded-3xl p-8 text-center text-sm text-[#C4CADB]">
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-8 text-center text-sm text-[#B8BDC8]">
                 Tidak ada karakter yang cocok dengan filter preview saat ini.
               </div>
             ) : (
@@ -1051,29 +1044,29 @@ export default function BulkImportStudio({
                       disabled={isDup}
                       aria-pressed={isSelected}
                       onClick={() => toggleSelect(item)}
-                      className={`group flex items-start gap-3 rounded-2xl p-3 text-left transition-all ${
+                      className={`group flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                         isDup
-                          ? "cursor-not-allowed bg-[#111625]/60 opacity-55 ring-1 ring-white/8"
+                          ? "cursor-not-allowed border-[#252B3B] bg-[#111318] opacity-55"
                           : isSelected
-                            ? "bg-[#41DFB3]/12 ring-2 ring-[#41DFB3]"
-                            : "panel-soft hover:bg-[#1A2237]"
+                            ? "border-[#3D67B5] bg-[#1F232C]"
+                            : "border-[#2B303C] bg-[#181B22] hover:border-[#4A5366] hover:bg-[#1F232C]"
                       }`}
                     >
                       <CharacterThumb character={item} size="md" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="truncate font-display text-sm font-extrabold text-[#F6F3EC]">
+                          <span className="truncate font-display text-sm font-bold text-[#ECEAE4]">
                             {item.name}
                           </span>
                           <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               isDup
-                                ? "bg-white/10 text-[#C4CADB]"
+                                ? "border border-[#2B303C] bg-[#181B22] text-[#949BA8]"
                                 : isDisambig
-                                  ? "bg-[#F0C457] text-[#0D111C]"
+                                  ? "bg-[#CFA861] text-[#121318]"
                                   : isSelected
-                                    ? "bg-[#41DFB3] text-[#0B1512]"
-                                    : "bg-white/12 text-[#F6F3EC]"
+                                    ? "bg-[#3D67B5] text-white"
+                                    : "border border-[#2B303C] bg-[#111318] text-[#ECEAE4]"
                             }`}
                           >
                             {isDup
@@ -1086,19 +1079,19 @@ export default function BulkImportStudio({
                           </span>
                         </div>
 
-                        <p className="truncate text-[11px] text-[#C4CADB]">
+                        <p className="truncate text-[11px] text-[#B8BDC8]">
                           {item.origin} · {item.mediaType} · RT{" "}
                           {item.previewRating}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.role ? (
-                            <span className="rounded bg-white/8 px-1.5 py-0.5 text-[10px] font-bold text-[#D6DCEB]">
+                            <span className="rounded bg-[#111318] px-1.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
                               {item.role}
                             </span>
                           ) : null}
                           {item.statusReason ? (
-                            <span className="truncate text-[10px] font-semibold text-[#F0C457]">
+                            <span className="truncate text-[10px] font-semibold text-[#CFA861]">
                               {item.statusReason}
                             </span>
                           ) : null}
@@ -1111,14 +1104,14 @@ export default function BulkImportStudio({
             )}
           </section>
         ) : (
-          <section className="panel-soft rounded-3xl p-10 text-center">
-            <p className="font-display text-xl font-extrabold text-[#F6F3EC]">
+          <section className="rounded-xl border border-[#2B303C] bg-[#181B22] p-10 text-center">
+            <p className="font-display text-xl font-bold text-[#ECEAE4]">
               Siap Menarik Preview Karakter
             </p>
-            <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#C4CADB]">
+            <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#B8BDC8]">
               Ketik nama anime atau game di atas lalu klik{" "}
-              <strong className="text-[#F0C457]">Tarik Preview Series</strong>.
-              Semua karakter utama & pendukung akan muncul di sini dulu —
+              <strong className="text-[#CFA861]">Tarik Preview Series</strong>.
+              Semua karakter utama &amp; pendukung akan muncul di sini dulu:
               karakter yang sudah ada di database otomatis ditandai dan dikunci agar
               nol duplikat.
             </p>
