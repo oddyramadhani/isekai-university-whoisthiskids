@@ -2152,8 +2152,8 @@ export default function PreviewApp({
               </div>
             ) : null}
 
-            {/* Banner Pennant Party Cards Grid */}
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+            {/* Matte Slate Roster Cards Grid (Centered 1–4 cols) */}
+            <div className="flex flex-wrap justify-center gap-3.5 sm:gap-4">
               {[
                 {
                   id: "me",
@@ -2207,186 +2207,170 @@ export default function PreviewApp({
                       PROFILE_BANNERS.length
                   ];
                 const accent = p.accentColor || "#5682D4";
-                const frameBg = p.isHost
-                  ? "bg-[#CFA861]"
+                const frameBorder = p.isHost
+                  ? "border-[#CFA861]/85 shadow-[0_0_0_1px_rgba(207,168,97,0.2)]"
                   : p.isReady
-                    ? "bg-[#3D67B5]"
-                    : "bg-[#2B303C]";
+                    ? "border-[#3D67B5] shadow-[0_0_0_1px_rgba(61,103,181,0.2)]"
+                    : "border-[#2B303C]";
 
                 return (
                   <div
                     key={p.id}
-                    className="party-card-shell hover-zone"
+                    className="party-card-shell hover-zone w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]"
                   >
-                    <div
-                      className={`shape-pennant ${frameBg} h-[306px] p-[2px] sm:h-[330px]`}
+                    <article
+                      style={{ background: presetBanner.background }}
+                      className={`relative flex h-[264px] w-full flex-col overflow-hidden rounded-xl border bg-[#181B22] transition-colors sm:h-[300px] ${frameBorder}`}
                     >
-                      <article
-                        style={{ background: presetBanner.background }}
-                        className="shape-pennant relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#181B22]"
-                      >
-                        {p.bannerImageUrl ? (
-                          <img
-                            src={p.bannerImageUrl}
-                            alt=""
-                            width={260}
-                            height={340}
-                            referrerPolicy="no-referrer"
-                            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
-                          />
-                        ) : (
+                      {p.bannerImageUrl ? (
+                        <img
+                          src={p.bannerImageUrl}
+                          alt=""
+                          width={260}
+                          height={340}
+                          referrerPolicy="no-referrer"
+                          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[104px] text-white/[0.06]"
+                        >
+                          {sig.kanji}
+                        </span>
+                      )}
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 ${
+                          p.bannerImageUrl
+                            ? "bg-gradient-to-b from-[#111318]/80 via-[#111318]/35 to-[#111318]/95"
+                            : "bg-gradient-to-b from-[#111318]/30 via-transparent to-[#111318]/90"
+                        }`}
+                      />
+
+                      {/* Top Row */}
+                      <div className="relative z-10 flex shrink-0 items-center justify-between px-3 pt-3 sm:px-3.5">
+                        <div className="flex items-center gap-1.5">
                           <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[112px] text-white/[0.06]"
+                            title="Online"
+                            className="h-2 w-2 shrink-0 rounded-full bg-[#3D67B5]"
+                          />
+                          {p.isHost ? (
+                            <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
+                              Host
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-semibold tabular-nums text-[#ECEAE4]/85">
+                              {p.hasDiscord ? `${p.wins} menang` : "Tamu"}
+                            </span>
+                          )}
+                        </div>
+
+                        {!p.isMe ? (
+                          <button
+                            type="button"
+                            onClick={() => handleKickPlayer(p.rawName)}
+                            title={`Kick ${p.nickname}`}
+                            aria-label={`Kick ${p.nickname}`}
+                            className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
                           >
-                            {sig.kanji}
+                            <CrossSealIcon className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span className="h-7" />
+                        )}
+                      </div>
+
+                      {/* Center: Avatar + Name + Sigil/Title */}
+                      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-2 text-center">
+                        <span
+                          style={{ color: accent }}
+                          className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-[#2B303C] bg-[#111318] font-display text-2xl font-bold shadow-lg sm:h-[72px] sm:w-[72px]"
+                        >
+                          {p.avatarImageUrl ? (
+                            <img
+                              src={p.avatarImageUrl}
+                              alt={p.nickname}
+                              width={72}
+                              height={72}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            sig.kanji
+                          )}
+                        </span>
+
+                        <h2 className="mt-2.5 w-full truncate font-display text-sm font-bold text-[#ECEAE4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-base">
+                          {p.nickname}
+                        </h2>
+                        {p.grantedTitle ? (
+                          <span className="mt-1 max-w-full truncate rounded-md border border-[#5E4E2E] bg-[#2B2418]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                            {p.grantedTitle}
+                          </span>
+                        ) : (
+                          <span className="mt-1 max-w-full truncate rounded-md border border-[#2B303C] bg-[#111318]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
+                            {sig.shortLabel}
                           </span>
                         )}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111318] via-[#111318]/50 to-transparent"
-                        />
+                      </div>
 
-                        {/* Top Row */}
-                        <div className="relative z-10 flex items-center justify-between px-3.5 pt-3">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              title="Online"
-                              className="h-2 w-2 shrink-0 rounded-full bg-[#3D67B5]"
-                            />
-                            {p.isHost ? (
-                              <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
-                                Host
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-semibold tabular-nums text-[#B8BDC8]">
-                                {p.hasDiscord ? `${p.wins} menang` : "Tamu"}
-                              </span>
-                            )}
-                          </div>
-
-                          {!p.isMe ? (
-                            <button
-                              type="button"
-                              onClick={() => handleKickPlayer(p.rawName)}
-                              title={`Kick ${p.nickname}`}
-                              aria-label={`Kick ${p.nickname}`}
-                              className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
-                            >
-                              <CrossSealIcon className="h-3.5 w-3.5" />
-                            </button>
-                          ) : (
-                            <span />
-                          )}
-                        </div>
-
-                        {/* Center: Avatar + Name + Sigil/Title */}
-                        <div className="relative z-10 flex flex-col items-center px-3 text-center">
-                          <span
-                            style={{ color: accent }}
-                            className="flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-xl border border-[#2B303C] bg-[#111318] font-display text-2xl font-bold"
+                      {/* Bottom READY Button / Status */}
+                      <div className="relative z-10 shrink-0 px-2.5 pb-2.5 sm:px-3 sm:pb-3">
+                        {p.isMe ? (
+                          <button
+                            type="button"
+                            onClick={() => setMyReady((prev) => !prev)}
+                            className={`flex h-9 w-full items-center justify-center rounded-lg border text-xs font-bold uppercase tracking-wider transition-colors sm:h-10 ${
+                              p.isReady
+                                ? "border-[#5682D4] bg-[#3D67B5] text-white hover:bg-[#4974C4]"
+                                : "border-[#2B303C] bg-[#181B22]/95 text-[#ECEAE4] hover:border-[#5682D4] hover:bg-[#1F232C]"
+                            }`}
                           >
-                            {p.avatarImageUrl ? (
-                              <img
-                                src={p.avatarImageUrl}
-                                alt={p.nickname}
-                                width={72}
-                                height={72}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              sig.kanji
-                            )}
-                          </span>
-
-                          <h2 className="mt-3 w-full truncate font-display text-base font-bold text-[#ECEAE4]">
-                            {p.nickname}
-                          </h2>
-                          {p.grantedTitle ? (
+                            {p.isReady ? "SIAP" : "BELUM SIAP"}
+                          </button>
+                        ) : (
+                          <div
+                            className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[11px] font-bold uppercase tracking-wider sm:h-10 ${
+                              p.isReady
+                                ? "border-[#3D67B5]/65 bg-[#1F232C]/95 text-[#8EB0EC]"
+                                : "border-[#2B303C] bg-[#111318]/90 text-[#949BA8]"
+                            }`}
+                          >
                             <span
-                              className="mt-1 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]"
-                            >
-                              {p.grantedTitle}
-                            </span>
-                          ) : (
-                            <span className="mt-1 rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
-                              {sig.shortLabel}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Bottom Heraldic Pennant-Crest READY Button / Status */}
-                        <div className="relative z-10 px-2.5 pb-2 pt-1">
-                          {p.isMe ? (
-                            <div
-                              className={`pennant-crest p-[1.5px] transition hover:brightness-105 ${
-                                p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                p.isReady ? "bg-[#5682D4]" : "bg-[#4A5366]"
                               }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => setMyReady((prev) => !prev)}
-                                className={`pennant-crest flex h-[54px] w-full items-start justify-center pt-2.5 text-xs font-bold tracking-wider transition-colors ${
-                                  p.isReady
-                                    ? "bg-[#3D67B5] text-white"
-                                    : "bg-[#181B22] text-[#ECEAE4] hover:bg-[#1F232C]"
-                                }`}
-                              >
-                                {p.isReady ? "SIAP" : "BELUM SIAP"}
-                              </button>
-                            </div>
-                          ) : (
-                            <div
-                              className={`pennant-crest p-[1.5px] ${
-                                p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
-                              }`}
-                            >
-                              <div
-                                className={`pennant-crest flex h-[54px] w-full items-start justify-center gap-1.5 pt-2.5 text-[11px] font-bold tracking-wider ${
-                                  p.isReady
-                                    ? "bg-[#1F232C] text-[#8EB0EC]"
-                                    : "bg-[#111318] text-[#949BA8]"
-                                }`}
-                              >
-                                <span
-                                  className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                                    p.isReady ? "bg-[#3D67B5]" : "bg-[#4A5366]"
-                                  }`}
-                                />
-                                <span>{p.isReady ? "SIAP" : "BELUM SIAP"}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </article>
-                    </div>
+                            />
+                            <span>{p.isReady ? "SIAP" : "BELUM SIAP"}</span>
+                          </div>
+                        )}
+                      </div>
+                    </article>
                   </div>
                 );
               })}
 
-              {/* Empty Pennant Invite Slot */}
+              {/* Empty Matte Invite Slot */}
               {1 + partyOpponents.length < 8 ? (
-                <div className="party-card-shell">
-                  <div className="shape-pennant h-[306px] bg-[#2B303C] p-[2px] transition-colors hover:bg-[#5682D4] sm:h-[330px]">
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      className="shape-pennant group flex h-full w-full flex-col items-center justify-center gap-3 bg-[#181B22] p-4 pb-10 text-center transition-colors hover:bg-[#1F232C]"
-                    >
-                      <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
-                        <PlusInviteIcon className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <p className="font-display text-sm font-bold text-[#ECEAE4]">
-                          {copiedCode ? "Kode Tersalin" : "Undang Teman"}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#949BA8]">
-                          Klik untuk salin kode
-                        </p>
-                      </div>
-                    </button>
-                  </div>
+                <div className="party-card-shell w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]">
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    className="group flex h-[264px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#2B303C] bg-[#181B22]/75 p-4 text-center transition-colors hover:border-[#5682D4] hover:bg-[#1F232C] sm:h-[300px]"
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
+                      <PlusInviteIcon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="font-display text-sm font-bold text-[#ECEAE4]">
+                        {copiedCode ? "Kode Tersalin" : "Undang Teman"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#949BA8]">
+                        Klik untuk salin kode
+                      </p>
+                    </div>
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -2493,7 +2477,7 @@ export default function PreviewApp({
                             onClick={() => setPartyFinish(opt.id)}
                             className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
                               partyFinish === opt.id
-                                ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
+                                ? "bg-[#3D67B5] text-white"
                                 : "text-[#949BA8] hover:text-[#ECEAE4]"
                             }`}
                           >

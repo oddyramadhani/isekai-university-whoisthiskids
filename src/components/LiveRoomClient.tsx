@@ -2372,8 +2372,8 @@ export default function LiveRoomClient({
                   </div>
                 </div>
 
-                {/* Banner Pennant Party Cards Grid (Tema 1 V2) */}
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                {/* Matte Slate Roster Cards Grid (Centered 1–4 cols) */}
+                <div className="flex flex-wrap justify-center gap-3.5 sm:gap-4">
                   {players.map((p) => {
                     const sig =
                       HOUSE_SIGILS.find((s) => s.id === p.sigilId) ??
@@ -2385,510 +2385,506 @@ export default function LiveRoomClient({
                           PROFILE_BANNERS.length
                       ];
                     const accent = p.accentColor || "#5682D4";
-                    const frameBg = p.isHost
-                      ? "bg-[#CFA861]"
+                    const frameBorder = p.isHost
+                      ? "border-[#CFA861]/85 shadow-[0_0_0_1px_rgba(207,168,97,0.2)]"
                       : p.isReady
-                        ? "bg-[#3D67B5]"
-                        : "bg-[#2B303C]";
+                        ? "border-[#3D67B5] shadow-[0_0_0_1px_rgba(61,103,181,0.2)]"
+                        : "border-[#2B303C]";
 
                     return (
-                      <div key={p.id} className="party-card-shell hover-zone">
-                        <div
-                          className={`shape-pennant ${frameBg} h-[306px] p-[2px] sm:h-[330px]`}
+                      <div
+                        key={p.id}
+                        className="party-card-shell hover-zone w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]"
+                      >
+                        <article
+                          style={{ background: presetBanner.background }}
+                          className={`relative flex h-[264px] w-full flex-col overflow-hidden rounded-xl border bg-[#181B22] transition-colors sm:h-[300px] ${frameBorder}`}
                         >
-                          <article
-                            style={{ background: presetBanner.background }}
-                            className="shape-pennant relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#181B22]"
-                          >
-                            {/* Reused Player Profile Banner */}
-                            {p.bannerImageUrl ? (
-                              <img
-                                src={p.bannerImageUrl}
-                                alt=""
-                                width={260}
-                                height={340}
-                                referrerPolicy="no-referrer"
-                                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
+                          {/* Reused Player Profile Banner */}
+                          {p.bannerImageUrl ? (
+                            <img
+                              src={p.bannerImageUrl}
+                              alt=""
+                              width={260}
+                              height={340}
+                              referrerPolicy="no-referrer"
+                              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[104px] text-white/[0.06]"
+                            >
+                              {sig.kanji}
+                            </span>
+                          )}
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute inset-0 ${
+                              p.bannerImageUrl
+                                ? "bg-gradient-to-b from-[#111318]/80 via-[#111318]/35 to-[#111318]/95"
+                                : "bg-gradient-to-b from-[#111318]/30 via-transparent to-[#111318]/90"
+                            }`}
+                          />
+
+                          {/* Top Row: Online dot + Host badge / Wins + Hover-only Kick */}
+                          <div className="relative z-10 flex shrink-0 items-center justify-between px-3 pt-3 sm:px-3.5">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                title={
+                                  p.isOnline !== false
+                                    ? "Online"
+                                    : "Tidak aktif sementara"
+                                }
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  p.isOnline !== false
+                                    ? "bg-[#3D67B5]"
+                                    : "bg-[#CFA861]"
+                                }`}
                               />
+                              {p.isHost ? (
+                                <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
+                                  Host
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold tabular-nums text-[#ECEAE4]/85">
+                                  {p.isOnline === false
+                                    ? "AFK"
+                                    : p.hasDiscord
+                                      ? `${p.wins ?? 0} menang`
+                                      : "Tamu"}
+                                </span>
+                              )}
+                            </div>
+
+                            {state.isHost && !p.isMe ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction({
+                                    type: "kick_player",
+                                    targetPlayerId: p.id,
+                                  })
+                                }
+                                title={`Kick ${p.nickname}`}
+                                aria-label={`Kick ${p.nickname}`}
+                                className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
+                              >
+                                <CrossSealIcon className="h-3.5 w-3.5" />
+                              </button>
+                            ) : (
+                              <span className="h-7" />
+                            )}
+                          </div>
+
+                          {/* Center: Clickable Avatar + Name + Custom Title */}
+                          <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-2 text-center">
+                            {p.usernameSlug ? (
+                              <Link
+                                href={`/u/${p.usernameSlug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`Lihat profil ${p.nickname}`}
+                                style={{ color: accent }}
+                                className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-[#2B303C] bg-[#111318] font-display text-2xl font-bold shadow-lg transition-colors hover:border-[#5682D4] sm:h-[72px] sm:w-[72px]"
+                              >
+                                {p.avatarImageUrl ? (
+                                  <img
+                                    src={p.avatarImageUrl}
+                                    alt={p.nickname}
+                                    width={72}
+                                    height={72}
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  sig.kanji
+                                )}
+                              </Link>
                             ) : (
                               <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[112px] text-white/[0.06]"
+                                style={{ color: accent }}
+                                className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-[#2B303C] bg-[#111318] font-display text-2xl font-bold shadow-lg sm:h-[72px] sm:w-[72px]"
                               >
-                                {sig.kanji}
+                                {p.avatarImageUrl ? (
+                                  <img
+                                    src={p.avatarImageUrl}
+                                    alt={p.nickname}
+                                    width={72}
+                                    height={72}
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  sig.kanji
+                                )}
                               </span>
                             )}
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111318] via-[#111318]/50 to-transparent"
-                            />
 
-                            {/* Top Row: Online dot + Host badge / Wins + Hover-only Kick */}
-                            <div className="relative z-10 flex items-center justify-between px-3.5 pt-3">
-                              <div className="flex items-center gap-1.5">
+                            <h2 className="mt-2.5 w-full truncate font-display text-sm font-bold text-[#ECEAE4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-base">
+                              {p.nickname}
+                            </h2>
+                            {p.grantedTitle ? (
+                              <span className="mt-1 max-w-full truncate rounded-md border border-[#5E4E2E] bg-[#2B2418]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                                {p.grantedTitle}
+                              </span>
+                            ) : (
+                              <span className="mt-1 max-w-full truncate rounded-md border border-[#2B303C] bg-[#111318]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
+                                {sig.shortLabel}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Bottom READY Button / Status */}
+                          <div className="relative z-10 shrink-0 px-2.5 pb-2.5 sm:px-3 sm:pb-3">
+                            {p.isMe ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction({ type: "toggle_ready" })
+                                }
+                                className={`flex h-9 w-full items-center justify-center rounded-lg border text-xs font-bold uppercase tracking-wider transition-colors sm:h-10 ${
+                                  p.isReady
+                                    ? "border-[#5682D4] bg-[#3D67B5] text-white hover:bg-[#4974C4]"
+                                    : "border-[#2B303C] bg-[#181B22]/95 text-[#ECEAE4] hover:border-[#5682D4] hover:bg-[#1F232C]"
+                                }`}
+                              >
+                                {p.isReady ? "SIAP" : "BELUM SIAP"}
+                              </button>
+                            ) : (
+                              <div
+                                className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[11px] font-bold uppercase tracking-wider sm:h-10 ${
+                                  p.isReady
+                                    ? "border-[#3D67B5]/65 bg-[#1F232C]/95 text-[#8EB0EC]"
+                                    : "border-[#2B303C] bg-[#111318]/90 text-[#949BA8]"
+                                }`}
+                              >
                                 <span
-                                  title={
-                                    p.isOnline !== false
-                                      ? "Online"
-                                      : "Tidak aktif sementara"
-                                  }
-                                  className={`h-2 w-2 shrink-0 rounded-full ${
-                                    p.isOnline !== false
-                                      ? "bg-[#3D67B5]"
-                                      : "bg-[#CFA861]"
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    p.isReady ? "bg-[#5682D4]" : "bg-[#4A5366]"
                                   }`}
                                 />
-                                {p.isHost ? (
-                                  <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
-                                    Host
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] font-semibold tabular-nums text-[#B8BDC8]">
-                                    {p.isOnline === false
-                                      ? "AFK"
-                                      : p.hasDiscord
-                                        ? `${p.wins ?? 0} menang`
-                                        : "Tamu"}
-                                  </span>
-                                )}
+                                <span>
+                                  {p.isReady ? "SIAP" : "BELUM SIAP"}
+                                </span>
                               </div>
-
-                              {state.isHost && !p.isMe ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    runAction({
-                                      type: "kick_player",
-                                      targetPlayerId: p.id,
-                                    })
-                                  }
-                                  title={`Kick ${p.nickname}`}
-                                  aria-label={`Kick ${p.nickname}`}
-                                  className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
-                                >
-                                  <CrossSealIcon className="h-3.5 w-3.5" />
-                                </button>
-                              ) : (
-                                <span />
-                              )}
-                            </div>
-
-                            {/* Center: Clickable Avatar + Name + Custom Title */}
-                            <div className="relative z-10 flex flex-col items-center px-3 text-center">
-                              {p.usernameSlug ? (
-                                <Link
-                                  href={`/u/${p.usernameSlug}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  title={`Lihat profil ${p.nickname}`}
-                                  style={{ color: accent }}
-                                  className="flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-xl border border-[#2B303C] bg-[#111318] font-display text-2xl font-bold transition-colors hover:border-[#5682D4]"
-                                >
-                                  {p.avatarImageUrl ? (
-                                    <img
-                                      src={p.avatarImageUrl}
-                                      alt={p.nickname}
-                                      width={72}
-                                      height={72}
-                                      referrerPolicy="no-referrer"
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    sig.kanji
-                                  )}
-                                </Link>
-                              ) : (
-                                <span
-                                  style={{ color: accent }}
-                                  className="flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-xl border border-[#2B303C] bg-[#111318] font-display text-2xl font-bold"
-                                >
-                                  {p.avatarImageUrl ? (
-                                    <img
-                                      src={p.avatarImageUrl}
-                                      alt={p.nickname}
-                                      width={72}
-                                      height={72}
-                                      referrerPolicy="no-referrer"
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    sig.kanji
-                                  )}
-                                </span>
-                              )}
-
-                              <h2 className="mt-3 w-full truncate font-display text-base font-bold text-[#ECEAE4]">
-                                {p.nickname}
-                              </h2>
-                              {p.grantedTitle ? (
-                                <span className="mt-1 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
-                                  {p.grantedTitle}
-                                </span>
-                              ) : (
-                                <span className="mt-1 rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
-                                  {sig.shortLabel}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Bottom Heraldic Pennant-Crest READY Button / Status */}
-                            <div className="relative z-10 px-2.5 pb-2 pt-1">
-                              {p.isMe ? (
-                                <div
-                                  className={`pennant-crest p-[1.5px] transition hover:brightness-105 ${
-                                    p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      runAction({ type: "toggle_ready" })
-                                    }
-                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center pt-2.5 text-xs font-bold tracking-wider transition-colors ${
-                                      p.isReady
-                                        ? "bg-[#3D67B5] text-white"
-                                        : "bg-[#181B22] text-[#ECEAE4] hover:bg-[#1F232C]"
-                                    }`}
-                                  >
-                                    {p.isReady ? "SIAP" : "BELUM SIAP"}
-                                  </button>
-                                </div>
-                              ) : (
-                                <div
-                                  className={`pennant-crest p-[1.5px] ${
-                                    p.isReady ? "bg-[#3D67B5]" : "bg-[#2B303C]"
-                                  }`}
-                                >
-                                  <div
-                                    className={`pennant-crest flex h-[54px] w-full items-start justify-center gap-1.5 pt-2.5 text-[11px] font-bold tracking-wider ${
-                                      p.isReady
-                                        ? "bg-[#1F232C] text-[#8EB0EC]"
-                                        : "bg-[#111318] text-[#949BA8]"
-                                    }`}
-                                  >
-                                    <span
-                                      className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                                        p.isReady ? "bg-[#3D67B5]" : "bg-[#4A5366]"
-                                      }`}
-                                    />
-                                    <span>
-                                      {p.isReady ? "SIAP" : "BELUM SIAP"}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </article>
-                        </div>
+                            )}
+                          </div>
+                        </article>
                       </div>
                     );
                   })}
 
-                  {/* Empty Pennant Invite Slot (while < 8 players) */}
+                  {/* Empty Matte Invite Slot (while < 8 players) */}
                   {players.length < 8 ? (
-                    <div className="party-card-shell">
-                      <div className="shape-pennant h-[306px] bg-[#2B303C] p-[2px] transition-colors hover:bg-[#5682D4] sm:h-[330px]">
-                        <button
-                          type="button"
-                          onClick={handleCopyInvite}
-                          className="shape-pennant group flex h-full w-full flex-col items-center justify-center gap-3 bg-[#181B22] p-4 pb-10 text-center transition-colors hover:bg-[#1F232C]"
-                        >
-                          <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
-                            <PlusInviteIcon className="h-5 w-5" />
-                          </span>
-                          <div>
-                            <p className="font-display text-sm font-bold text-[#ECEAE4]">
-                              {copiedLink ? "Link Tersalin" : "Undang Teman"}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-[#949BA8]">
-                              Klik untuk salin link
-                            </p>
-                          </div>
-                        </button>
-                      </div>
+                    <div className="party-card-shell w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]">
+                      <button
+                        type="button"
+                        onClick={handleCopyInvite}
+                        className="group flex h-[264px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#2B303C] bg-[#181B22]/75 p-4 text-center transition-colors hover:border-[#5682D4] hover:bg-[#1F232C] sm:h-[300px]"
+                      >
+                        <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
+                          <PlusInviteIcon className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <p className="font-display text-sm font-bold text-[#ECEAE4]">
+                            {copiedLink ? "Link Tersalin" : "Undang Teman"}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#949BA8]">
+                            Klik untuk salin link
+                          </p>
+                        </div>
+                      </button>
                     </div>
                   ) : null}
                 </div>
 
-                {/* Horizontal Bottom Command Dock */}
-                <div className="flex flex-col gap-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:flex-row lg:items-center lg:justify-between">
+                {/* Structured Bottom Command Dock */}
+                <div className="flex flex-col gap-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
                   {state.isHost ? (
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                      {settings.tournamentId ? (
-                        <span className="inline-flex items-center rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3 py-1.5 text-xs font-semibold text-[#CFA861]">
-                          Match Turnamen · {settings.tournamentThemeLabel ?? "Utama"}
-                        </span>
-                      ) : (
+                    <div className="min-w-0 flex-1 space-y-3">
+                      {/* Row 1: Game Mode + Pokajan Series */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#2B303C] pb-3">
+                        {settings.tournamentId ? (
+                          <span className="inline-flex items-center rounded-lg border border-[#5E4E2E] bg-[#2B2418] px-3 py-1.5 text-xs font-semibold text-[#CFA861]">
+                            Match Turnamen · {settings.tournamentThemeLabel ?? "Utama"}
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-[#949BA8]">
+                              Mode
+                            </span>
+                            <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                              {(
+                                [
+                                  { id: "classic" as const, label: "Klasik" },
+                                  { id: "reverse" as const, label: "Reverse" },
+                                  { id: "draft" as const, label: "Draft Battle" },
+                                  { id: "pokajan" as const, label: "Pokajan" },
+                                  { id: "impostor" as const, label: "Undercover" },
+                                  { id: "trivia" as const, label: "Speed Trivia" },
+                                ] as const
+                              ).map((mOpt) => (
+                                <button
+                                  key={mOpt.id}
+                                  type="button"
+                                  aria-pressed={draftSettings.gameMode === mOpt.id}
+                                  onClick={() =>
+                                    updateDraftSettings({ gameMode: mOpt.id })
+                                  }
+                                  className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                                    draftSettings.gameMode === mOpt.id
+                                      ? "bg-[#CFA861] text-[#121318]"
+                                      : "text-[#949BA8] hover:text-[#ECEAE4]"
+                                  }`}
+                                >
+                                  {mOpt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {!settings.tournamentId &&
+                        draftSettings.gameMode === "pokajan" ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-[#949BA8]">
+                              Dek Series
+                            </span>
+                            <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                              {POKAJAN_SERIES_PRESETS.map((pr) => (
+                                <button
+                                  key={pr.id}
+                                  type="button"
+                                  aria-pressed={draftSettings.pokajanPresetId === pr.id}
+                                  onClick={() =>
+                                    updateDraftSettings({ pokajanPresetId: pr.id })
+                                  }
+                                  className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                                    draftSettings.pokajanPresetId === pr.id
+                                      ? "bg-[#3D67B5] text-white"
+                                      : "text-[#949BA8] hover:text-[#ECEAE4]"
+                                  }`}
+                                >
+                                  {pr.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Row 2: Match Rules */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-[#949BA8]">
-                            Mode
+                            Ritme
                           </span>
-                          <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                            {(
-                              [
-                                { id: "classic" as const, label: "Klasik" },
-                                { id: "reverse" as const, label: "Reverse" },
-                                { id: "draft" as const, label: "Draft Battle" },
-                                { id: "pokajan" as const, label: "Pokajan" },
-                                { id: "impostor" as const, label: "Undercover" },
-                                { id: "trivia" as const, label: "Speed Trivia" },
-                              ] as const
-                            ).map((mOpt) => (
+                          <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                            {(["turn-based", "free-flow"] as const).map((r) => (
                               <button
-                                key={mOpt.id}
+                                key={r}
                                 type="button"
-                                aria-pressed={draftSettings.gameMode === mOpt.id}
-                                onClick={() =>
-                                  updateDraftSettings({ gameMode: mOpt.id })
-                                }
-                                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                  draftSettings.gameMode === mOpt.id
-                                    ? "bg-[#CFA861] text-[#121318]"
+                                aria-pressed={draftSettings.rhythm === r}
+                                onClick={() => updateDraftSettings({ rhythm: r })}
+                                className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
+                                  draftSettings.rhythm === r
+                                    ? "bg-[#3D67B5] text-white"
                                     : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
-                                {mOpt.label}
+                                {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
                               </button>
                             ))}
                           </div>
                         </div>
-                      )}
-                      {!settings.tournamentId &&
-                      draftSettings.gameMode === "pokajan" ? (
+
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-semibold text-[#949BA8]">
-                            Dek Series
+                          <span className="text-xs font-semibold text-[#949BA8]">
+                            Nyawa
                           </span>
-                          <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                            {POKAJAN_SERIES_PRESETS.map((pr) => (
+                          <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                            {[
+                              { val: 1, label: "1" },
+                              { val: 3, label: "3" },
+                              { val: 5, label: "5" },
+                              { val: 0, label: "Bebas" },
+                            ].map((opt) => (
                               <button
-                                key={pr.id}
+                                key={opt.val}
                                 type="button"
-                                aria-pressed={draftSettings.pokajanPresetId === pr.id}
+                                aria-pressed={draftSettings.maxLives === opt.val}
                                 onClick={() =>
-                                  updateDraftSettings({ pokajanPresetId: pr.id })
+                                  updateDraftSettings({ maxLives: opt.val })
                                 }
                                 className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                  draftSettings.pokajanPresetId === pr.id
+                                  draftSettings.maxLives === opt.val
                                     ? "bg-[#3D67B5] text-white"
                                     : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
-                                {pr.label}
+                                {opt.label}
                               </button>
                             ))}
                           </div>
                         </div>
-                      ) : null}
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Ritme
-                        </span>
-                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          {(["turn-based", "free-flow"] as const).map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              aria-pressed={draftSettings.rhythm === r}
-                              onClick={() => updateDraftSettings({ rhythm: r })}
-                              className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
-                                draftSettings.rhythm === r
-                                  ? "bg-[#3D67B5] text-white"
-                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
-                              }`}
-                            >
-                              {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Nyawa
-                        </span>
-                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          {[
-                            { val: 1, label: "1" },
-                            { val: 3, label: "3" },
-                            { val: 5, label: "5" },
-                            { val: 0, label: "Bebas" },
-                          ].map((opt) => (
-                            <button
-                              key={opt.val}
-                              type="button"
-                              aria-pressed={draftSettings.maxLives === opt.val}
-                              onClick={() =>
-                                updateDraftSettings({ maxLives: opt.val })
-                              }
-                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                draftSettings.maxLives === opt.val
-                                  ? "bg-[#3D67B5] text-white"
-                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Waktu
-                        </span>
-                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          {[
-                            { val: 120, label: "2 mnt" },
-                            { val: 150, label: "2.5 mnt" },
-                            { val: 0, label: "Bebas" },
-                          ].map((opt) => (
-                            <button
-                              key={opt.val}
-                              type="button"
-                              aria-pressed={draftSettings.turnTimer === opt.val}
-                              onClick={() =>
-                                updateDraftSettings({ turnTimer: opt.val })
-                              }
-                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                draftSettings.turnTimer === opt.val
-                                  ? "bg-[#3D67B5] text-white"
-                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Paket
-                        </span>
-                        <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          <button
-                            type="button"
-                            aria-pressed={
-                              draftSettings.allowedCategories.length === 0
-                            }
-                            onClick={() =>
-                              updateDraftSettings({ allowedCategories: [] })
-                            }
-                            className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                              draftSettings.allowedCategories.length === 0
-                                ? "bg-[#3D67B5] text-white"
-                                : "text-[#949BA8] hover:text-[#ECEAE4]"
-                            }`}
-                          >
-                            Semua
-                          </button>
-                          {(
-                            [
-                              { id: "anime-japan" as const, label: "Anime" },
-                              { id: "game-anime" as const, label: "Game" },
-                              { id: "vtuber" as const, label: "VTuber" },
-                            ] as const
-                          ).map((cat) => {
-                            const active =
-                              draftSettings.allowedCategories.includes(cat.id);
-                            return (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#949BA8]">
+                            Waktu
+                          </span>
+                          <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                            {[
+                              { val: 120, label: "2 mnt" },
+                              { val: 150, label: "2.5 mnt" },
+                              { val: 0, label: "Bebas" },
+                            ].map((opt) => (
                               <button
-                                key={cat.id}
+                                key={opt.val}
                                 type="button"
-                                aria-pressed={active}
-                                onClick={() => toggleDraftCategory(cat.id)}
+                                aria-pressed={draftSettings.turnTimer === opt.val}
+                                onClick={() =>
+                                  updateDraftSettings({ turnTimer: opt.val })
+                                }
                                 className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                  active
+                                  draftSettings.turnTimer === opt.val
                                     ? "bg-[#3D67B5] text-white"
                                     : "text-[#949BA8] hover:text-[#ECEAE4]"
                                 }`}
                               >
-                                {cat.label}
+                                {opt.label}
                               </button>
-                            );
-                          })}
+                            ))}
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Taboo
-                        </span>
-                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          {[
-                            { val: false, label: "Off" },
-                            { val: true, label: "Aktif" },
-                          ].map((opt) => (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#949BA8]">
+                            Paket
+                          </span>
+                          <div className="inline-flex flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-1">
                             <button
-                              key={String(opt.val)}
-                              type="button"
-                              aria-pressed={draftSettings.tabooMode === opt.val}
-                              onClick={() =>
-                                updateDraftSettings({ tabooMode: opt.val })
-                              }
-                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                                draftSettings.tabooMode === opt.val
-                                  ? opt.val
-                                    ? "bg-[#D96B78] text-[#1A0D10]"
-                                    : "bg-[#CFA861] text-[#121318]"
-                                  : "text-[#949BA8] hover:text-[#ECEAE4]"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setCustomPackOpen(true)}
-                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
-                          draftSettings.allowedCharacterIds.length >= 12
-                            ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC] hover:bg-[#3D67B5] hover:text-white"
-                            : draftSettings.allowedCharacterIds.length > 0
-                              ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
-                              : "border-[#2B303C] bg-[#111318] text-[#949BA8] hover:border-[#5682D4] hover:text-[#ECEAE4]"
-                        }`}
-                      >
-                        <span>
-                          {draftSettings.allowedCharacterIds.length > 0
-                            ? `Custom Pack · ${draftSettings.allowedCharacterIds.length}`
-                            : "Custom Pack"}
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#949BA8]">
-                          Selesai
-                        </span>
-                        <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                          {[
-                            { id: "first-winner" as const, label: "Juara 1" },
-                            {
-                              id: "full-ranking" as const,
-                              label: "Full Ranking",
-                            },
-                          ].map((opt) => (
-                            <button
-                              key={opt.id}
                               type="button"
                               aria-pressed={
-                                draftSettings.partyFinish === opt.id
+                                draftSettings.allowedCategories.length === 0
                               }
                               onClick={() =>
-                                updateDraftSettings({ partyFinish: opt.id })
+                                updateDraftSettings({ allowedCategories: [] })
                               }
-                              className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
-                                draftSettings.partyFinish === opt.id
+                              className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                                draftSettings.allowedCategories.length === 0
                                   ? "bg-[#3D67B5] text-white"
                                   : "text-[#949BA8] hover:text-[#ECEAE4]"
                               }`}
                             >
-                              {opt.label}
+                              Semua
                             </button>
-                          ))}
+                            {(
+                              [
+                                { id: "anime-japan" as const, label: "Anime" },
+                                { id: "game-anime" as const, label: "Game" },
+                                { id: "vtuber" as const, label: "VTuber" },
+                              ] as const
+                            ).map((cat) => {
+                              const active =
+                                draftSettings.allowedCategories.includes(cat.id);
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => toggleDraftCategory(cat.id)}
+                                  className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                                    active
+                                      ? "bg-[#3D67B5] text-white"
+                                      : "text-[#949BA8] hover:text-[#ECEAE4]"
+                                  }`}
+                                >
+                                  {cat.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#949BA8]">
+                            Taboo
+                          </span>
+                          <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                            {[
+                              { val: false, label: "Off" },
+                              { val: true, label: "Aktif" },
+                            ].map((opt) => (
+                              <button
+                                key={String(opt.val)}
+                                type="button"
+                                aria-pressed={draftSettings.tabooMode === opt.val}
+                                onClick={() =>
+                                  updateDraftSettings({ tabooMode: opt.val })
+                                }
+                                className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                                  draftSettings.tabooMode === opt.val
+                                    ? opt.val
+                                      ? "bg-[#D96B78] text-[#1A0D10]"
+                                      : "bg-[#CFA861] text-[#121318]"
+                                    : "text-[#949BA8] hover:text-[#ECEAE4]"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setCustomPackOpen(true)}
+                          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                            draftSettings.allowedCharacterIds.length >= 12
+                              ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC] hover:bg-[#3D67B5] hover:text-white"
+                              : draftSettings.allowedCharacterIds.length > 0
+                                ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                                : "border-[#2B303C] bg-[#111318] text-[#949BA8] hover:border-[#5682D4] hover:text-[#ECEAE4]"
+                          }`}
+                        >
+                          <span>
+                            {draftSettings.allowedCharacterIds.length > 0
+                              ? `Custom Pack · ${draftSettings.allowedCharacterIds.length}`
+                              : "Custom Pack"}
+                          </span>
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#949BA8]">
+                            Selesai
+                          </span>
+                          <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
+                            {[
+                              { id: "first-winner" as const, label: "Juara 1" },
+                              {
+                                id: "full-ranking" as const,
+                                label: "Full Ranking",
+                              },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                aria-pressed={
+                                  draftSettings.partyFinish === opt.id
+                                }
+                                onClick={() =>
+                                  updateDraftSettings({ partyFinish: opt.id })
+                                }
+                                className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
+                                  draftSettings.partyFinish === opt.id
+                                    ? "bg-[#3D67B5] text-white"
+                                    : "text-[#949BA8] hover:text-[#ECEAE4]"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2900,45 +2896,47 @@ export default function LiveRoomClient({
                   )}
 
                   {state.isHost ? (
-                    <button
-                      type="button"
-                      disabled={
-                        draftSettings.gameMode === "pokajan"
-                          ? players.length < 1 || players.length > 4 || actionBusy
+                    <div className="flex shrink-0 flex-col justify-center lg:border-l lg:border-[#2B303C] lg:pl-5">
+                      <button
+                        type="button"
+                        disabled={
+                          draftSettings.gameMode === "pokajan"
+                            ? players.length < 1 || players.length > 4 || actionBusy
+                            : draftSettings.gameMode === "trivia"
+                              ? players.length < 1 || actionBusy
+                              : players.length < 2 || actionBusy
+                        }
+                        onClick={() =>
+                          runAction({
+                            type: "start_assign",
+                            settings: draftSettings,
+                          })
+                        }
+                        className="min-h-[48px] w-full shrink-0 rounded-lg bg-[#CFA861] px-6 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-45 lg:w-auto lg:min-w-[196px]"
+                      >
+                        {draftSettings.gameMode === "pokajan"
+                          ? players.length > 4
+                            ? "Maksimal 4 Pemain"
+                            : actionBusy
+                              ? "Menyiapkan Dek..."
+                              : "Mulai Pokajan!"
                           : draftSettings.gameMode === "trivia"
-                            ? players.length < 1 || actionBusy
-                            : players.length < 2 || actionBusy
-                      }
-                      onClick={() =>
-                        runAction({
-                          type: "start_assign",
-                          settings: draftSettings,
-                        })
-                      }
-                      className="min-h-[46px] shrink-0 rounded-lg bg-[#CFA861] px-7 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-45"
-                    >
-                      {draftSettings.gameMode === "pokajan"
-                        ? players.length > 4
-                          ? "Maksimal 4 Pemain"
-                          : actionBusy
-                            ? "Menyiapkan Dek..."
-                            : "Mulai Pokajan!"
-                        : draftSettings.gameMode === "trivia"
-                          ? actionBusy
-                            ? "Menyiapkan Soal..."
-                            : "Mulai Speed Trivia!"
-                          : draftSettings.gameMode === "impostor"
-                            ? players.length < 2
-                              ? "Tunggu Minimal 2 Pemain"
-                              : actionBusy
-                                ? "Membagi Peran..."
-                                : "Mulai Undercover!"
-                            : players.length < 2
-                              ? "Tunggu Minimal 2 Pemain"
-                              : actionBusy
-                                ? "Memulai Ronde..."
-                                : "Mulai Pilih Kartu"}
-                    </button>
+                            ? actionBusy
+                              ? "Menyiapkan Soal..."
+                              : "Mulai Speed Trivia!"
+                            : draftSettings.gameMode === "impostor"
+                              ? players.length < 2
+                                ? "Tunggu Minimal 2 Pemain"
+                                : actionBusy
+                                  ? "Membagi Peran..."
+                                  : "Mulai Undercover!"
+                              : players.length < 2
+                                ? "Tunggu Minimal 2 Pemain"
+                                : actionBusy
+                                  ? "Memulai Ronde..."
+                                  : "Mulai Pilih Kartu"}
+                      </button>
+                    </div>
                   ) : null}
                 </div>
               </section>
