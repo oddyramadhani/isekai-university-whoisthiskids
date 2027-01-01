@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import type { NeonQueryFunction } from "@neondatabase/serverless";
 import type { PreviewCharacter } from "../data/preview-data.ts";
 import { matchesCharacterSearch } from "./character-search.ts";
-import { getCachedDbCharacters } from "./db.ts";
+import { sampleGameCharactersFromDb } from "./db.ts";
 import type { RoomCategoryPackId } from "./room-helpers.ts";
 
 export interface TournamentThemePreset {
@@ -147,9 +147,18 @@ export function resolveThemePool(
     TOURNAMENT_THEME_PRESETS[0];
 
   if (preset.seriesKeywords.length > 0) {
-    const matched = allCharacters.filter((char) =>
-      preset.seriesKeywords.some((kw) => matchesCharacterSearch(char, kw))
-    );
+    const matched = allCharacters.filter((char) => {
+      if (preset.categories.length > 0) {
+        const normCat =
+          char.category === "meme-anime" ? "anime-japan" : char.category;
+        if (!preset.categories.includes(normCat as RoomCategoryPackId)) {
+          return false;
+        }
+      }
+      return preset.seriesKeywords.some((kw) =>
+        matchesCharacterSearch(char, "", kw)
+      );
+    });
     if (matched.length >= 12) {
       const shuffled = [...matched];
       for (let i = shuffled.length - 1; i > 0; i--) {
@@ -213,6 +222,69 @@ export async function createTournamentMatchRoom(
   return code;
 }
 
+function getBalancedSlotOrder(matchCount: number): number[] {
+  if (matchCount <= 1) return [0];
+  if (matchCount === 2) return [0, 1];
+  if (matchCount === 4) return [0, 2, 1, 3];
+  if (matchCount === 8) return [0, 4, 2, 6, 1, 5, 3, 7];
+  return Array.from({ length: matchCount }, (_, i) => i);
+}
+
+/**
+ * Propagates BYEs and empty dead branches across all rounds so partially filled
+ * brackets never stall in PENDING.
+ */
+function propagateBracketByes(
+  matches: TournamentMatch[],
+  totalRounds: number
+): void {
+  const byCoord = new Map<string, TournamentMatch>();
+  for (const m of matches) {
+    byCoord.set(`${m.roundIndex}:${m.matchIndex}`, m);
+  }
+
+  for (let r = 0; r < totalRounds; r++) {
+    const roundMatches = matches.filter((m) => m.roundIndex === r);
+    for (const m of roundMatches) {
+      if (m.status === "FINISHED") continue;
+
+      if (m.player1 && m.player2) {
+        m.status = "READY";
+        continue;
+      }
+
+      // Check whether both feeder matches (or round 0 seeding) can no longer supply missing slots
+      const leftFeeder =
+        r === 0 ? null : byCoord.get(`${r - 1}:${m.matchIndex * 2}`) ?? null;
+      const rightFeeder =
+        r === 0 ? null : byCoord.get(`${r - 1}:${m.matchIndex * 2 + 1}`) ?? null;
+
+      const p1Dead =
+        !m.player1 &&
+        (r === 0 || (leftFeeder?.status === "FINISHED" && !leftFeeder.winnerUserId));
+      const p2Dead =
+        !m.player2 &&
+        (r === 0 || (rightFeeder?.status === "FINISHED" && !rightFeeder.winnerUserId));
+
+      if (p1Dead && p2Dead) {
+        m.status = "FINISHED";
+        m.winnerUserId = null;
+      } else if ((m.player1 && p2Dead) || (m.player2 && p1Dead)) {
+        const advancer = (m.player1 ?? m.player2)!;
+        m.winnerUserId = advancer.userId;
+        m.status = "FINISHED";
+        if (r + 1 < totalRounds) {
+          const next = byCoord.get(`${r + 1}:${Math.floor(m.matchIndex / 2)}`);
+          if (next) {
+            if (m.matchIndex % 2 === 0) next.player1 = advancer;
+            else next.player2 = advancer;
+          }
+        }
+      }
+    }
+  }
+}
+
 export function buildInitialBracket(
   participants: TournamentParticipant[],
   maxPlayers: 4 | 8 | 16,
@@ -226,6 +298,22 @@ export function buildInitialBracket(
     [seeded[i], seeded[j]] = [seeded[j], seeded[i]];
   }
 
+  const r0MatchCount = maxPlayers / 2;
+  const r0Pairs: Array<
+    [TournamentParticipant | null, TournamentParticipant | null]
+  > = Array.from({ length: r0MatchCount }, () => [null, null]);
+  const slotOrder = getBalancedSlotOrder(r0MatchCount);
+
+  // Fill one slot per match across opposite halves first, then pair remaining players
+  seeded.forEach((participant, idx) => {
+    const matchIdx = slotOrder[idx % r0MatchCount];
+    if (idx < r0MatchCount) {
+      r0Pairs[matchIdx][0] = participant;
+    } else {
+      r0Pairs[matchIdx][1] = participant;
+    }
+  });
+
   const matches: TournamentMatch[] = [];
   for (let r = 0; r < totalRounds; r++) {
     const matchCount = maxPlayers / Math.pow(2, r + 1);
@@ -236,8 +324,8 @@ export function buildInitialBracket(
       themeLabel: "All-Star Akademi",
     };
     for (let m = 0; m < matchCount; m++) {
-      const p1 = r === 0 ? seeded[m * 2] ?? null : null;
-      const p2 = r === 0 ? seeded[m * 2 + 1] ?? null : null;
+      const p1 = r === 0 ? r0Pairs[m][0] : null;
+      const p2 = r === 0 ? r0Pairs[m][1] : null;
       matches.push({
         id: `r${r}-m${m}`,
         roundIndex: r,
@@ -254,25 +342,7 @@ export function buildInitialBracket(
     }
   }
 
-  // Propagate automatic BYEs in round 0 if bracket is partially filled
-  for (const m of matches.filter((x) => x.roundIndex === 0)) {
-    if (m.player1 && !m.player2) {
-      m.winnerUserId = m.player1.userId;
-      m.status = "FINISHED";
-      const next = matches.find(
-        (nx) =>
-          nx.roundIndex === 1 && nx.matchIndex === Math.floor(m.matchIndex / 2)
-      );
-      if (next) {
-        if (m.matchIndex % 2 === 0) next.player1 = m.player1;
-        else next.player2 = m.player1;
-        if (next.player1 && next.player2) next.status = "READY";
-      }
-    } else if (!m.player1 && !m.player2) {
-      m.status = "FINISHED";
-    }
-  }
-
+  propagateBracketByes(matches, totalRounds);
   return matches;
 }
 
@@ -298,7 +368,7 @@ export async function advanceTournamentMatchWinner(
   if (!tournament || tournament.status === "FINISHED") return;
 
   const bracket = Array.isArray(tournament.bracket)
-    ? [...tournament.bracket]
+    ? structuredClone(tournament.bracket)
     : [];
   const target = bracket.find((m) => m.id === matchId);
   if (!target || target.status === "FINISHED") return;
@@ -318,41 +388,87 @@ export async function advanceTournamentMatchWinner(
   let nextStatus = tournament.status;
   let championId: string | null = null;
 
-  if (target.roundIndex >= maxRound) {
-    nextStatus = "FINISHED";
-    championId = winnerUserId;
-    if (tournament.champion_title?.trim()) {
-      await sql`
-        UPDATE users
-        SET granted_title = ${tournament.champion_title.trim()},
-            points = points + 100,
-            wins = wins + 1,
-            updated_at = NOW()
-        WHERE id = ${winnerUserId}
-      `;
-    }
-  } else {
+  let current = target;
+  while (current.roundIndex < maxRound) {
     const nextMatch = bracket.find(
       (m) =>
-        m.roundIndex === target.roundIndex + 1 &&
-        m.matchIndex === Math.floor(target.matchIndex / 2)
+        m.roundIndex === current.roundIndex + 1 &&
+        m.matchIndex === Math.floor(current.matchIndex / 2)
     );
-    if (nextMatch) {
-      if (target.matchIndex % 2 === 0) {
-        nextMatch.player1 = winnerObj;
-      } else {
-        nextMatch.player2 = winnerObj;
-      }
-      if (nextMatch.player1 && nextMatch.player2 && !nextMatch.roomCode) {
-        const allChars = await getCachedDbCharacters();
+    if (!nextMatch) break;
+
+    if (current.matchIndex % 2 === 0) {
+      nextMatch.player1 = winnerObj;
+    } else {
+      nextMatch.player2 = winnerObj;
+    }
+
+    const siblingMatchIndex =
+      current.matchIndex % 2 === 0
+        ? current.matchIndex + 1
+        : current.matchIndex - 1;
+    const siblingFeeder = bracket.find(
+      (m) =>
+        m.roundIndex === current.roundIndex && m.matchIndex === siblingMatchIndex
+    );
+
+    if (nextMatch.player1 && nextMatch.player2) {
+      if (!nextMatch.roomCode) {
+        const preset =
+          TOURNAMENT_THEME_PRESETS.find((t) => t.id === nextMatch.themeId) ??
+          TOURNAMENT_THEME_PRESETS[0];
+        const sampledChars =
+          preset.seriesKeywords.length > 0
+            ? await sampleGameCharactersFromDb({
+                categories: preset.categories,
+                seriesKeywords: preset.seriesKeywords,
+                limit: 80,
+              })
+            : [];
         nextMatch.roomCode = await createTournamentMatchRoom(
           sql,
           tournamentId,
           nextMatch,
-          allChars
+          sampledChars
         );
-        nextMatch.status = "READY";
       }
+      nextMatch.status = "READY";
+      break;
+    }
+
+    // If sibling branch is already a finished empty BYE, auto-advance winner through nextMatch
+    if (siblingFeeder?.status === "FINISHED" && !siblingFeeder.winnerUserId) {
+      nextMatch.winnerUserId = winnerUserId;
+      nextMatch.status = "FINISHED";
+      current = nextMatch;
+      continue;
+    }
+
+    break;
+  }
+
+  const finalMatch = bracket.find((m) => m.roundIndex === maxRound);
+  if (finalMatch?.status === "FINISHED" && finalMatch.winnerUserId) {
+    nextStatus = "FINISHED";
+    championId = finalMatch.winnerUserId;
+    const trimmedTitle = tournament.champion_title?.trim();
+    if (trimmedTitle) {
+      await sql`
+        UPDATE users
+        SET granted_title = ${trimmedTitle},
+            points = points + 100,
+            wins = wins + 1,
+            updated_at = NOW()
+        WHERE id = ${championId}
+      `;
+    } else {
+      await sql`
+        UPDATE users
+        SET points = points + 100,
+            wins = wins + 1,
+            updated_at = NOW()
+        WHERE id = ${championId}
+      `;
     }
   }
 

@@ -92,14 +92,45 @@ export function maskCharacterName(name: string): string {
     .join(" ");
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function extractBlockedNameTokens(item: TriviaQuestionItem): string[] {
+  const tokens = new Set<string>();
+  const sources = [
+    item.name.replace(/\s*\([^)]+\)\s*$/, ""),
+    ...item.aliases,
+  ];
+  for (const src of sources) {
+    for (const part of src.split(/[^a-zA-Z0-9]+/)) {
+      const clean = part.trim().toLowerCase();
+      if (clean.length >= 4) tokens.add(clean);
+    }
+  }
+  return Array.from(tokens);
+}
+
+function maskAnswerInOrigin(origin: string, item: TriviaQuestionItem): string {
+  let result = origin;
+  const nameTokens = extractBlockedNameTokens(item);
+  for (const tok of nameTokens) {
+    const rx = new RegExp(`\\b${escapeRegExp(tok)}\\b`, "gi");
+    result = result.replace(rx, (matched) => maskCharacterName(matched));
+  }
+  return result;
+}
+
 function sanitizeTraits(item: TriviaQuestionItem): string[] {
   const nameLow = item.name.toLowerCase();
   const origLow = item.origin.toLowerCase();
+  const blockedTokens = extractBlockedNameTokens(item);
   return item.traits.filter((t) => {
     const tl = t.toLowerCase();
-    return (
-      tl.length >= 2 && !nameLow.includes(tl) && !origLow.includes(tl)
-    );
+    if (tl.length < 2 || nameLow.includes(tl) || origLow.includes(tl)) {
+      return false;
+    }
+    return !blockedTokens.some((tok) => tl.includes(tok));
   });
 }
 
@@ -129,7 +160,8 @@ export function buildProgressiveClues(
   }
   if (stage >= 3) {
     const t2 = safeTraits[1] ? ` · ${safeTraits[1]}` : "";
-    clues.push(`Asal Series: ${q.origin}${t2}`);
+    const safeOrigin = maskAnswerInOrigin(q.origin, q);
+    clues.push(`Asal Series: ${safeOrigin}${t2}`);
   }
   if (stage >= 4) {
     clues.push(`Pola Nama: ${maskCharacterName(q.name)}`);
@@ -143,6 +175,12 @@ export function createInitialTriviaState(
   nowMs = Date.now(),
   questionCount = 5
 ): { ok: true; state: TriviaRoomState } | { ok: false; error: string } {
+  if (players.length < 1) {
+    return {
+      ok: false,
+      error: "Minimal butuh 1 pemain untuk memulai mode Speed Trivia.",
+    };
+  }
   if (catalog.length < 3) {
     return {
       ok: false,
@@ -285,6 +323,13 @@ export function stepTriviaAction(
 
   if (actionType === "trivia_reveal_clue") {
     const currStage = computeEffectiveTriviaStage(st, nowMs);
+    if (currStage >= 4) {
+      return {
+        ok: false,
+        status: 409,
+        error: "Semua petunjuk untuk soal ini sudah terbuka.",
+      };
+    }
     st.manualStage = Math.min(4, currStage + 1);
     return { ok: true, nextState: st, finished: false };
   }
@@ -370,6 +415,38 @@ export function stepTriviaAction(
   }
 
   return { ok: false, status: 400, error: "Aksi Trivia tidak dikenali." };
+}
+
+/**
+ * Removes a departed/kicked player from active Trivia rounds and auto-advances
+ * if all remaining players have finished the current question.
+ */
+export function handleTriviaPlayerRemoved(
+  stored: TriviaRoomState,
+  playerId: string,
+  nowMs = Date.now()
+): { nextState: TriviaRoomState; finished: boolean } | null {
+  const st: TriviaRoomState = structuredClone(stored);
+  const idx = st.scores.findIndex((s) => s.playerId === playerId);
+  if (idx < 0) return null;
+
+  st.scores.splice(idx, 1);
+  delete st.attempts[playerId];
+  delete st.solvedThisRound[playerId];
+
+  if (st.scores.length === 0) {
+    return { nextState: st, finished: true };
+  }
+
+  const allDone = st.scores.every(
+    (s) =>
+      Boolean(st.solvedThisRound[s.playerId]) ||
+      (st.attempts[s.playerId] ?? 0) >= TRIVIA_MAX_ATTEMPTS
+  );
+  const finished = allDone
+    ? advanceToNextQuestionOrFinish(st, nowMs)
+    : false;
+  return { nextState: st, finished };
 }
 
 export function buildSanitizedTriviaDTO(

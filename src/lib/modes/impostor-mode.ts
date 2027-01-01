@@ -1,5 +1,6 @@
 import {
   checkPreviewFuzzyGuess,
+  normalizeGuessText,
   type CategoryId,
   type MediaType,
   type PreviewCharacter,
@@ -156,6 +157,12 @@ export function createInitialImpostorState(
   catalog: PreviewCharacter[],
   players: Array<{ id: string; nickname: string }>
 ): { ok: true; state: ImpostorRoomState } | { ok: false; error: string } {
+  if (players.length < 1) {
+    return {
+      ok: false,
+      error: "Minimal butuh 1 pemain untuk memulai mode Undercover.",
+    };
+  }
   const pair = pickUndercoverCharacterPair(catalog);
   if (!pair) {
     return {
@@ -211,10 +218,14 @@ export function createInitialImpostorState(
 }
 
 function generateBotClue(card: ImpostorCardBrief, round: number): string {
-  const nameLower = card.name.toLowerCase();
-  const safeTraits = card.traits.filter(
-    (t) => t.length >= 3 && !nameLower.includes(t.toLowerCase())
-  );
+  const blockedNames = [card.name, ...card.aliases]
+    .map((n) => normalizeGuessText(n.replace(/\s*\([^)]+\)\s*$/, "")))
+    .filter((n) => n.length >= 3);
+  const safeTraits = card.traits.filter((t) => {
+    const nt = normalizeGuessText(t);
+    if (nt.length < 3) return false;
+    return !blockedNames.some((bn) => nt.includes(bn) || bn.includes(nt));
+  });
   if (safeTraits.length > 0) {
     return safeTraits[(round - 1) % safeTraits.length].slice(0, 48);
   }
@@ -224,6 +235,43 @@ function generateBotClue(card: ImpostorCardBrief, round: number): string {
     `Cukup populer di kalangan fans`,
   ];
   return templates[(round - 1) % templates.length];
+}
+
+function doesClueLeakCardName(cleanClue: string, card: ImpostorCardBrief): boolean {
+  const target = briefToFuzzyTarget(card);
+  if (checkPreviewFuzzyGuess(cleanClue, target).matched) return true;
+
+  const normClue = normalizeGuessText(cleanClue);
+  if (!normClue) return false;
+  const paddedClue = ` ${normClue} `;
+
+  // Check exact word-boundary appearance of the card's full name, bare name, or aliases (>= 3 chars)
+  const rawNames = [
+    card.name,
+    card.name.replace(/\s*\([^)]+\)\s*$/, ""),
+    ...card.aliases,
+  ];
+  for (const raw of rawNames) {
+    const normName = normalizeGuessText(raw);
+    if (normName.length >= 3 && paddedClue.includes(` ${normName} `)) {
+      return true;
+    }
+  }
+
+  // Check single words (>= 4 chars) and consecutive 2-word bigrams against fuzzy matcher
+  const words = normClue.split(" ").filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].length >= 4 && checkPreviewFuzzyGuess(words[i], target).matched) {
+      return true;
+    }
+    if (i + 1 < words.length) {
+      const bigram = `${words[i]} ${words[i + 1]}`;
+      if (bigram.length >= 5 && checkPreviewFuzzyGuess(bigram, target).matched) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function fillBotCluesIfHumansReady(st: ImpostorRoomState): void {
@@ -384,14 +432,7 @@ export function stepImpostorAction(
       };
     }
     const myCard = st.impostorIds.includes(actorId) ? st.impostor : st.civilian;
-    const myFuzzyTarget = briefToFuzzyTarget(myCard);
-    const words = clean.split(" ");
-    const leaksDirectName =
-      checkPreviewFuzzyGuess(clean, myFuzzyTarget).matched ||
-      words.some(
-        (w) => w.length >= 4 && checkPreviewFuzzyGuess(w, myFuzzyTarget).matched
-      );
-    if (leaksDirectName) {
+    if (doesClueLeakCardName(clean, myCard)) {
       return {
         ok: false,
         status: 400,
@@ -435,6 +476,53 @@ export function stepImpostorAction(
   }
 
   return { ok: false, status: 400, error: "Aksi Undercover tidak dikenali." };
+}
+
+/**
+ * Handles a human player leaving or being kicked mid-game so the room never soft-locks
+ * waiting for their clue or vote.
+ */
+export function handleImpostorPlayerRemoved(
+  stored: ImpostorRoomState,
+  playerId: string
+): { nextState: ImpostorRoomState; finished: boolean } | null {
+  const st: ImpostorRoomState = structuredClone(stored);
+  const seat = st.seats.find((s) => !s.isBot && s.seatId === playerId);
+  if (!seat) return null;
+
+  seat.alive = false;
+  delete st.votes[playerId];
+  for (const [voter, target] of Object.entries(st.votes)) {
+    if (target === playerId) delete st.votes[voter];
+  }
+
+  const remaining = st.seats.filter((s) => s.alive);
+  const aliveImpostors = remaining.filter((s) =>
+    st.impostorIds.includes(s.seatId)
+  ).length;
+  const aliveCivilians = remaining.length - aliveImpostors;
+  const anyAliveHuman = remaining.some((s) => !s.isBot);
+
+  if (aliveImpostors === 0) {
+    st.winner = "CIVILIANS";
+    st.phase = "FINISHED";
+    return { nextState: st, finished: true };
+  }
+  if (aliveImpostors >= aliveCivilians || !anyAliveHuman) {
+    st.winner = "IMPOSTORS";
+    st.phase = "FINISHED";
+    return { nextState: st, finished: true };
+  }
+
+  if (st.phase === "CLUE") {
+    fillBotCluesIfHumansReady(st);
+    return { nextState: st, finished: false };
+  }
+  if (st.phase === "VOTE") {
+    const finished = tallyAndAdvanceVotes(st);
+    return { nextState: st, finished };
+  }
+  return { nextState: st, finished: st.phase === "FINISHED" };
 }
 
 export function buildSanitizedImpostorDTO(

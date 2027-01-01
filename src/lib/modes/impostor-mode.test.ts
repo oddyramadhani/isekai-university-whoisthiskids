@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildSanitizedImpostorDTO,
   createInitialImpostorState,
+  handleImpostorPlayerRemoved,
   stepImpostorAction,
 } from "./impostor-mode.ts";
 import type { PreviewCharacter } from "../../data/preview-data.ts";
@@ -118,4 +119,48 @@ test("Undercover Impostor hides roles while active, blocks name leaks, and resol
   } else {
     assert.equal(v2.nextState.round, 2);
   }
+});
+
+test("Undercover blocks multi-word and short character names embedded in sentences and handles mid-game departure", () => {
+  const init = createInitialImpostorState(sampleCatalog(), [
+    { id: "p1", nickname: "Oddy" },
+    { id: "p2", nickname: "Rama" },
+  ]);
+  assert.equal(init.ok, true);
+  if (!init.ok) return;
+
+  const forced = structuredClone(init.state);
+  forced.civilian = {
+    id: "hutao",
+    name: "Hu Tao",
+    aliases: ["Rem"],
+    origin: "Genshin Impact",
+    mediaType: "Game",
+    category: "game-anime",
+    kanjiMark: "胡",
+    traits: ["Wangsheng"],
+  };
+  forced.impostorIds = ["imp_bot_1"];
+
+  const leakMulti = stepImpostorAction(forced, "p1", "impostor_clue", {
+    clue: "Aku suka banget sama Hu Tao",
+  });
+  assert.equal(leakMulti.ok, false);
+
+  const leakShort = stepImpostorAction(forced, "p1", "impostor_clue", {
+    clue: "Panggilannya Rem di desa",
+  });
+  assert.equal(leakShort.ok, false);
+
+  // p1 submits valid clue, then p2 leaves -> bots auto-fill and move to VOTE without soft-lock
+  const c1 = stepImpostorAction(forced, "p1", "impostor_clue", {
+    clue: "Pemilik rumah duka",
+  });
+  assert.equal(c1.ok, true);
+  if (!c1.ok) return;
+
+  const afterLeave = handleImpostorPlayerRemoved(c1.nextState, "p2");
+  assert.ok(afterLeave);
+  assert.equal(afterLeave?.finished, false);
+  assert.equal(afterLeave?.nextState.phase, "VOTE");
 });

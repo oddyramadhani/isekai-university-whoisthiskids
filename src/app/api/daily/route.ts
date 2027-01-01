@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import {
-  getCachedDbCharacters,
+  getCharactersByIds,
+  getDailyTargetCharacter,
   getSql,
+  invalidateLeaderboardCache,
+  queryCharactersFromDb,
   recordCharacterOutcome,
 } from "@/lib/db";
 import {
@@ -14,7 +17,6 @@ import {
   DAILY_REWARD_POINTS,
   extractDailyChallengeState,
   getWibDateKey,
-  pickDailyCharacter,
   STREAK_BANNERS,
 } from "@/lib/progression";
 import { checkPreviewFuzzyGuess } from "@/data/preview-data";
@@ -22,17 +24,16 @@ import { checkPreviewFuzzyGuess } from "@/data/preview-data";
 export async function GET(request: NextRequest) {
   try {
     const todayDate = getWibDateKey();
-    const characters = await getCachedDbCharacters();
-    const target = pickDailyCharacter(characters, todayDate);
+    const [target, user] = await Promise.all([
+      getDailyTargetCharacter(todayDate),
+      getCurrentUser(),
+    ]);
     if (!target) {
       return NextResponse.json(
         { error: "Katalog karakter belum tersedia." },
         { status: 503 }
       );
     }
-
-    const user = await getCurrentUser();
-    const byId = new Map(characters.map((c) => [c.id, c]));
 
     const guestParam = request.nextUrl.searchParams.get("guesses") ?? "";
     const guestIds = guestParam
@@ -57,6 +58,10 @@ export async function GET(request: NextRequest) {
           todaySolved: guestIds.includes(target.id),
         };
 
+    const byId =
+      state.todayGuessIds.length > 0
+        ? await getCharactersByIds(state.todayGuessIds)
+        : new Map();
     const comparisons = state.todayGuessIds
       .map((id) => byId.get(id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
@@ -65,26 +70,29 @@ export async function GET(request: NextRequest) {
     const finished =
       state.todaySolved || comparisons.length >= DAILY_MAX_GUESSES;
 
-    return NextResponse.json({
-      dateKey: todayDate,
-      maxGuesses: DAILY_MAX_GUESSES,
-      rewardPoints: DAILY_REWARD_POINTS,
-      isLoggedIn: Boolean(user),
-      streak: {
-        currentStreak: state.currentStreak,
-        bestStreak: state.bestStreak,
-        totalSolved: state.totalSolved,
+    return NextResponse.json(
+      {
+        dateKey: todayDate,
+        maxGuesses: DAILY_MAX_GUESSES,
+        rewardPoints: DAILY_REWARD_POINTS,
+        isLoggedIn: Boolean(user),
+        streak: {
+          currentStreak: state.currentStreak,
+          bestStreak: state.bestStreak,
+          totalSolved: state.totalSolved,
+        },
+        streakBanners: STREAK_BANNERS.map((b) => ({
+          ...b,
+          unlocked: state.bestStreak >= b.reqStreak,
+        })),
+        comparisons,
+        solved: state.todaySolved,
+        finished,
+        hints: buildDailyHints(target, comparisons.length, finished),
+        revealedAnswer: finished ? target : null,
       },
-      streakBanners: STREAK_BANNERS.map((b) => ({
-        ...b,
-        unlocked: state.bestStreak >= b.reqStreak,
-      })),
-      comparisons,
-      solved: state.todaySolved,
-      finished,
-      hints: buildDailyHints(target, comparisons.length, finished),
-      revealedAnswer: finished ? target : null,
-    });
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { error: "Gagal memuat Daily Challenge." },
@@ -102,8 +110,10 @@ export async function POST(request: NextRequest) {
     };
 
     const todayDate = getWibDateKey();
-    const characters = await getCachedDbCharacters();
-    const target = pickDailyCharacter(characters, todayDate);
+    const [target, user] = await Promise.all([
+      getDailyTargetCharacter(todayDate),
+      getCurrentUser(),
+    ]);
     if (!target) {
       return NextResponse.json(
         { error: "Katalog karakter belum tersedia." },
@@ -111,12 +121,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const byId = new Map(characters.map((c) => [c.id, c]));
-    let guessedChar = body.characterId ? byId.get(body.characterId) : undefined;
+    let guessedChar = body.characterId
+      ? (await getCharactersByIds([body.characterId])).get(body.characterId)
+      : undefined;
 
     if (!guessedChar && typeof body.guessText === "string" && body.guessText.trim()) {
       const text = body.guessText.trim();
-      guessedChar = characters.find(
+      const searchRes = await queryCharactersFromDb({
+        search: text,
+        limit: 15,
+      });
+      guessedChar = searchRes.characters.find(
         (c) => checkPreviewFuzzyGuess(text, c).matched
       );
     }
@@ -128,7 +143,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await getCurrentUser();
     const sql = getSql();
 
     if (user && sql) {
@@ -178,14 +192,20 @@ export async function POST(request: NextRequest) {
         WHERE id = ${user.id}
       `;
 
+      if (bonusPoints > 0) {
+        await invalidateLeaderboardCache();
+      }
+
       if (isMatch) {
         await recordCharacterOutcome(target.id, "solved");
       } else if (next.todayGuessIds.length >= DAILY_MAX_GUESSES) {
         await recordCharacterOutcome(target.id, "wrong");
       }
 
+      const resolvedById = await getCharactersByIds(next.todayGuessIds);
+      resolvedById.set(guessedChar.id, guessedChar);
       const comparisons = next.todayGuessIds
-        .map((id) => byId.get(id))
+        .map((id) => resolvedById.get(id))
         .filter((c): c is NonNullable<typeof c> => Boolean(c))
         .map((c) => compareDailyGuess(c, target));
       const finished = next.todaySolved || comparisons.length >= DAILY_MAX_GUESSES;
@@ -214,11 +234,17 @@ export async function POST(request: NextRequest) {
     }
 
     // Guest mode (stored client-side in localStorage, validated server-side)
-    const prevGuestIds = Array.isArray(body.guestGuessIds)
+    const rawGuestIds = Array.isArray(body.guestGuessIds)
       ? body.guestGuessIds
-          .filter((id): id is string => typeof id === "string" && byId.has(id))
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
           .slice(0, DAILY_MAX_GUESSES)
       : [];
+    const guestCharMap = await getCharactersByIds([
+      ...rawGuestIds,
+      guessedChar.id,
+    ]);
+    guestCharMap.set(guessedChar.id, guessedChar);
+    const prevGuestIds = rawGuestIds.filter((id) => guestCharMap.has(id));
     if (
       prevGuestIds.includes(target.id) ||
       prevGuestIds.length >= DAILY_MAX_GUESSES
@@ -244,7 +270,7 @@ export async function POST(request: NextRequest) {
     }
 
     const comparisons = nextIds
-      .map((id) => byId.get(id))
+      .map((id) => guestCharMap.get(id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
       .map((c) => compareDailyGuess(c, target));
     const finished = solved || comparisons.length >= DAILY_MAX_GUESSES;

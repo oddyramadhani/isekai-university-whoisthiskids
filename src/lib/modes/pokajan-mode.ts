@@ -56,8 +56,12 @@ export function applyPokajanWin(
     cards: winner.hand.filter((c) => yakuUidSet.has(c.uid)),
   };
 
+  pk.lastDiscard = null;
+  pk.ronEligibleSeatIds = [];
+
   const anyZero = pk.seats.some((s) => s.coins <= 0);
   if (anyZero || pk.deck.length < 28) {
+    pk.turnPhase = "WAIT_DRAW";
     return true;
   }
 
@@ -67,14 +71,28 @@ export function applyPokajanWin(
   }
   pk.activeSeatIndex = (winnerSeatIdx + 1) % 4;
   pk.turnPhase = "WAIT_DRAW";
-  pk.lastDiscard = null;
-  pk.ronEligibleSeatIds = [];
   return false;
+}
+
+function resolveNextHumanTurnId(
+  pk: PokajanRoomState,
+  finished: boolean
+): string | null {
+  if (finished) return null;
+  if (pk.turnPhase === "RON_WINDOW") {
+    const waitingHuman = pk.ronEligibleSeatIds.find((id) => {
+      const s = pk.seats.find((seat) => seat.seatId === id);
+      return Boolean(s && !s.isBot);
+    });
+    if (waitingHuman) return waitingHuman;
+  }
+  const activeSeat = pk.seats[pk.activeSeatIndex];
+  return activeSeat && !activeSeat.isBot ? activeSeat.seatId : null;
 }
 
 export function advancePokajanBots(pk: PokajanRoomState): boolean {
   for (let guard = 0; guard < 24; guard++) {
-    if (pk.deck.length === 0 || pk.seats.some((s) => s.coins <= 0)) {
+    if (pk.seats.some((s) => s.coins <= 0)) {
       return true;
     }
 
@@ -111,7 +129,12 @@ export function advancePokajanBots(pk: PokajanRoomState): boolean {
         ((discarderIdx >= 0 ? discarderIdx : pk.activeSeatIndex) + 1) % 4;
       pk.turnPhase = "WAIT_DRAW";
       pk.ronEligibleSeatIds = [];
+      if (pk.deck.length === 0) return true;
       continue;
+    }
+
+    if (pk.deck.length === 0) {
+      return true;
     }
 
     const activeSeat = pk.seats[pk.activeSeatIndex];
@@ -172,6 +195,12 @@ export function createInitialPokajanState(
   presetId: string,
   players: Array<{ id: string; nickname: string }>
 ): { ok: true; state: CompactPokajanRoomState } | { ok: false; error: string } {
+  if (players.length === 0 || players.length > 4) {
+    return {
+      ok: false,
+      error: "Mode Pokajan membutuhkan 1 sampai 4 pemain.",
+    };
+  }
   const built = buildPokajanDeck(allChars, presetId);
   if (built.deck.length < 28) {
     return {
@@ -345,27 +374,30 @@ export function stepPokajanAction(
     }
   } else if (actionType === "pokajan_pass") {
     if (
-      pk.turnPhase === "RON_WINDOW" &&
-      pk.ronEligibleSeatIds.includes(actorId)
+      pk.turnPhase !== "RON_WINDOW" ||
+      !pk.ronEligibleSeatIds.includes(actorId)
     ) {
-      pk.ronEligibleSeatIds = pk.ronEligibleSeatIds.filter(
-        (id) => id !== actorId
-      );
-      if (pk.ronEligibleSeatIds.length === 0) {
-        const discarderIdx = pk.seats.findIndex(
-          (s) => s.seatId === pk.lastDiscard?.seatId
-        );
-        pk.activeSeatIndex =
-          ((discarderIdx >= 0 ? discarderIdx : pk.activeSeatIndex) + 1) % 4;
-        pk.turnPhase = "WAIT_DRAW";
-      }
-      finished = advancePokajanBots(pk);
+      return {
+        ok: false,
+        status: 409,
+        error: "Tidak ada jendela Ron aktif untuk dilewati.",
+      };
     }
+    pk.ronEligibleSeatIds = pk.ronEligibleSeatIds.filter(
+      (id) => id !== actorId
+    );
+    if (pk.ronEligibleSeatIds.length === 0) {
+      const discarderIdx = pk.seats.findIndex(
+        (s) => s.seatId === pk.lastDiscard?.seatId
+      );
+      pk.activeSeatIndex =
+        ((discarderIdx >= 0 ? discarderIdx : pk.activeSeatIndex) + 1) % 4;
+      pk.turnPhase = "WAIT_DRAW";
+    }
+    finished = advancePokajanBots(pk);
   }
 
-  const activeSeat = pk.seats[pk.activeSeatIndex];
-  const nextActiveTurnPlayerId =
-    !finished && activeSeat && !activeSeat.isBot ? activeSeat.seatId : null;
+  const nextActiveTurnPlayerId = resolveNextHumanTurnId(pk, finished);
 
   return {
     ok: true,
@@ -435,16 +467,29 @@ export function advancePokajanOnTimeout(stored: StoredPokajanState): {
       seat.hand = seat.hand.filter((c) => c.uid !== discard.uid);
       seat.discards.push(discard);
       pk.lastDiscard = { seatId: seat.seatId, card: discard };
-      pk.activeSeatIndex = (pk.activeSeatIndex + 1) % 4;
-      pk.turnPhase = "WAIT_DRAW";
-      pk.ronEligibleSeatIds = [];
+
+      const eligible = pk.seats
+        .filter((_, idx) => idx !== pk.activeSeatIndex)
+        .filter(
+          (s) =>
+            evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
+              .matched
+        )
+        .map((s) => s.seatId);
+
+      if (eligible.length > 0) {
+        pk.ronEligibleSeatIds = eligible;
+        pk.turnPhase = "RON_WINDOW";
+      } else {
+        pk.activeSeatIndex = (pk.activeSeatIndex + 1) % 4;
+        pk.turnPhase = "WAIT_DRAW";
+        pk.ronEligibleSeatIds = [];
+      }
       finished = advancePokajanBots(pk);
     }
   }
 
-  const activeSeat = pk.seats[pk.activeSeatIndex];
-  const nextActiveTurnPlayerId =
-    !finished && activeSeat && !activeSeat.isBot ? activeSeat.seatId : null;
+  const nextActiveTurnPlayerId = resolveNextHumanTurnId(pk, finished);
 
   return {
     nextStored: compactPokajanState(pk),
@@ -452,6 +497,70 @@ export function advancePokajanOnTimeout(stored: StoredPokajanState): {
     finished,
     nextActiveTurnPlayerId,
     timedOutNickname,
+  };
+}
+
+/**
+ * Converts a departed/kicked human seat into a bot and advances bot turns if needed.
+ */
+export function convertPokajanPlayerToBot(
+  stored: StoredPokajanState,
+  playerId: string
+): {
+  nextStored: CompactPokajanRoomState;
+  hydrated: PokajanRoomState;
+  finished: boolean;
+  nextActiveTurnPlayerId: string | null;
+} | null {
+  const hydrated = hydratePokajanState(stored);
+  if (!hydrated) return null;
+  const pk: PokajanRoomState = structuredClone(hydrated);
+  const seatIdx = pk.seats.findIndex((s) => !s.isBot && s.seatId === playerId);
+  if (seatIdx < 0) return null;
+
+  pk.seats[seatIdx].isBot = true;
+  if (!pk.seats[seatIdx].nickname.endsWith(" (Bot)")) {
+    pk.seats[seatIdx].nickname = `${pk.seats[seatIdx].nickname} (Bot)`.slice(0, 24);
+  }
+
+  let finished = false;
+  if (pk.turnPhase === "WAIT_DISCARD" && pk.activeSeatIndex === seatIdx) {
+    const seat = pk.seats[seatIdx];
+    if (seat.hand.length > 0) {
+      const discard = chooseBotDiscard(seat.hand);
+      seat.hand = seat.hand.filter((c) => c.uid !== discard.uid);
+      seat.discards.push(discard);
+      pk.lastDiscard = { seatId: seat.seatId, card: discard };
+      const eligible = pk.seats
+        .filter((_, idx) => idx !== seatIdx)
+        .filter(
+          (s) =>
+            evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
+              .matched
+        )
+        .map((s) => s.seatId);
+      if (eligible.length > 0) {
+        pk.ronEligibleSeatIds = eligible;
+        pk.turnPhase = "RON_WINDOW";
+      } else {
+        pk.activeSeatIndex = (seatIdx + 1) % 4;
+        pk.turnPhase = "WAIT_DRAW";
+        pk.ronEligibleSeatIds = [];
+      }
+    }
+  }
+
+  if (!pk.seats.some((s) => !s.isBot)) {
+    finished = true;
+  } else {
+    finished = advancePokajanBots(pk);
+  }
+
+  return {
+    nextStored: compactPokajanState(pk),
+    hydrated: pk,
+    finished,
+    nextActiveTurnPlayerId: resolveNextHumanTurnId(pk, finished),
   };
 }
 

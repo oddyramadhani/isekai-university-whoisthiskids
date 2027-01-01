@@ -696,9 +696,10 @@ async function main() {
 
   // Optional direct push to Neon.tech when --push is passed
   if (SHOULD_PUSH) {
-    const dbUrl = process.env.DATABASE_URL?.trim();
+    const dbUrl =
+      process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
     if (!dbUrl) {
-      console.error("ERROR: --push membutuhkan environment variable DATABASE_URL.");
+      console.error("ERROR: --push membutuhkan environment variable DATABASE_URL (atau POSTGRES_URL).");
       process.exit(1);
     }
     const { neon } = await import("@neondatabase/serverless");

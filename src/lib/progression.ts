@@ -156,12 +156,22 @@ export interface DailyGuessComparison {
   sharedTraits: string[];
 }
 
+function normalizeDailyCategory(
+  cat: PreviewCharacter["category"]
+): "anime-japan" | "game-anime" | "vtuber" {
+  if (cat === "vtuber") return "vtuber";
+  if (cat === "game-anime") return "game-anime";
+  return "anime-japan";
+}
+
 export function compareDailyGuess(
   guess: PreviewCharacter,
   target: PreviewCharacter
 ): DailyGuessComparison {
   const guessCanonical = canonicalizeSeriesName(guess.origin);
   const targetCanonical = canonicalizeSeriesName(target.origin);
+  const normGuessCat = normalizeDailyCategory(guess.category);
+  const normTargetCat = normalizeDailyCategory(target.category);
   const targetTraitsLower = new Set(
     target.traits.map((t) => t.trim().toLowerCase()).filter(Boolean)
   );
@@ -174,12 +184,12 @@ export function compareDailyGuess(
     guessName: guess.name,
     guessOrigin: guess.origin,
     guessCanonicalSeries: guessCanonical,
-    guessCategory: guess.category,
+    guessCategory: normGuessCat,
     guessRating: guess.previewRating,
     guessImageUrl: guess.imageUrl,
     guessKanjiMark: guess.kanjiMark,
     matched: guess.id === target.id,
-    categoryMatch: guess.category === target.category,
+    categoryMatch: normGuessCat === normTargetCat,
     seriesMatch: guessCanonical.toLowerCase() === targetCanonical.toLowerCase(),
     exactOriginMatch:
       guess.origin.trim().toLowerCase() === target.origin.trim().toLowerCase(),
@@ -205,18 +215,29 @@ export function buildDailyHints(
   guessCount: number,
   finished: boolean
 ): DailyHintsPayload {
+  const normCat = normalizeDailyCategory(target.category);
   const catLabel =
-    target.category === "anime-japan"
+    normCat === "anime-japan"
       ? "Anime"
-      : target.category === "game-anime"
+      : normCat === "game-anime"
         ? "Game"
         : "VTuber";
   const categoryHint =
     finished || guessCount >= 2 ? `Kategori: ${catLabel} · ${target.mediaType}` : null;
-  const firstTrait = target.traits[0] ?? target.kanjiMark;
+  const nameTokens = target.name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4);
+  const safeTrait =
+    target.traits.find((t) => {
+      const tl = t.toLowerCase();
+      return !nameTokens.some((tok) => tl.includes(tok));
+    }) ??
+    target.traits[0] ??
+    target.kanjiMark;
   const traitHint =
     finished || guessCount >= 4
-      ? `Ciri utama: ${firstTrait} · Simbol ${target.kanjiMark}`
+      ? `Ciri utama: ${safeTrait} · Simbol ${target.kanjiMark}`
       : null;
   const wordCount = target.name.trim().split(/\s+/).length;
   const initialHint =

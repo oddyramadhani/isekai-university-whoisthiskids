@@ -67,11 +67,12 @@ const CANONICAL_SERIES_RULES: Array<[RegExp, string]> = [
   [/mushoku tensei|jobless reincarnation/i, "Mushoku Tensei"],
   [/kage no jitsuryokusha|eminence in shadow/i, "The Eminence in Shadow"],
   [/kaguya-?sama|love is war/i, "Kaguya-sama: Love is War"],
+  [/spy\s*[x×]\s*family/i, "Spy x Family"],
   [/jujutsu kaisen/i, "Jujutsu Kaisen"],
   [/sword art online/i, "Sword Art Online"],
   [/uma\s*musume/i, "Uma Musume"],
   [/pok[eé]mon/i, "Pokémon"],
-  [/honkai:\s*star rail/i, "Honkai: Star Rail"],
+  [/honkai:?\s*star rail/i, "Honkai: Star Rail"],
   [/honkai impact|houkai 3rd/i, "Honkai Impact 3rd"],
   [/fate\/grand order/i, "Fate/Grand Order"],
 ];
@@ -91,9 +92,19 @@ export function canonicalizeSeriesName(origin: string): string {
 }
 
 function expandSeriesSynonyms(normalizedOrigin: string): string {
+  const padded = ` ${normalizedOrigin} `;
   const extras: string[] = [];
   for (const group of SERIES_SYNONYM_GROUPS) {
-    if (group.some((term) => term.length >= 3 && normalizedOrigin.includes(term))) {
+    if (
+      group.some((term) => {
+        if (term.length < 3) return false;
+        // Require word-boundary matching for short abbreviations so e.g. "nge" never matches "avenger"
+        if (term.length <= 4) {
+          return padded.includes(` ${term} `);
+        }
+        return normalizedOrigin.includes(term);
+      })
+    ) {
       extras.push(...group);
     }
   }

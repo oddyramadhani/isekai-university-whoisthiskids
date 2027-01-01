@@ -25,7 +25,7 @@ export async function DELETE(
   const { id } = await context.params;
   try {
     await sql`DELETE FROM characters WHERE id = ${id}`;
-    invalidateCharacterCache();
+    await invalidateCharacterCache();
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(

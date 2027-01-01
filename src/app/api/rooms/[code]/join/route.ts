@@ -64,18 +64,7 @@ export async function POST(
       const freshToken = generateOpaqueToken();
       const freshHash = hashSessionToken(freshToken);
       const ipHash = extractClientIpHash(request.headers);
-      const existingSettings = room.settings ?? {};
-      const existingIpMap =
-        existingSettings.playerIpHashes &&
-        typeof existingSettings.playerIpHashes === "object"
-          ? existingSettings.playerIpHashes
-          : {};
-      const nextSettings = ipHash
-        ? {
-            ...existingSettings,
-            playerIpHashes: { ...existingIpMap, [existingSeat.id]: ipHash },
-          }
-        : existingSettings;
+      const nowMs = Date.now();
 
       await Promise.all([
         sql`
@@ -83,13 +72,51 @@ export async function POST(
           SET session_token_hash = ${freshHash}
           WHERE id = ${existingSeat.id}
         `,
-        sql`
-          UPDATE rooms
-          SET settings = ${JSON.stringify(nextSettings)}::jsonb,
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-        `,
+        ipHash
+          ? sql`
+              UPDATE rooms
+              SET settings = jsonb_set(
+                    jsonb_set(
+                      jsonb_set(
+                        jsonb_set(
+                          COALESCE(settings, '{}'::jsonb),
+                          '{playerIpHashes}',
+                          COALESCE(settings->'playerIpHashes', '{}'::jsonb),
+                          true
+                        ),
+                        ARRAY['playerIpHashes', ${existingSeat.id}],
+                        to_jsonb(${ipHash}::text),
+                        true
+                      ),
+                      '{playerLastSeen}',
+                      COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+                      true
+                    ),
+                    ARRAY['playerLastSeen', ${existingSeat.id}],
+                    to_jsonb(${nowMs}::bigint),
+                    true
+                  ),
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `
+          : sql`
+              UPDATE rooms
+              SET settings = jsonb_set(
+                    jsonb_set(
+                      COALESCE(settings, '{}'::jsonb),
+                      '{playerLastSeen}',
+                      COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+                      true
+                    ),
+                    ARRAY['playerLastSeen', ${existingSeat.id}],
+                    to_jsonb(${nowMs}::bigint),
+                    true
+                  ),
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+            `,
       ]);
 
       return NextResponse.json({
@@ -153,15 +180,35 @@ export async function POST(
     const tokenHash = hashSessionToken(playerToken);
     const lives = Number(room.settings?.maxLives ?? 3);
     const ipHash = extractClientIpHash(request.headers);
+    const nowMs = Date.now();
 
-    await sql`
-      INSERT INTO room_players (
-        id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
-      )
-      VALUES (
-        ${playerId}, ${code}, ${user?.id ?? null}, ${nickname}, ${sigilId}, ${tokenHash}, ${lives}, false
-      )
-    `;
+    try {
+      await sql`
+        INSERT INTO room_players (
+          id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
+        )
+        VALUES (
+          ${playerId}, ${code}, ${user?.id ?? null}, ${nickname}, ${sigilId}, ${tokenHash}, ${lives}, false
+        )
+      `;
+    } catch (playerErr) {
+      const pgCode =
+        playerErr && typeof playerErr === "object" && "code" in playerErr
+          ? String((playerErr as { code?: unknown }).code ?? "")
+          : "";
+      if (pgCode === "23503" && user?.id) {
+        await sql`
+          INSERT INTO room_players (
+            id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
+          )
+          VALUES (
+            ${playerId}, ${code}, ${null}, ${nickname}, ${sigilId}, ${tokenHash}, ${lives}, false
+          )
+        `;
+      } else {
+        throw playerErr;
+      }
+    }
 
     if (ipHash) {
       await sql`
@@ -169,13 +216,23 @@ export async function POST(
         SET host_player_id = CASE WHEN host_player_id = '' OR host_player_id IS NULL THEN ${playerId} ELSE host_player_id END,
             settings = jsonb_set(
               jsonb_set(
-                COALESCE(settings, '{}'::jsonb),
-                '{playerIpHashes}',
-                COALESCE(settings->'playerIpHashes', '{}'::jsonb),
+                jsonb_set(
+                  jsonb_set(
+                    COALESCE(settings, '{}'::jsonb),
+                    '{playerIpHashes}',
+                    COALESCE(settings->'playerIpHashes', '{}'::jsonb),
+                    true
+                  ),
+                  ARRAY['playerIpHashes', ${playerId}],
+                  to_jsonb(${ipHash}::text),
+                  true
+                ),
+                '{playerLastSeen}',
+                COALESCE(settings->'playerLastSeen', '{}'::jsonb),
                 true
               ),
-              ARRAY['playerIpHashes', ${playerId}],
-              to_jsonb(${ipHash}::text),
+              ARRAY['playerLastSeen', ${playerId}],
+              to_jsonb(${nowMs}::bigint),
               true
             ),
             state_version = state_version + 1,
@@ -186,6 +243,17 @@ export async function POST(
       await sql`
         UPDATE rooms
         SET host_player_id = CASE WHEN host_player_id = '' OR host_player_id IS NULL THEN ${playerId} ELSE host_player_id END,
+            settings = jsonb_set(
+              jsonb_set(
+                COALESCE(settings, '{}'::jsonb),
+                '{playerLastSeen}',
+                COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+                true
+              ),
+              ARRAY['playerLastSeen', ${playerId}],
+              to_jsonb(${nowMs}::bigint),
+              true
+            ),
             state_version = state_version + 1,
             updated_at = NOW()
         WHERE code = ${code}
@@ -197,7 +265,8 @@ export async function POST(
       playerId,
       playerToken,
     });
-  } catch {
+  } catch (err) {
+    console.error("[POST /api/rooms/[code]/join]", err);
     return NextResponse.json(
       { error: "Gagal bergabung ke room." },
       { status: 500 }

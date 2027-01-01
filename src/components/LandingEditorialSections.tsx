@@ -62,11 +62,13 @@ interface CodDemoLandingProps {
   onJoinRoom: (event: React.FormEvent) => void;
   leaderboardRows: CodLeaderboardRowView[];
   onOpenTutorial: () => void;
+  onOpenStudio?: () => void;
   onOpenProfilePage: () => void;
   onToggleDiscord: () => void;
   onJumpStage: (stage: "lobby" | "assign" | "play" | "reveal") => void;
   currentUserSlug: string;
   showAdminLink: boolean;
+  isLiveMode?: boolean;
 }
 
 const WALKTHROUGH_STEPS = [
@@ -234,6 +236,7 @@ export default function LandingEditorialSections({
   onJoinRoom,
   leaderboardRows,
   onOpenTutorial,
+  onOpenStudio,
   onOpenProfilePage,
   onToggleDiscord,
   onJumpStage,
@@ -241,6 +244,7 @@ export default function LandingEditorialSections({
   selectedSigil,
   currentUserSlug,
   showAdminLink,
+  isLiveMode = false,
 }: CodDemoLandingProps) {
   const [activeWalkthroughIdx, setActiveWalkthroughIdx] = useState(0);
   const [openFaqNum, setOpenFaqNum] = useState<string | null>("01");
@@ -819,12 +823,14 @@ export default function LandingEditorialSections({
                 Kartu Profil &amp; Podium Klasemen
               </h2>
             </div>
-            <Link
-              href="/demo/leaderboard"
-              className="ui-text-link ui-text-link-accent text-xs uppercase tracking-wide"
-            >
-              Buka Leaderboard
-            </Link>
+            {!isLiveMode ? (
+              <Link
+                href="/demo/leaderboard"
+                className="ui-text-link ui-text-link-accent text-xs uppercase tracking-wide"
+              >
+                Buka Leaderboard
+              </Link>
+            ) : null}
           </div>
 
           <div className="grid items-stretch gap-6 lg:grid-cols-12">
@@ -840,6 +846,7 @@ export default function LandingEditorialSections({
                 catalog={fullCatalog}
                 oshiCharactersOverride={oshiCharactersOverride}
                 config={effectiveProfileConfig}
+                onOpenStudio={onOpenStudio}
                 onOpenProfilePage={onOpenProfilePage}
                 onToggleDiscord={onToggleDiscord}
                 matteTone
@@ -1336,33 +1343,58 @@ export default function LandingEditorialSections({
             aria-label="Navigasi footer"
             className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs lg:flex-nowrap xl:gap-x-5"
           >
-            <Link href="/demo/lobby" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Lobby
-            </Link>
-            <Link href="/demo/assigning" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Pilih
-            </Link>
-            <Link href="/demo/playing" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Meja
-            </Link>
-            <Link href="/demo/results" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Hasil
-            </Link>
-            <Link href="/daily" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Daily
-            </Link>
-            <Link href="/tournaments" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Turnamen
-            </Link>
-            <Link href="/characters" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Mappool
-            </Link>
-            <Link href={`/u/${currentUserSlug}`} className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Profil
-            </Link>
-            <Link href="/" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
-              Live
-            </Link>
+            {isLiveMode ? (
+              <>
+                <Link href="/" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Beranda
+                </Link>
+                <Link href="/daily" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Daily
+                </Link>
+                <Link href="/tournaments" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Turnamen
+                </Link>
+                <Link href="/characters" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Mappool
+                </Link>
+                <Link href={`/u/${currentUserSlug}`} className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Profil
+                </Link>
+                <Link href="/demo" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Demo Arena
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/demo/lobby" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Lobby
+                </Link>
+                <Link href="/demo/assigning" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Pilih
+                </Link>
+                <Link href="/demo/playing" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Meja
+                </Link>
+                <Link href="/demo/results" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Hasil
+                </Link>
+                <Link href="/daily" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Daily
+                </Link>
+                <Link href="/tournaments" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Turnamen
+                </Link>
+                <Link href="/characters" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Mappool
+                </Link>
+                <Link href={`/u/${currentUserSlug}`} className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Profil
+                </Link>
+                <Link href="/" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
+                  Live
+                </Link>
+              </>
+            )}
             {showAdminLink ? (
               <Link href="/admin" className="ui-text-link min-h-[30px] whitespace-nowrap font-normal">
                 Admin

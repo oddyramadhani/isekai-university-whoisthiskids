@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyCharacterSolveToProfileConfig,
   applyDailyGuessToState,
+  buildDailyHints,
   compareDailyGuess,
   extractDailyChallengeState,
   getPreviousWibDateKey,
@@ -86,4 +87,27 @@ test("applyCharacterSolveToProfileConfig tracks unique collection, mastery, and 
   assert.ok((cfg._badges as string[]).includes("flawless-win"));
   assert.ok((cfg._badges as string[]).includes("daily-streak-3"));
   assert.equal((cfg._seriesMastery as Record<string, number>)["Genshin Impact"], 1);
+});
+
+test("compareDailyGuess and buildDailyHints normalize meme-anime to anime-japan and avoid name-leaking traits", () => {
+  const target = sampleChar({
+    id: "meme-1",
+    name: "Frieren",
+    category: "meme-anime",
+    mediaType: "Anime",
+    traits: ["Frieren meme", "Elf penyihir"],
+  });
+  const guess = sampleChar({
+    id: "an-1",
+    name: "Gojo",
+    category: "anime-japan",
+    mediaType: "Anime",
+  });
+  const cmp = compareDailyGuess(guess, target);
+  assert.equal(cmp.categoryMatch, true);
+  assert.equal(cmp.guessCategory, "anime-japan");
+
+  const hints = buildDailyHints(target, 4, false);
+  assert.ok(hints.categoryHint?.includes("Kategori: Anime"));
+  assert.ok(hints.traitHint?.includes("Elf penyihir"));
 });

@@ -433,6 +433,21 @@ export default function LiveRoomClient({
 
   const stateVersionRef = useRef<number | null>(null);
   const liveStatusRef = useRef<string>("LOBBY");
+  const isTournamentRoomRef = useRef(false);
+  const finishedSinceMsRef = useRef<number | null>(null);
+  const assignCatalogCacheRef = useRef<
+    Map<
+      string,
+      {
+        characters: PreviewCharacter[];
+        uniqueSeries: string[];
+        totalInDatabase: number;
+        totalMatched: number;
+        hasMore: boolean;
+        expiresAt: number;
+      }
+    >
+  >(new Map());
   const pollInFlightRef = useRef(false);
   const pollTickRef = useRef(0);
   const serverOffsetMsRef = useRef(0);
@@ -558,20 +573,27 @@ export default function LiveRoomClient({
     );
     if (saved) {
       setPlayerToken(saved);
-    } else {
-      // Only pre-fill nickname from Discord profile when user has not joined yet
-      fetch("/api/me")
-        .then((r) => r.json())
-        .then(
-          (data: { user?: { nickname?: string; sigilId?: string } | null }) => {
-            if (data.user?.nickname) setJoinNickname(data.user.nickname);
-            if (data.user?.sigilId) setJoinSigil(data.user.sigilId);
-          }
-        )
-        .catch(() => {});
     }
     setTokenReady(true);
   }, [normalizedCode]);
+
+  // Pre-fill Join Gate nickname & sigil from Discord profile whenever unjoined (fresh visit or stale/kicked token cleared)
+  const mePrefilledRef = useRef(false);
+  useEffect(() => {
+    if (!tokenReady || playerToken || mePrefilledRef.current) return;
+    mePrefilledRef.current = true;
+    fetch("/api/me")
+      .then((r) => r.json())
+      .then(
+        (data: { user?: { nickname?: string; sigilId?: string } | null }) => {
+          if (data.user?.nickname) {
+            setJoinNickname((prev) => (prev.trim() ? prev : data.user!.nickname!));
+          }
+          if (data.user?.sigilId) setJoinSigil(data.user.sigilId);
+        }
+      )
+      .catch(() => {});
+  }, [tokenReady, playerToken]);
 
   const fetchRoomState = useCallback(
     async (force = false, heartbeat = false) => {
@@ -589,7 +611,7 @@ export default function LiveRoomClient({
         if (heartbeat && playerToken) {
           params.set("hb", "1");
         }
-        if (spectating && !playerToken) {
+        if (spectating) {
           params.set("spectate", "1");
         }
         const query = params.toString() ? `?${params.toString()}` : "";
@@ -623,7 +645,16 @@ export default function LiveRoomClient({
           }
         } else {
           stateVersionRef.current = data.room?.stateVersion ?? null;
-          liveStatusRef.current = data.room?.status ?? "LOBBY";
+          const nextStatus = data.room?.status ?? "LOBBY";
+          liveStatusRef.current = nextStatus;
+          isTournamentRoomRef.current = Boolean(data.room?.settings?.tournamentId);
+          if (nextStatus === "FINISHED") {
+            if (finishedSinceMsRef.current === null) {
+              finishedSinceMsRef.current = Date.now();
+            }
+          } else {
+            finishedSinceMsRef.current = null;
+          }
           if (!draftHydratedRef.current && data.room?.settings) {
             setDraftSettings({
               gameMode: data.room.settings.gameMode ?? "classic",
@@ -648,6 +679,17 @@ export default function LiveRoomClient({
             } else {
               saveActiveRoomCode(normalizedCode);
             }
+          } else if (playerToken) {
+            // Clear stale or kicked session token so Join Gate & Spectator work cleanly
+            try {
+              window.localStorage.removeItem(
+                roomTokenStorageKey(normalizedCode)
+              );
+            } catch {
+              // ignore
+            }
+            clearActiveRoomCode(normalizedCode);
+            setPlayerToken("");
           }
           setRoomError("");
           setState(data);
@@ -667,18 +709,44 @@ export default function LiveRoomClient({
     stateVersionRef.current = null;
     pollTickRef.current = 0;
     fetchRoomState(true, true);
+
+    // Do not auto-poll Neon while unjoined on the Join Gate (no token & not spectating)
+    if (!playerToken && !spectating) return;
+
+    const FINISHED_POLL_IDLE_CAP_MS = 10 * 60_000;
+    const isFinishedPollingStopped = () =>
+      liveStatusRef.current === "FINISHED" &&
+      (isTournamentRoomRef.current ||
+        (finishedSinceMsRef.current !== null &&
+          Date.now() - finishedSinceMsRef.current > FINISHED_POLL_IDLE_CAP_MS));
+
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        pollTickRef.current += 1;
-        const st = liveStatusRef.current;
-        if (st === "FINISHED" && pollTickRef.current % 3 !== 0) return;
-        if (st === "LOBBY" && pollTickRef.current % 2 !== 0) return;
-        const shouldHeartbeat = pollTickRef.current % 10 === 0;
-        fetchRoomState(false, shouldHeartbeat);
+      if (document.visibilityState !== "visible") return;
+      if (isFinishedPollingStopped()) return;
+      pollTickRef.current += 1;
+      const st = liveStatusRef.current;
+      if (st === "FINISHED" && pollTickRef.current % 5 !== 0) return;
+      if ((st === "LOBBY" || st === "ASSIGNING") && pollTickRef.current % 2 !== 0) {
+        return;
       }
+      const shouldHeartbeat = pollTickRef.current % 10 === 0;
+      fetchRoomState(false, shouldHeartbeat);
     }, 2000);
-    return () => window.clearInterval(timer);
-  }, [tokenReady, fetchRoomState]);
+
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !isFinishedPollingStopped()
+      ) {
+        void fetchRoomState(false, true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [tokenReady, playerToken, spectating, fetchRoomState]);
 
   const allowedCategoriesKey = (
     state?.room.settings?.allowedCategories ?? []
@@ -687,36 +755,93 @@ export default function LiveRoomClient({
     state?.room.settings?.allowedCharacterIds ?? []
   ).join(",");
 
-  // Load & server-filter DB character catalog during ASSIGNING phase (scales to 2,000+ rows)
+  // Load & server-filter DB character catalog during ASSIGNING phase (with 2-min client query cache)
   useEffect(() => {
     if (state?.room.status !== "ASSIGNING" || !state?.joined) return;
+    const trimmedSearch = searchQuery.trim();
+    const trimmedSeries = seriesQuery.trim();
+    if (
+      (trimmedSearch.length === 1 && /^[\x00-\x7F]$/.test(trimmedSearch)) ||
+      (trimmedSeries.length === 1 && /^[\x00-\x7F]$/.test(trimmedSeries))
+    ) {
+      return;
+    }
     let cancelled = false;
     const isDefault =
-      !searchQuery.trim() && !seriesQuery.trim() && filterCategory === "all";
-    const delay = isDefault && catalog.length === 0 ? 0 : 200;
+      !trimmedSearch && !trimmedSeries && filterCategory === "all";
+    const params = new URLSearchParams();
+    if (trimmedSearch) params.set("search", trimmedSearch);
+    if (trimmedSeries) params.set("series", trimmedSeries);
+    if (filterCategory !== "all") params.set("category", filterCategory);
+    if (allowedCharacterIdsKey) {
+      params.set("ids", allowedCharacterIdsKey);
+    } else if (allowedCategoriesKey) {
+      params.set("categories", allowedCategoriesKey);
+    }
+    params.set("offset", "0");
+    params.set(
+      "limit",
+      allowedCharacterIdsKey
+        ? "60"
+        : isDefault
+          ? String(TOP_DEFAULT_LIMIT)
+          : "150"
+    );
+    const queryKey = params.toString();
+
+    const applyCatalogPayload = (
+      list: PreviewCharacter[],
+      totalDb: number | undefined,
+      totalMatch: number | undefined,
+      hasMoreFlag: boolean,
+      seriesList: string[] | undefined
+    ) => {
+      setCatalog(list);
+      setCatalogTotalMatched(totalMatch ?? list.length);
+      setCatalogHasMore(hasMoreFlag);
+      if (typeof totalDb === "number") {
+        setTotalInDatabase(totalDb);
+      }
+      if (seriesList && seriesList.length > 0) {
+        setUniqueSeries(seriesList);
+      }
+      setPickedChar((prev) => {
+        if (!prev) return list[0] ?? null;
+        if (
+          allowedCharacterIdsKey &&
+          !allowedCharacterIdsKey.split(",").includes(prev.id)
+        ) {
+          return list[0] ?? null;
+        }
+        if (
+          !allowedCharacterIdsKey &&
+          allowedCategoriesKey &&
+          !allowedCategoriesKey.split(",").includes(prev.category)
+        ) {
+          return list[0] ?? null;
+        }
+        return prev;
+      });
+    };
+
+    const cached = assignCatalogCacheRef.current.get(queryKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      applyCatalogPayload(
+        cached.characters,
+        cached.totalInDatabase,
+        cached.totalMatched,
+        cached.hasMore,
+        cached.uniqueSeries
+      );
+      setCatalogLoading(false);
+      return;
+    }
+
+    const delay = isDefault && catalog.length === 0 ? 0 : 300;
 
     const timer = window.setTimeout(() => {
       setCatalogLoading(true);
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.set("search", searchQuery.trim());
-      if (seriesQuery.trim()) params.set("series", seriesQuery.trim());
-      if (filterCategory !== "all") params.set("category", filterCategory);
-      if (allowedCharacterIdsKey) {
-        params.set("ids", allowedCharacterIdsKey);
-      } else if (allowedCategoriesKey) {
-        params.set("categories", allowedCategoriesKey);
-      }
-      params.set("offset", "0");
-      params.set(
-        "limit",
-        allowedCharacterIdsKey
-          ? "60"
-          : isDefault
-            ? String(TOP_DEFAULT_LIMIT)
-            : "150"
-      );
-
-      fetch(`/api/characters?${params.toString()}`)
+      fetch(`/api/characters?${queryKey}`)
         .then((r) => r.json())
         .then(
           (data: {
@@ -728,32 +853,34 @@ export default function LiveRoomClient({
           }) => {
             if (cancelled) return;
             const list = data.characters ?? [];
-            setCatalog(list);
-            setCatalogTotalMatched(data.totalMatched ?? list.length);
-            setCatalogHasMore(Boolean(data.hasMore));
-            if (typeof data.totalInDatabase === "number") {
-              setTotalInDatabase(data.totalInDatabase);
-            }
-            if (data.uniqueSeries && data.uniqueSeries.length > 0) {
-              setUniqueSeries(data.uniqueSeries);
-            }
-            setPickedChar((prev) => {
-              if (!prev) return list[0] ?? null;
-              if (
-                allowedCharacterIdsKey &&
-                !allowedCharacterIdsKey.split(",").includes(prev.id)
-              ) {
-                return list[0] ?? null;
+            const nextTotalDb =
+              typeof data.totalInDatabase === "number"
+                ? data.totalInDatabase
+                : totalInDatabase;
+            const nextMatched = data.totalMatched ?? list.length;
+            const nextHasMore = Boolean(data.hasMore);
+            const nextSeries = data.uniqueSeries ?? [];
+            if (assignCatalogCacheRef.current.size >= 40) {
+              const oldest = assignCatalogCacheRef.current.keys().next().value;
+              if (oldest !== undefined) {
+                assignCatalogCacheRef.current.delete(oldest);
               }
-              if (
-                !allowedCharacterIdsKey &&
-                allowedCategoriesKey &&
-                !allowedCategoriesKey.split(",").includes(prev.category)
-              ) {
-                return list[0] ?? null;
-              }
-              return prev;
+            }
+            assignCatalogCacheRef.current.set(queryKey, {
+              characters: list,
+              uniqueSeries: nextSeries,
+              totalInDatabase: nextTotalDb,
+              totalMatched: nextMatched,
+              hasMore: nextHasMore,
+              expiresAt: Date.now() + 2 * 60_000,
             });
+            applyCatalogPayload(
+              list,
+              data.totalInDatabase,
+              data.totalMatched,
+              nextHasMore,
+              data.uniqueSeries
+            );
           }
         )
         .catch(() => {})
@@ -817,6 +944,22 @@ export default function LiveRoomClient({
     tabooWords: [] as string[],
   };
   const activeGameMode: RoomGameMode = settings.gameMode ?? "classic";
+  const isPartyMode =
+    activeGameMode === "pokajan" ||
+    activeGameMode === "impostor" ||
+    activeGameMode === "trivia";
+  const gameModeLabel =
+    activeGameMode === "draft"
+      ? "Draft Battle"
+      : activeGameMode === "reverse"
+        ? "Reverse"
+        : activeGameMode === "pokajan"
+          ? "Pokajan"
+          : activeGameMode === "impostor"
+            ? "Undercover"
+            : activeGameMode === "trivia"
+              ? "Speed Trivia"
+              : "Klasik";
   const isMeResponder = Boolean(
     activeGameMode === "reverse" &&
       me &&
@@ -885,6 +1028,76 @@ export default function LiveRoomClient({
     state?.room.activeTurnPlayerId,
     settings.rhythm,
     settings.turnTimer,
+    fetchRoomState,
+  ]);
+
+  // Reset stale per-round client state whenever room returns to LOBBY or starts ASSIGNING
+  const prevRoomPhaseForResetRef = useRef<string | null>(null);
+  useEffect(() => {
+    const status = state?.room.status ?? null;
+    if (!status) return;
+    const prev = prevRoomPhaseForResetRef.current;
+    prevRoomPhaseForResetRef.current = status;
+    if (prev && prev !== status) {
+      if (status === "LOBBY") {
+        setGuessFeedback(null);
+        setAwardedPointsBanner(null);
+        setUnrankedReasonBanner(null);
+        setTabooNotice("");
+        setDraftBattlePickIds([]);
+        setPickedChar(null);
+        setQuestionInput("");
+        setGuessInput("");
+        setConfirmAction(null);
+        setArenaDrawer(null);
+        setIsCardFlipped(true);
+      } else if (status === "ASSIGNING") {
+        setDraftBattlePickIds([]);
+        setPickedChar(null);
+        setGuessFeedback(null);
+        setAwardedPointsBanner(null);
+        setUnrankedReasonBanner(null);
+        setTabooNotice("");
+        setConfirmAction(null);
+      }
+    }
+  }, [state?.room.status]);
+
+  // Speed Trivia timed progressive clues & 35s skip threshold: force fresh fetch (bypassing ?v= fast-path) right when a new stage unlocks
+  const triviaRoundNum = state?.trivia?.roundNumber;
+  const triviaEffStage = state?.trivia?.effectiveStage;
+  const triviaStartedAt = state?.trivia?.questionStartedAtMs;
+  const triviaCanSkip = state?.trivia?.canAnyoneSkip;
+  useEffect(() => {
+    if (
+      state?.room.status !== "PLAYING" ||
+      activeGameMode !== "trivia" ||
+      typeof triviaStartedAt !== "number" ||
+      typeof triviaEffStage !== "number"
+    ) {
+      return;
+    }
+    const nextThresholdMs =
+      triviaEffStage < 4
+        ? triviaStartedAt + triviaEffStage * 10_000
+        : !triviaCanSkip
+          ? triviaStartedAt + 35_000
+          : null;
+    if (nextThresholdMs === null) return;
+
+    const approxServerNow = Date.now() + serverOffsetMsRef.current;
+    const delayMs = Math.max(250, nextThresholdMs - approxServerNow + 150);
+    const id = window.setTimeout(() => {
+      void fetchRoomState(true);
+    }, delayMs);
+    return () => window.clearTimeout(id);
+  }, [
+    state?.room.status,
+    activeGameMode,
+    triviaRoundNum,
+    triviaEffStage,
+    triviaStartedAt,
+    triviaCanSkip,
     fetchRoomState,
   ]);
 
@@ -1904,6 +2117,55 @@ export default function LiveRoomClient({
                     impostor={activeGameMode === "impostor" ? state.impostor : null}
                     trivia={activeGameMode === "trivia" ? state.trivia : null}
                   />
+                ) : null}
+                {activeGameMode === "pokajan" && state.pokajan ? (
+                  <div className="mb-6 space-y-3">
+                    <h2 className="font-display text-lg font-bold text-[#CFA861]">
+                      Klasemen Akhir Pokajan
+                    </h2>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {state.pokajan.seats
+                        .slice()
+                        .sort((a, b) => b.coins - a.coins)
+                        .map((seat, idx) => (
+                          <div
+                            key={seat.seatId}
+                            className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-4 py-3"
+                          >
+                            <span className="text-sm font-bold text-[#ECEAE4]">
+                              #{idx + 1} · {seat.nickname}
+                              {seat.isBot ? " · Bot" : ""}
+                            </span>
+                            <span className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-3 py-1 text-xs font-bold tabular-nums text-[#CFA861]">
+                              {seat.coins} Koin
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                ) : null}
+                {activeGameMode === "draft" &&
+                (state.draftStandings ?? []).length > 0 ? (
+                  <div className="mb-6 space-y-3">
+                    <h2 className="font-display text-lg font-bold text-[#CFA861]">
+                      Klasemen Akhir Draft Battle
+                    </h2>
+                    <div className="space-y-2.5">
+                      {(state.draftStandings ?? []).map((st) => (
+                        <div
+                          key={st.playerId}
+                          className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-4 py-3 text-xs"
+                        >
+                          <span className="font-bold text-[#ECEAE4]">
+                            #{st.rank} · {st.nickname} ({st.synergyLabel})
+                          </span>
+                          <span className="rounded-md border border-[#3D67B5] bg-[#1F232C] px-3 py-1 font-bold tabular-nums text-[#8EB0EC]">
+                            {st.totalScore} Skor
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 ) : null}
                 <h2 className="font-display text-xl font-bold text-[#8EB0EC]">
                   Hasil Akhir · Semua Identitas Terbuka
@@ -3156,23 +3418,39 @@ export default function LiveRoomClient({
                     </h1>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#949BA8]">
                       <span>
-                        {settings.rhythm === "turn-based"
-                          ? "Turn-Based"
-                          : "Free-Flow"}
+                        {isPartyMode
+                          ? `Mode ${gameModeLabel}`
+                          : settings.rhythm === "turn-based"
+                            ? "Turn-Based"
+                            : "Free-Flow"}
                       </span>
-                      <span className="text-[#4A5366]">·</span>
-                      <span>
-                        Giliran:{" "}
-                        <strong className="text-[#8EB0EC]">
-                          {activeTurnPlayer?.nickname ?? "-"}
-                        </strong>
-                        {activeTurnPlayer && activeTurnPlayer.isOnline === false ? (
-                          <span className="ml-1.5 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-1.5 py-0.5 text-[10px] font-bold text-[#CFA861]">
-                            AFK
+                      {activeGameMode !== "impostor" &&
+                      activeGameMode !== "trivia" ? (
+                        <>
+                          <span className="text-[#4A5366]">·</span>
+                          <span>
+                            Giliran:{" "}
+                            <strong className="text-[#8EB0EC]">
+                              {activeGameMode === "pokajan"
+                                ? (state.pokajan?.seats[
+                                    state.pokajan.activeSeatIndex
+                                  ]?.nickname ?? "-")
+                                : (activeTurnPlayer?.nickname ?? "-")}
+                            </strong>
+                            {activeGameMode !== "pokajan" &&
+                            activeTurnPlayer &&
+                            activeTurnPlayer.isOnline === false ? (
+                              <span className="ml-1.5 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-1.5 py-0.5 text-[10px] font-bold text-[#CFA861]">
+                                AFK
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                      </span>
-                      {isTurnBased && secondsRemaining !== null ? (
+                        </>
+                      ) : null}
+                      {isTurnBased &&
+                      activeGameMode !== "impostor" &&
+                      activeGameMode !== "trivia" &&
+                      secondsRemaining !== null ? (
                         <>
                           <span className="text-[#4A5366]">·</span>
                           <span
@@ -3196,7 +3474,7 @@ export default function LiveRoomClient({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {isTurnBased && isMyTurn && meStillPlayable ? (
+                    {!isPartyMode && isTurnBased && isMyTurn && meStillPlayable ? (
                       <button
                         type="button"
                         disabled={actionBusy}
@@ -3205,7 +3483,7 @@ export default function LiveRoomClient({
                       >
                         Akhiri Giliran
                       </button>
-                    ) : state.isHost ? (
+                    ) : !isPartyMode && isTurnBased && state.isHost ? (
                       <button
                         type="button"
                         disabled={actionBusy}
@@ -3216,7 +3494,7 @@ export default function LiveRoomClient({
                       </button>
                     ) : null}
 
-                    {meStillPlayable ? (
+                    {!isPartyMode && meStillPlayable ? (
                       confirmAction === "forfeit" ? (
                         <div className="flex items-center gap-1.5 rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-1 pl-3">
                           <span className="text-[11px] font-semibold text-[#CFA861]">
@@ -3722,6 +4000,21 @@ export default function LiveRoomClient({
                                   </span>
                                 </div>
                               ) : null}
+                              <p className="rounded-md border border-[#2B303C] bg-[#111318]/90 px-3 py-1 text-[11px] font-semibold text-[#CFA861]">
+                                {pk.canRon
+                                  ? "Peluang Ron! Klik POKAJAN! atau Lewati"
+                                  : pk.turnPhase === "RON_WINDOW"
+                                    ? "Menunggu pemain lain merespons Ron..."
+                                    : isMyPokajanTurn &&
+                                        pk.turnPhase === "WAIT_DRAW"
+                                      ? "Giliranmu · Klik Dek untuk tarik kartu"
+                                      : isMyPokajanTurn &&
+                                          pk.turnPhase === "WAIT_DISCARD"
+                                        ? canTsumo
+                                          ? "Tsumo siap! Klik POKAJAN! atau buang 1 kartu"
+                                          : "Giliranmu · Klik 1 kartu di tangan untuk dibuang"
+                                        : `Menunggu giliran ${pk.seats[pk.activeSeatIndex]?.nickname ?? "pemain lain"}...`}
+                              </p>
                             </div>
 
                             <div className="flex items-center justify-between gap-2 min-[600px]:justify-end">
@@ -3997,7 +4290,10 @@ export default function LiveRoomClient({
                           </span>
                           <span className="tabular-nums text-[#8EB0EC]">
                             {Object.keys(latestQuestion.votes).length}/
-                            {Math.max(1, players.length - 1)} dijawab
+                            {activeGameMode === "reverse"
+                              ? 1
+                              : Math.max(1, players.length - 1)}{" "}
+                            dijawab
                           </span>
                         </>
                       ) : null}
@@ -4794,13 +5090,7 @@ export default function LiveRoomClient({
 
                     <ShareResultButton
                       spec={{
-                        modeLabel: `Room ${normalizedCode} · Mode ${
-                          activeGameMode === "draft"
-                            ? "Draft Battle"
-                            : activeGameMode === "reverse"
-                              ? "Reverse"
-                              : "Klasik"
-                        }`,
+                        modeLabel: `Room ${normalizedCode} · Mode ${gameModeLabel}`,
                         headline: me.finishedRank
                           ? `${me.nickname} · Juara #${me.finishedRank}`
                           : `${me.nickname} · Ronde Selesai`,
@@ -4820,12 +5110,7 @@ export default function LiveRoomClient({
                           },
                           {
                             label: "Mode",
-                            value:
-                              activeGameMode === "draft"
-                                ? "Draft"
-                                : activeGameMode === "reverse"
-                                  ? "Reverse"
-                                  : "Klasik",
+                            value: gameModeLabel,
                           },
                         ],
                         shareText: [

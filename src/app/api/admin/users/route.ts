@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getSql } from "@/lib/db";
+import { getSql, invalidateLeaderboardCache } from "@/lib/db";
 
 export async function GET() {
   const sql = getSql();
@@ -90,6 +90,7 @@ export async function PATCH(request: NextRequest) {
       WHERE id = ${body.userId}
     `;
 
+    await invalidateLeaderboardCache();
     return NextResponse.json({ ok: true, grantedTitle: title });
   } catch {
     return NextResponse.json(

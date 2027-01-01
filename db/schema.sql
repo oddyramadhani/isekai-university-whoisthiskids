@@ -38,6 +38,15 @@ CREATE TABLE IF NOT EXISTS characters (
 CREATE INDEX IF NOT EXISTS idx_characters_rating ON characters (rating DESC);
 CREATE INDEX IF NOT EXISTS idx_characters_origin ON characters (LOWER(origin));
 CREATE INDEX IF NOT EXISTS idx_characters_category ON characters (category);
+CREATE INDEX IF NOT EXISTS idx_characters_rating_name_id ON characters (rating DESC, name ASC, id ASC);
+CREATE INDEX IF NOT EXISTS idx_characters_category_rating ON characters (category, rating DESC);
+CREATE INDEX IF NOT EXISTS idx_characters_bare_name ON characters (LOWER(REGEXP_REPLACE(name, '\s+\([^)]+\)$', '')));
+CREATE INDEX IF NOT EXISTS idx_characters_with_image_id ON characters (id) WHERE image_url IS NOT NULL;
+
+-- Trigram indexes accelerate ILIKE search across 25k+ character catalogs on Neon
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_characters_name_trgm ON characters USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_characters_origin_trgm ON characters USING gin (origin gin_trgm_ops);
 
 CREATE TABLE IF NOT EXISTS rooms (
   code TEXT PRIMARY KEY,
@@ -90,3 +99,27 @@ CREATE TABLE IF NOT EXISTS room_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_room_messages_room ON room_messages (room_code, created_at);
+
+CREATE TABLE IF NOT EXISTS character_stats (
+  character_id TEXT PRIMARY KEY,
+  attempts INT NOT NULL DEFAULT 0,
+  solves INT NOT NULL DEFAULT 0,
+  forfeits INT NOT NULL DEFAULT 0,
+  total_solve_sec INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS tournaments (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  max_players INT NOT NULL DEFAULT 8,
+  round_themes JSONB NOT NULL DEFAULT '[]'::jsonb,
+  participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+  bracket JSONB NOT NULL DEFAULT '[]'::jsonb,
+  champion_user_id TEXT,
+  champion_title TEXT NOT NULL DEFAULT 'Grand Champion',
+  created_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

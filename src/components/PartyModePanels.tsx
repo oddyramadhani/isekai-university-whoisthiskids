@@ -24,8 +24,8 @@ export function ImpostorArenaPanel({
     e.preventDefault();
     const trimmed = clueInput.trim();
     if (trimmed.length < 2 || actionBusy) return;
-    await onRunAction({ type: "impostor_clue", clue: trimmed });
-    setClueInput("");
+    const res = await onRunAction({ type: "impostor_clue", clue: trimmed });
+    if (res) setClueInput("");
   }
 
   return (
@@ -226,6 +226,12 @@ export function TriviaArenaPanel({
   onRunAction: (payload: Record<string, unknown>) => Promise<unknown> | unknown;
 }) {
   const [guessText, setGuessText] = useState("");
+  const [wrongNotice, setWrongNotice] = useState("");
+  const [lastRoundNumber, setLastRoundNumber] = useState(data.roundNumber);
+  if (lastRoundNumber !== data.roundNumber) {
+    setLastRoundNumber(data.roundNumber);
+    setWrongNotice("");
+  }
   const attemptsLeft = Math.max(0, data.maxAttempts - data.myAttemptsUsed);
   const canGuess = !data.mySolved && attemptsLeft > 0 && !actionBusy;
 
@@ -233,8 +239,17 @@ export function TriviaArenaPanel({
     e.preventDefault();
     const clean = guessText.trim();
     if (clean.length < 2 || !canGuess) return;
-    await onRunAction({ type: "trivia_guess", guess: clean });
-    setGuessText("");
+    setWrongNotice("");
+    const res = (await onRunAction({
+      type: "trivia_guess",
+      guess: clean,
+    })) as { ok?: boolean; correct?: boolean } | null;
+    if (res) {
+      setGuessText("");
+      if (res.correct === false) {
+        setWrongNotice(`"${clean}" belum tepat. Coba lagi!`);
+      }
+    }
   }
 
   return (
@@ -324,23 +339,36 @@ export function TriviaArenaPanel({
               Percobaan habis · Tunggu soal berikutnya
             </div>
           ) : (
-            <form onSubmit={handleGuess} className="flex gap-2">
-              <input
-                type="text"
-                aria-label="Ketik tebakan karakter Speed Trivia"
-                value={guessText}
-                onChange={(e) => setGuessText(e.target.value)}
-                placeholder={`Ketik nama karakter · Sisa ${attemptsLeft} percobaan`}
-                className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!canGuess || guessText.trim().length < 2}
-                className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
-              >
-                Tebak
-              </button>
-            </form>
+            <div className="space-y-1.5">
+              <form onSubmit={handleGuess} className="flex gap-2">
+                <input
+                  type="text"
+                  aria-label="Ketik tebakan karakter Speed Trivia"
+                  value={guessText}
+                  onChange={(e) => {
+                    setGuessText(e.target.value);
+                    if (wrongNotice) setWrongNotice("");
+                  }}
+                  placeholder={`Ketik nama karakter · Sisa ${attemptsLeft} percobaan`}
+                  className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!canGuess || guessText.trim().length < 2}
+                  className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
+                >
+                  Tebak
+                </button>
+              </form>
+              {wrongNotice ? (
+                <p
+                  role="status"
+                  className="rounded-md border border-[#6E3843] bg-[#331F25] px-3 py-1.5 text-xs font-semibold text-[#E68A95]"
+                >
+                  {wrongNotice}
+                </p>
+              ) : null}
+            </div>
           )}
         </div>
 

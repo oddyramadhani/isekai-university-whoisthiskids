@@ -306,6 +306,39 @@ interface ExistingDbRow {
   aliases: string[] | null;
 }
 
+const SERIES_SUFFIX_SQL_REGEX = "\\s+\\([^)]+\\)$";
+
+/**
+ * Fetches only existing DB rows that could collide with the current batch (by exact ID,
+ * exact base name, or swapped 2-word name order), avoiding full-table scans on every
+ * preview/commit/auto-sync page (cuts 300-page AniList sync egress by ~98%).
+ */
+async function fetchCandidateExistingRows(
+  sql: NonNullable<ReturnType<typeof getSql>>,
+  candidates: Array<{ id: string; name: string }>
+): Promise<ExistingDbRow[]> {
+  if (candidates.length === 0) return [];
+  const candidateIds = Array.from(new Set(candidates.map((c) => c.id)));
+  const nameKeys = new Set<string>();
+  for (const c of candidates) {
+    const base = stripSeriesSuffix(c.name).toLowerCase().trim();
+    if (!base) continue;
+    nameKeys.add(base);
+    const words = base.split(/\s+/).filter(Boolean);
+    if (words.length === 2) {
+      nameKeys.add(`${words[1]} ${words[0]}`);
+    }
+  }
+  const candidateNames = Array.from(nameKeys);
+
+  return (await sql`
+    SELECT id, name, origin, aliases
+    FROM characters
+    WHERE id = ANY(${candidateIds})
+       OR LOWER(REGEXP_REPLACE(name, ${SERIES_SUFFIX_SQL_REGEX}, '')) = ANY(${candidateNames})
+  `) as ExistingDbRow[];
+}
+
 function classifyAgainstExisting(
   candidates: Array<PreviewCharacter & { externalId: string; role?: string }>,
   existingRows: ExistingDbRow[]
@@ -439,7 +472,9 @@ export async function POST(request: NextRequest) {
         | "preview"
         | "commit"
         | "fix_vtuber_categories"
-        | "auto_sync_anilist_page";
+        | "auto_sync_anilist_page"
+        | "invalidate_cache";
+      finalizeCache?: boolean;
       mode?: "top" | "franchise" | "game" | "vtuber";
       gameId?: GameSourceId;
       vtuberId?: VtuberSourceId;
@@ -453,6 +488,11 @@ export async function POST(request: NextRequest) {
       includeNpcs?: boolean;
       characters?: Array<PreviewCharacter & { externalId?: string }>;
     };
+
+    if (body.action === "invalidate_cache") {
+      await invalidateCharacterCache();
+      return NextResponse.json({ ok: true, cacheInvalidated: true });
+    }
 
     if (body.action === "auto_sync_anilist_page") {
       // AniList hard-caps Page(page) at 100 (offset 5,000).
@@ -585,9 +625,7 @@ export async function POST(request: NextRequest) {
 
       const hasNextPage = page < 300;
 
-      const existingRows = (await sql`
-        SELECT id, name, origin, aliases FROM characters
-      `) as ExistingDbRow[];
+      const existingRows = await fetchCandidateExistingRows(sql, rawCandidates);
 
       const { staged, existingRenames } = classifyAgainstExisting(
         rawCandidates,
@@ -644,8 +682,10 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (insertedCount > 0) {
-        invalidateCharacterCache();
+      // Defer cross-lambda catalog cache invalidation until the final page (or explicit finalizeCache)
+      // so 300-page auto-sync does not blow away cached metadata/top-200 on every intermediate page.
+      if ((!hasNextPage || body.finalizeCache === true) && (insertedCount > 0 || body.finalizeCache === true)) {
+        await invalidateCharacterCache();
       }
 
       const totalRows = (await sql`
@@ -660,7 +700,7 @@ export async function POST(request: NextRequest) {
         fetched: rawCandidates.length,
         insertedCount,
         skippedCount: skippedCount + (toInsert.length - insertedCount),
-        totalInDatabase: totalRows[0]?.total ?? existingRows.length + insertedCount,
+        totalInDatabase: totalRows[0]?.total ?? 0,
       });
     }
 
@@ -675,7 +715,7 @@ export async function POST(request: NextRequest) {
         RETURNING id, name, origin
       `) as Array<{ id: string; name: string; origin: string }>;
 
-      invalidateCharacterCache();
+      await invalidateCharacterCache();
       return NextResponse.json({
         ok: true,
         updatedCount: updatedRows.length,
@@ -710,9 +750,7 @@ export async function POST(request: NextRequest) {
           externalId: c.externalId || c.id.replace(/^ani-/, ""),
         }));
 
-      const existingRows = (await sql`
-        SELECT id, name, origin, aliases FROM characters
-      `) as ExistingDbRow[];
+      const existingRows = await fetchCandidateExistingRows(sql, validIncoming);
 
       const { staged, existingRenames } = classifyAgainstExisting(
         validIncoming,
@@ -777,7 +815,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      invalidateCharacterCache();
+      await invalidateCharacterCache();
       const totalRows = (await sql`
         SELECT COUNT(*)::int AS total FROM characters
       `) as Array<{ total: number }>;
@@ -979,9 +1017,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const existingRows = (await sql`
-      SELECT id, name, origin, aliases FROM characters
-    `) as ExistingDbRow[];
+    const [existingRows, totalRows] = await Promise.all([
+      fetchCandidateExistingRows(sql, rawCandidates),
+      sql`SELECT COUNT(*)::int AS total FROM characters`,
+    ]);
+    const totalInDatabase = Number(
+      (totalRows as Array<{ total?: number }>)[0]?.total ?? 0
+    );
 
     const { staged } = classifyAgainstExisting(rawCandidates, existingRows);
 
@@ -989,7 +1031,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       label: resolvedLabel,
       nextPage,
-      totalInDatabase: existingRows.length,
+      totalInDatabase,
       summary: {
         fetched: staged.length,
         newCount: staged.filter((s) => s.importStatus === "new").length,

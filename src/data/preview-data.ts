@@ -653,10 +653,15 @@ export function checkPreviewFuzzyGuess(
   const candidates = new Set<string>();
   const rawNames = [target.name, ...target.aliases];
   for (const name of rawNames) {
-    const clean = normalizeGuessText(name);
-    if (!clean) continue;
-    candidates.add(clean);
-    const words = clean.split(" ");
+    const cleanFull = normalizeGuessText(name);
+    if (cleanFull) candidates.add(cleanFull);
+
+    // Strip disambiguation series suffix like "Rem (Re:ZERO)" or "Sakura (Naruto)"
+    // so the bare name is accepted while the series name isn't matched as a character word.
+    const bare = normalizeGuessText(name.replace(/\s*\([^)]+\)\s*$/, ""));
+    if (!bare) continue;
+    candidates.add(bare);
+    const words = bare.split(" ");
     if (words.length === 2) {
       candidates.add(`${words[1]} ${words[0]}`);
     }

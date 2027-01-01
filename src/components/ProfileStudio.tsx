@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   HOUSE_SIGILS,
   PREVIEW_CHARACTERS,
@@ -623,6 +623,12 @@ export function ProfileStudioModal({
   const [oshiResults, setOshiResults] = useState<PreviewCharacter[]>(baseCatalog);
   const [oshiTotalDb, setOshiTotalDb] = useState<number>(baseCatalog.length);
   const [oshiSearching, setOshiSearching] = useState(false);
+  const oshiQueryCacheRef = useRef<
+    Map<
+      string,
+      { characters: PreviewCharacter[]; totalInDatabase?: number; expiresAt: number }
+    >
+  >(new Map());
   const [knownOshiMap, setKnownOshiMap] = useState<
     Record<string, PreviewCharacter>
   >(() => {
@@ -641,18 +647,31 @@ export function ProfileStudioModal({
     });
   }, [baseCatalog, initialOshiCharacters]);
 
-  // Live server search across all 2,111+ characters in Neon.tech when Oshi tab is open
+  // Live server search across all characters in Neon when Oshi tab is open (with 2-min client query cache)
   useEffect(() => {
     if (!open || tab !== "blocks") return;
-    let cancelled = false;
     const q = oshiQuery.trim();
-    const delay = q ? 200 : 0;
+    if (q.length === 1 && /^[\x00-\x7F]$/.test(q)) return;
+    let cancelled = false;
+    const params = new URLSearchParams();
+    if (q) params.set("search", q);
+    params.set("limit", q ? "100" : "36");
+    const queryKey = params.toString();
+
+    const cached = oshiQueryCacheRef.current.get(queryKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      setOshiResults(cached.characters);
+      if (typeof cached.totalInDatabase === "number") {
+        setOshiTotalDb(cached.totalInDatabase);
+      }
+      setOshiSearching(false);
+      return;
+    }
+
+    const delay = q ? 300 : 0;
     const timer = window.setTimeout(() => {
       setOshiSearching(true);
-      const params = new URLSearchParams();
-      if (q) params.set("search", q);
-      params.set("limit", q ? "100" : "36");
-      fetch(`/api/characters?${params.toString()}`)
+      fetch(`/api/characters?${queryKey}`)
         .then((r) => r.json())
         .then(
           (data: {
@@ -667,6 +686,15 @@ export function ProfileStudioModal({
                 const next = { ...prev };
                 for (const c of list) next[c.id] = c;
                 return next;
+              });
+              if (oshiQueryCacheRef.current.size >= 30) {
+                const oldest = oshiQueryCacheRef.current.keys().next().value;
+                if (oldest !== undefined) oshiQueryCacheRef.current.delete(oldest);
+              }
+              oshiQueryCacheRef.current.set(queryKey, {
+                characters: list,
+                totalInDatabase: data.totalInDatabase,
+                expiresAt: Date.now() + 2 * 60_000,
               });
             }
             if (typeof data.totalInDatabase === "number") {

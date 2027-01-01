@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { PreviewCharacter } from "@/data/preview-data";
 import type {
@@ -59,6 +59,9 @@ export default function DailyChallengeClient() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const searchCacheRef = useRef<
+    Map<string, { characters: PreviewCharacter[]; expiresAt: number }>
+  >(new Map());
 
   const loadDaily = useCallback(async () => {
     setLoading(true);
@@ -97,10 +100,27 @@ export default function DailyChallengeClient() {
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed || data?.finished) {
+    if (
+      !trimmed ||
+      (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) ||
+      data?.finished
+    ) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
+    const cacheKey = trimmed.toLowerCase();
+    const guessedSet = new Set(
+      (data?.comparisons ?? []).map((c) => c.guessId)
+    );
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      setSuggestions(cached.characters.filter((c) => !guessedSet.has(c.id)));
+      setDropdownOpen(true);
+      setSearching(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
@@ -113,12 +133,16 @@ export default function DailyChallengeClient() {
         const payload = (await res.json()) as {
           characters?: PreviewCharacter[];
         };
-        const guessedSet = new Set(
-          (data?.comparisons ?? []).map((c) => c.guessId)
-        );
-        setSuggestions(
-          (payload.characters ?? []).filter((c) => !guessedSet.has(c.id))
-        );
+        const list = payload.characters ?? [];
+        if (searchCacheRef.current.size >= 40) {
+          const oldest = searchCacheRef.current.keys().next().value;
+          if (oldest !== undefined) searchCacheRef.current.delete(oldest);
+        }
+        searchCacheRef.current.set(cacheKey, {
+          characters: list,
+          expiresAt: Date.now() + 2 * 60_000,
+        });
+        setSuggestions(list.filter((c) => !guessedSet.has(c.id)));
         setDropdownOpen(true);
       } catch {
         // Ignore aborted search
@@ -127,7 +151,7 @@ export default function DailyChallengeClient() {
           setSearching(false);
         }
       }
-    }, 180);
+    }, 300);
 
     return () => {
       window.clearTimeout(timer);

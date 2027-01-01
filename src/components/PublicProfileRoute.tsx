@@ -104,7 +104,6 @@ export default function PublicProfileRoute({ username }: { username: string }) {
   );
   const [liveIsOwner, setLiveIsOwner] = useState(false);
   const [liveNotFound, setLiveNotFound] = useState(false);
-  const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[]>([]);
   const [draftNickname, setDraftNickname] = useState("");
   const [draftSigil, setDraftSigil] = useState("torii");
   const [draftConfig, setDraftConfig] = useState<UserProfileConfig>(
@@ -144,18 +143,6 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             data.profile.grantedTitle
           )
         );
-
-        if (data.isOwner) {
-          const charRes = await fetch("/api/characters?all=1", {
-            cache: "no-store",
-          });
-          if (charRes.ok) {
-            const charJson = (await charRes.json()) as {
-              characters?: PreviewCharacter[];
-            };
-            setLiveCatalog(charJson.characters ?? []);
-          }
-        }
         return;
       }
 
@@ -183,9 +170,12 @@ export default function PublicProfileRoute({ username }: { username: string }) {
           profileConfig: draftConfig,
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (res.ok) {
         setSaveNotice("Perubahan profil tersimpan.");
         await fetchLiveProfile();
+      } else {
+        setSaveNotice(data.error ?? "Gagal menyimpan profil ke server.");
       }
     } catch {
       setSaveNotice("Gagal menyimpan profil ke server.");
@@ -252,13 +242,19 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             wins={liveProfile.wins}
             points={liveProfile.points}
             canEdit={liveIsOwner}
-            catalog={liveCatalog}
             oshiCharactersOverride={liveProfile.oshiCharacters}
             collectionCharacters={liveProfile.collectionCharacters}
             progression={liveProfile.progression}
             recentMatches={liveProfile.recentMatches}
             config={draftConfig}
-            onOpenStudio={liveIsOwner ? () => setStudioOpen(true) : undefined}
+            onOpenStudio={
+              liveIsOwner
+                ? () => {
+                    setSaveNotice("");
+                    setStudioOpen(true);
+                  }
+                : undefined
+            }
             onToggleDiscord={liveIsOwner ? handleLiveLogout : undefined}
             onBackHome={() => router.push("/")}
           />
@@ -273,7 +269,6 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             sigilId={draftSigil}
             onChangeSigil={setDraftSigil}
             discordConnected={true}
-            catalog={liveCatalog}
             initialOshiCharacters={liveProfile.oshiCharacters}
             bestDailyStreak={liveProfile.progression?.dailyStreak.bestStreak ?? 0}
             config={draftConfig}

@@ -474,13 +474,19 @@ export function findTabooViolation(
     return null;
   }
   const tokens = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
     .filter(Boolean);
 
   for (const rawWord of tabooWords) {
-    const word = rawWord.toLowerCase().trim();
+    const word = rawWord
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
     if (!word) continue;
     for (const tok of tokens) {
       if (tok === word || tok.includes(word)) {

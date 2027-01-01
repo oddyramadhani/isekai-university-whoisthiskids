@@ -75,16 +75,24 @@ export async function GET(request: NextRequest) {
     const role = isSuperAdminDiscordId(discordUser.id) ? "SUPER_ADMIN" : "USER";
 
     const existing = (await sql`
-      SELECT id, profile_config
+      SELECT id, role, profile_config
       FROM users
       WHERE discord_id = ${discordUser.id}
       LIMIT 1
-    `) as Array<{ id: string; profile_config: Record<string, unknown> | null }>;
+    `) as Array<{
+      id: string;
+      role: "USER" | "SUPER_ADMIN";
+      profile_config: Record<string, unknown> | null;
+    }>;
 
     let userId: string;
 
     if (existing[0]) {
       userId = existing[0].id;
+      const effectiveRole =
+        existing[0].role === "SUPER_ADMIN" || role === "SUPER_ADMIN"
+          ? "SUPER_ADMIN"
+          : "USER";
       const prevConfig = existing[0].profile_config ?? {};
       const nextConfig =
         !prevConfig.avatarImageUrl && discordAvatarUrl
@@ -93,7 +101,7 @@ export async function GET(request: NextRequest) {
 
       await sql`
         UPDATE users
-        SET role = ${role},
+        SET role = ${effectiveRole},
             profile_config = ${JSON.stringify(nextConfig)}::jsonb,
             updated_at = NOW()
         WHERE id = ${userId}
@@ -101,12 +109,19 @@ export async function GET(request: NextRequest) {
     } else {
       userId = `usr_${crypto.randomUUID()}`;
       const baseSlug = slugifyUsername(discordUser.username || displayName);
+      let finalSlug = baseSlug;
       const slugTaken = (await sql`
-        SELECT 1 FROM users WHERE username_slug = ${baseSlug} LIMIT 1
+        SELECT 1 FROM users WHERE username_slug = ${finalSlug} LIMIT 1
       `) as Array<unknown>;
-      const finalSlug = slugTaken.length > 0
-        ? `${baseSlug}-${discordUser.id.slice(-4)}`
-        : baseSlug;
+      if (slugTaken.length > 0) {
+        finalSlug = `${baseSlug}-${discordUser.id.slice(-4)}`;
+        const fallbackTaken = (await sql`
+          SELECT 1 FROM users WHERE username_slug = ${finalSlug} LIMIT 1
+        `) as Array<unknown>;
+        if (fallbackTaken.length > 0) {
+          finalSlug = `${baseSlug}-${crypto.randomBytes(3).toString("hex")}`;
+        }
+      }
 
       const initialConfig = {
         layout: "banner-hero",

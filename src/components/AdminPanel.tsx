@@ -155,10 +155,7 @@ export default function AdminPanel({
     let cancelled = false;
     async function loadLiveAdminData() {
       try {
-        const [usersRes, charsRes] = await Promise.all([
-          fetch("/api/admin/users", { cache: "no-store" }),
-          fetch("/api/characters?limit=60", { cache: "no-store" }),
-        ]);
+        const usersRes = await fetch("/api/admin/users", { cache: "no-store" });
         if (!cancelled && usersRes.ok) {
           const uData = (await usersRes.json()) as {
             users?: LiveManagedUser[];
@@ -171,15 +168,6 @@ export default function AdminPanel({
             setTitleInput(list[0].grantedTitle);
           }
         }
-        if (!cancelled && charsRes.ok) {
-          const cData = (await charsRes.json()) as {
-            characters?: PreviewCharacter[];
-            totalInDatabase?: number;
-          };
-          const chars = cData.characters ?? [];
-          setLiveCatalog(chars);
-          setLiveTotalCharacters(cData.totalInDatabase ?? chars.length);
-        }
       } finally {
         if (!cancelled) setHydrated(true);
       }
@@ -191,13 +179,18 @@ export default function AdminPanel({
     };
   }, [isLiveMode, isAuthorized]);
 
-  // Live search inside Admin Neon catalog (scales across 2,111+ characters)
+  // Live search inside Admin Neon catalog — only runs while the Catalog tab is active (avoids 2x mount queries on Titles tab)
   useEffect(() => {
-    if (!isLiveMode || !isAuthorized || !hydrated) return;
+    if (!isLiveMode || !isAuthorized || !hydrated || activeTab !== "catalog") {
+      return;
+    }
+    const trimmed = catalogSearch.trim();
+    if (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) return;
     let cancelled = false;
+    const delay = trimmed ? 300 : 0;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams();
-      if (catalogSearch.trim()) params.set("search", catalogSearch.trim());
+      if (trimmed) params.set("search", trimmed);
       params.set("limit", "30");
       fetch(`/api/characters?${params.toString()}`, { cache: "no-store" })
         .then((r) => r.json())
@@ -214,15 +207,18 @@ export default function AdminPanel({
           }
         )
         .catch(() => {});
-    }, 200);
+    }, delay);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isLiveMode, isAuthorized, hydrated, catalogSearch]);
+  }, [isLiveMode, isAuthorized, hydrated, activeTab, catalogSearch]);
+
+  const [statsRefreshNonce, setStatsRefreshNonce] = useState(0);
 
   useEffect(() => {
     if (activeTab !== "stats" || !isLiveMode || !isAuthorized) return;
+    if (adminStats && statsRefreshNonce === 0) return;
     let cancelled = false;
     setStatsLoading(true);
     setStatsError("");
@@ -245,7 +241,8 @@ export default function AdminPanel({
     return () => {
       cancelled = true;
     };
-  }, [activeTab, isLiveMode, isAuthorized]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isLiveMode, isAuthorized, statsRefreshNonce]);
 
   const currentUserSlug = isLiveMode
     ? currentUser?.usernameSlug || "sensei"
@@ -393,11 +390,13 @@ export default function AdminPanel({
     }
   }
 
-  async function handleAddCharacterToCatalog(char: PreviewCharacter) {
+  async function handleAddCharacterToCatalog(
+    char: PreviewCharacter
+  ): Promise<boolean> {
     const exists = combinedCatalog.some((c) => c.id === char.id);
     if (exists) {
       setCatalogNotice(`"${char.name}" sudah ada di katalog.`);
-      return;
+      return false;
     }
 
     if (isLiveMode) {
@@ -406,23 +405,35 @@ export default function AdminPanel({
         const res = await fetch("/api/characters", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(char),
+          body: JSON.stringify({
+            ...char,
+            rating: char.previewRating,
+            source: char.id.startsWith("anilist-") ? "anilist" : "admin",
+          }),
         });
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json()) as {
+          character?: PreviewCharacter;
+          error?: string;
+        };
         if (!res.ok) {
           setCatalogNotice(
             data.error ?? "Gagal menyimpan karakter ke database."
           );
-          return;
+          return false;
         }
-        setLiveCatalog((prev) => [char, ...prev]);
+        const savedChar = data.character ?? char;
+        setLiveCatalog((prev) => [
+          savedChar,
+          ...prev.filter((c) => c.id !== savedChar.id),
+        ]);
+        setLiveTotalCharacters((prev) => prev + 1);
         setCatalogNotice(
-          `"${char.name}" (${char.origin}) tersimpan permanen di database.`
+          `"${savedChar.name}" (${savedChar.origin}) tersimpan permanen di database.`
         );
+        return true;
       } finally {
         setLiveBusy(false);
       }
-      return;
     }
 
     const nextState: PersistedAppState = {
@@ -433,6 +444,7 @@ export default function AdminPanel({
     setCatalogNotice(
       `"${char.name}" (${char.origin}) ditambahkan ke katalog database.`
     );
+    return true;
   }
 
   async function handleRemoveCustomCharacter(id: string) {
@@ -442,9 +454,15 @@ export default function AdminPanel({
         const res = await fetch(`/api/characters/${encodeURIComponent(id)}`, {
           method: "DELETE",
         });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         if (res.ok) {
           setLiveCatalog((prev) => prev.filter((c) => c.id !== id));
+          setLiveTotalCharacters((prev) => Math.max(0, prev - 1));
           setCatalogNotice("Karakter dihapus dari database.");
+        } else {
+          setCatalogNotice(
+            data.error ?? "Gagal menghapus karakter dari database."
+          );
         }
       } finally {
         setLiveBusy(false);
@@ -460,7 +478,7 @@ export default function AdminPanel({
     setCatalogNotice("Karakter tambahan dihapus dari katalog lokal.");
   }
 
-  function handleCreateManualCharacter(event: React.FormEvent) {
+  async function handleCreateManualCharacter(event: React.FormEvent) {
     event.preventDefault();
     if (!newName.trim() || !newOrigin.trim()) {
       setManualError("Nama karakter dan asal series wajib diisi.");
@@ -514,14 +532,16 @@ export default function AdminPanel({
       created.traits = [newMediaType, newOrigin.trim()];
     }
 
-    handleAddCharacterToCatalog(created);
-    setNewName("");
-    setNewOrigin("");
-    setNewImageUrl("");
-    setNewAliases("");
-    setNewTraits("");
-    setNewFact("");
     setManualError("");
+    const saved = await handleAddCharacterToCatalog(created);
+    if (saved) {
+      setNewName("");
+      setNewOrigin("");
+      setNewImageUrl("");
+      setNewAliases("");
+      setNewTraits("");
+      setNewFact("");
+    }
   }
 
   return (
@@ -605,10 +625,12 @@ export default function AdminPanel({
                   : "text-[#B8BDC8] hover:text-[#ECEAE4]"
               }`}
             >
-              Katalog &amp; AniList{" "}
-              <span className="ml-1 rounded-sm bg-[#181B22] px-2 py-0.5 text-[10px] tabular-nums text-[#ECEAE4]">
-                {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
-              </span>
+              Katalog &amp; AniList
+              {!isLiveMode || liveTotalCharacters > 0 ? (
+                <span className="ml-1 rounded-sm bg-[#181B22] px-2 py-0.5 text-[10px] tabular-nums text-[#ECEAE4]">
+                  {isLiveMode ? liveTotalCharacters : combinedCatalog.length}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
@@ -730,6 +752,16 @@ export default function AdminPanel({
               </div>
             ) : adminStats ? (
               <>
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    disabled={statsLoading}
+                    onClick={() => setStatsRefreshNonce((n) => n + 1)}
+                    className="min-h-[36px] rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs font-semibold text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C] disabled:opacity-50"
+                  >
+                    {statsLoading ? "Memuat..." : "Muat Ulang Telemetri"}
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
                     <p className="text-xs font-semibold text-[#949BA8]">Room Aktif</p>

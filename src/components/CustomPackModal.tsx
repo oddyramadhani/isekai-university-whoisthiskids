@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   CATEGORIES,
   type CategoryId,
@@ -11,6 +11,14 @@ import { CharacterBannerTile } from "./StudentTarotCard";
 
 const MIN_PACK = 12;
 const MAX_PACK = 60;
+const PACK_QUERY_CACHE_TTL_MS = 2 * 60_000;
+
+interface CachedPackQuery {
+  characters: PreviewCharacter[];
+  totalMatched: number;
+  hasMore: boolean;
+  expiresAt: number;
+}
 
 interface CustomPackModalProps {
   open: boolean;
@@ -33,6 +41,7 @@ export function CustomPackModal({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [randomizing, setRandomizing] = useState(false);
+  const queryCacheRef = useRef<Map<string, CachedPackQuery>>(new Map());
 
   useEffect(() => {
     if (!open) return;
@@ -45,15 +54,27 @@ export function CustomPackModal({
 
   useEffect(() => {
     if (!open) return;
+    const trimmed = search.trim();
+    if (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) return;
     let cancelled = false;
-    const delay = search.trim() ? 200 : 0;
+    const params = new URLSearchParams({ limit: "120", offset: "0" });
+    if (trimmed) params.set("search", trimmed);
+    if (category !== "all") params.set("category", category);
+    const queryKey = params.toString();
+
+    const cached = queryCacheRef.current.get(queryKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      setResults(cached.characters);
+      setTotalMatched(cached.totalMatched);
+      setHasMore(cached.hasMore);
+      setLoading(false);
+      return;
+    }
+
+    const delay = trimmed ? 300 : 0;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      const params = new URLSearchParams({ limit: "120", offset: "0" });
-      if (search.trim()) params.set("search", search.trim());
-      if (category !== "all") params.set("category", category);
-
-      fetch(`/api/characters?${params.toString()}`)
+      fetch(`/api/characters?${queryKey}`)
         .then((r) => r.json())
         .then(
           (data: {
@@ -62,9 +83,22 @@ export function CustomPackModal({
             hasMore?: boolean;
           }) => {
             if (!cancelled) {
-              setResults(data.characters ?? []);
-              setTotalMatched(data.totalMatched ?? 0);
-              setHasMore(Boolean(data.hasMore));
+              const chars = data.characters ?? [];
+              const matched = data.totalMatched ?? 0;
+              const more = Boolean(data.hasMore);
+              setResults(chars);
+              setTotalMatched(matched);
+              setHasMore(more);
+              if (queryCacheRef.current.size >= 30) {
+                const oldest = queryCacheRef.current.keys().next().value;
+                if (oldest !== undefined) queryCacheRef.current.delete(oldest);
+              }
+              queryCacheRef.current.set(queryKey, {
+                characters: chars,
+                totalMatched: matched,
+                hasMore: more,
+                expiresAt: Date.now() + PACK_QUERY_CACHE_TTL_MS,
+              });
             }
           }
         )

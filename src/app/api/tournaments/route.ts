@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { ensureExtraTables, getSql } from "@/lib/db";
+import {
+  ensureExtraTables,
+  getCachedTournaments,
+  getSql,
+  invalidateTournamentCache,
+} from "@/lib/db";
 import {
   getRoundNamesForSize,
   TOURNAMENT_THEME_PRESETS,
-  type TournamentMatch,
-  type TournamentParticipant,
   type TournamentRoundTheme,
 } from "@/lib/tournament-engine";
 
@@ -24,53 +27,25 @@ export async function GET() {
   }
 
   try {
-    await ensureExtraTables();
-    const rows = (await sql`
-      SELECT id, title, status, max_players, round_themes, participants, bracket,
-             champion_user_id, champion_title, created_at
-      FROM tournaments
-      ORDER BY
-        CASE status WHEN 'ACTIVE' THEN 0 WHEN 'OPEN' THEN 1 ELSE 2 END,
-        created_at DESC
-      LIMIT 20
-    `) as Array<{
-      id: string;
-      title: string;
-      status: "OPEN" | "ACTIVE" | "FINISHED";
-      max_players: number;
-      round_themes: TournamentRoundTheme[];
-      participants: TournamentParticipant[];
-      bracket: TournamentMatch[];
-      champion_user_id: string | null;
-      champion_title: string;
-      created_at: string;
-    }>;
+    const tournaments = await getCachedTournaments();
 
-    return NextResponse.json({
-      mode: "live",
-      user: user
-        ? {
-            id: user.id,
-            nickname: user.nickname,
-            usernameSlug: user.usernameSlug,
-            sigilId: user.sigilId,
-            role: user.role,
-          }
-        : null,
-      themePresets: TOURNAMENT_THEME_PRESETS,
-      tournaments: rows.map((r) => ({
-        id: r.id,
-        title: r.title,
-        status: r.status,
-        maxPlayers: Number(r.max_players) || 8,
-        roundThemes: Array.isArray(r.round_themes) ? r.round_themes : [],
-        participants: Array.isArray(r.participants) ? r.participants : [],
-        bracket: Array.isArray(r.bracket) ? r.bracket : [],
-        championUserId: r.champion_user_id,
-        championTitle: r.champion_title,
-        createdAt: r.created_at,
-      })),
-    });
+    return NextResponse.json(
+      {
+        mode: "live",
+        user: user
+          ? {
+              id: user.id,
+              nickname: user.nickname,
+              usernameSlug: user.usernameSlug,
+              sigilId: user.sigilId,
+              role: user.role,
+            }
+          : null,
+        themePresets: TOURNAMENT_THEME_PRESETS,
+        tournaments,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
       {
@@ -156,6 +131,7 @@ export async function POST(request: NextRequest) {
       )
     `;
 
+    await invalidateTournamentCache();
     return NextResponse.json({ ok: true, id });
   } catch {
     return NextResponse.json(

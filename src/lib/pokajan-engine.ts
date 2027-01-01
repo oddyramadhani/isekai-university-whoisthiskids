@@ -186,12 +186,23 @@ export function buildPokajanDeck(
 
   // Fallback if catalog is very small (e.g., unit tests / minimal seed)
   if (chosenSeries.length < 4) {
-    const fallbackChars = shuffleArray(allCharacters).slice(0, 16);
+    const pickedIds = new Set(
+      chosenSeries.flatMap(([, list]) => list.map((c) => c.id))
+    );
+    const remainingChars = shuffleArray(
+      allCharacters.filter((c) => !pickedIds.has(c.id))
+    );
+    const neededGroups = 4 - chosenSeries.length;
     const chunked: Array<[string, PreviewCharacter[]]> = [];
-    for (let i = 0; i < 4; i++) {
-      const slice = fallbackChars.slice(i * 4, i * 4 + 4);
+    for (let i = 0; i < neededGroups; i++) {
+      const slice = remainingChars.slice(i * 4, i * 4 + 4);
       if (slice.length > 0) {
-        chunked.push([canonicalizeSeriesName(slice[0].origin), slice]);
+        let label = canonicalizeSeriesName(slice[0].origin);
+        if (usedSeries.has(label)) {
+          label = `All-Star Mix ${i + 1}`;
+        }
+        usedSeries.add(label);
+        chunked.push([label, slice]);
       }
     }
     while (chosenSeries.length < 4 && chunked.length > 0) {
@@ -282,8 +293,32 @@ function scoreCandidateSet(
   };
 }
 
+function combinations<T>(items: T[], k: number, maxResults = 256): T[][] {
+  const out: T[][] = [];
+  if (k <= 0 || k > items.length) return out;
+  const current: T[] = [];
+  const walk = (start: number) => {
+    if (out.length >= maxResults) return;
+    if (current.length === k) {
+      out.push([...current]);
+      return;
+    }
+    const need = k - current.length;
+    for (let i = start; i <= items.length - need; i++) {
+      current.push(items[i]);
+      walk(i + 1);
+      current.pop();
+      if (out.length >= maxResults) return;
+    }
+  };
+  walk(0);
+  return out;
+}
+
 /**
  * Evaluates a Pokajan hand (7 or 8 cards) and returns the highest-scoring valid Yaku.
+ * Searches all valid subsets so Mono-Color x2, Bonus Card (+100), and disjoint combos
+ * are always scored optimally regardless of card order in hand.
  */
 export function evaluatePokajanHand(
   hand: PokajanCard[],
@@ -299,54 +334,57 @@ export function evaluatePokajanHand(
     bySeries.set(c.series, arr);
   }
 
-  // Grand Series (7+ cards from the same series)
+  // Grand Series (7 cards from the same series)
   for (const [seriesName, list] of bySeries.entries()) {
     if (list.length >= 7) {
-      candidates.push(
-        scoreCandidateSet(
-          list.slice(0, 7),
-          `Grand Series: ${seriesName}`,
-          500,
-          bonusCharacterId
-        )
-      );
+      for (const seven of combinations(list, 7, 32)) {
+        candidates.push(
+          scoreCandidateSet(
+            seven,
+            `Grand Series: ${seriesName}`,
+            500,
+            bonusCharacterId
+          )
+        );
+      }
     }
   }
 
-  // Unique-character series sets (4-member = 200, 3-member = 120)
+  // Unique-character series sets (4-member = 200, 3-member = 120) across all color/copy combinations
   const quadSets: PokajanCard[][] = [];
   const threeSets: PokajanCard[][] = [];
   for (const [seriesName, list] of bySeries.entries()) {
-    const uniqueByChar = new Map<string, PokajanCard>();
-    for (const c of list) {
-      if (!uniqueByChar.has(c.characterId)) {
-        uniqueByChar.set(c.characterId, c);
+    if (list.length >= 4) {
+      for (const quad of combinations(list, 4, 128)) {
+        const distinctChars = new Set(quad.map((c) => c.characterId));
+        if (distinctChars.size === 4) {
+          quadSets.push(quad);
+          candidates.push(
+            scoreCandidateSet(
+              quad,
+              `Set Series: ${seriesName}`,
+              200,
+              bonusCharacterId
+            )
+          );
+        }
       }
     }
-    const uniques = Array.from(uniqueByChar.values());
-    if (uniques.length >= 4) {
-      const quad = uniques.slice(0, 4);
-      quadSets.push(quad);
-      candidates.push(
-        scoreCandidateSet(
-          quad,
-          `Set Series: ${seriesName}`,
-          200,
-          bonusCharacterId
-        )
-      );
-    }
-    if (uniques.length >= 3) {
-      const trio = uniques.slice(0, 3);
-      threeSets.push(trio);
-      candidates.push(
-        scoreCandidateSet(
-          trio,
-          `Trio Series: ${seriesName}`,
-          120,
-          bonusCharacterId
-        )
-      );
+    if (list.length >= 3) {
+      for (const trio of combinations(list, 3, 128)) {
+        const distinctChars = new Set(trio.map((c) => c.characterId));
+        if (distinctChars.size === 3) {
+          threeSets.push(trio);
+          candidates.push(
+            scoreCandidateSet(
+              trio,
+              `Trio Series: ${seriesName}`,
+              120,
+              bonusCharacterId
+            )
+          );
+        }
+      }
     }
   }
 
@@ -360,16 +398,17 @@ export function evaluatePokajanHand(
   const tripleSets: PokajanCard[][] = [];
   for (const list of byChar.values()) {
     if (list.length >= 3) {
-      const triple = list.slice(0, 3);
-      tripleSets.push(triple);
-      candidates.push(
-        scoreCandidateSet(
-          triple,
-          `Triple Oshi: ${triple[0].name}`,
-          150,
-          bonusCharacterId
-        )
-      );
+      for (const triple of combinations(list, 3, 32)) {
+        tripleSets.push(triple);
+        candidates.push(
+          scoreCandidateSet(
+            triple,
+            `Triple Oshi: ${triple[0].name}`,
+            150,
+            bonusCharacterId
+          )
+        );
+      }
     }
   }
 
@@ -418,7 +457,12 @@ export function evaluatePokajanHand(
     };
   }
 
-  candidates.sort((a, b) => b.totalScore - a.totalScore);
+  candidates.sort(
+    (a, b) =>
+      b.totalScore - a.totalScore ||
+      b.baseScore - a.baseScore ||
+      b.yakuCardUids.length - a.yakuCardUids.length
+  );
   return candidates[0];
 }
 

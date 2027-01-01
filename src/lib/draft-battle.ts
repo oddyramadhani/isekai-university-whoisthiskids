@@ -117,7 +117,11 @@ export function evaluateDraftBattle(entries: DraftPlayerEntry[]): DraftStanding[
   });
 
   scored.sort(
-    (a, b) => b.totalScore - a.totalScore || b.baseScore - a.baseScore
+    (a, b) =>
+      b.totalScore - a.totalScore ||
+      b.baseScore - a.baseScore ||
+      b.counterBonus - a.counterBonus ||
+      b.synergyBonus - a.synergyBonus
   );
   return scored.map((item, idx) => ({
     ...item,

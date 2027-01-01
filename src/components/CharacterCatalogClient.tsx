@@ -27,6 +27,16 @@ interface CharacterCatalogClientProps {
 }
 
 const PAGE_SIZE = 60;
+const CATALOG_QUERY_CACHE_TTL_MS = 2 * 60_000;
+
+interface CachedCatalogQuery {
+  characters: PreviewCharacter[];
+  totalInDatabase: number;
+  totalMatched: number;
+  hasMore: boolean;
+  uniqueSeries: string[];
+  expiresAt: number;
+}
 
 export default function CharacterCatalogClient({
   initialCharacters,
@@ -60,11 +70,29 @@ export default function CharacterCatalogClient({
   const isFirstQuery = useRef(true);
   const activeQueryKeyRef = useRef("");
   const loadMoreControllerRef = useRef<AbortController | null>(null);
+  const queryCacheRef = useRef<Map<string, CachedCatalogQuery>>(
+    new Map([
+      [
+        "||",
+        {
+          characters: initialCharacters,
+          totalInDatabase: initialTotalInDatabase,
+          totalMatched: initialTotalMatched,
+          hasMore: initialHasMore,
+          uniqueSeries: initialUniqueSeries,
+          expiresAt: Date.now() + CATALOG_QUERY_CACHE_TTL_MS,
+        },
+      ],
+    ])
+  );
 
   useEffect(() => {
+    const trimmed = search.trim();
+    // Avoid firing 25k-row SQL scans on a single ASCII character while user is still typing
+    if (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) return;
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 220);
+      setDebouncedSearch(trimmed);
+    }, trimmed ? 300 : 0);
     return () => window.clearTimeout(timer);
   }, [search]);
 
@@ -75,6 +103,21 @@ export default function CharacterCatalogClient({
 
     if (isFirstQuery.current) {
       isFirstQuery.current = false;
+      return;
+    }
+
+    const cached = queryCacheRef.current.get(queryKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      setError(null);
+      setLoading(false);
+      setLoadingMore(false);
+      setCharacters(cached.characters);
+      setTotalInDatabase(cached.totalInDatabase);
+      setTotalMatched(cached.totalMatched);
+      setHasMore(cached.hasMore);
+      if (cached.uniqueSeries.length > 0) {
+        setUniqueSeries(cached.uniqueSeries);
+      }
       return;
     }
 
@@ -107,15 +150,38 @@ export default function CharacterCatalogClient({
           uniqueSeries?: string[];
         };
         if (cancelled) return;
-        setCharacters(data.characters ?? []);
+        const nextChars = data.characters ?? [];
+        const nextTotalDb =
+          typeof data.totalInDatabase === "number"
+            ? data.totalInDatabase
+            : totalInDatabase;
+        const nextTotalMatched = data.totalMatched ?? 0;
+        const nextHasMore = Boolean(data.hasMore);
+        const nextSeries = Array.isArray(data.uniqueSeries)
+          ? data.uniqueSeries
+          : uniqueSeries;
+
+        setCharacters(nextChars);
         if (typeof data.totalInDatabase === "number") {
           setTotalInDatabase(data.totalInDatabase);
         }
-        setTotalMatched(data.totalMatched ?? 0);
-        setHasMore(Boolean(data.hasMore));
+        setTotalMatched(nextTotalMatched);
+        setHasMore(nextHasMore);
         if (Array.isArray(data.uniqueSeries)) {
           setUniqueSeries(data.uniqueSeries);
         }
+        if (queryCacheRef.current.size >= 40) {
+          const oldest = queryCacheRef.current.keys().next().value;
+          if (oldest !== undefined) queryCacheRef.current.delete(oldest);
+        }
+        queryCacheRef.current.set(queryKey, {
+          characters: nextChars,
+          totalInDatabase: nextTotalDb,
+          totalMatched: nextTotalMatched,
+          hasMore: nextHasMore,
+          uniqueSeries: nextSeries,
+          expiresAt: Date.now() + CATALOG_QUERY_CACHE_TTL_MS,
+        });
       } catch (err) {
         if (!cancelled && (err as { name?: string })?.name !== "AbortError") {
           setError("Gagal memuat daftar karakter. Coba lagi.");

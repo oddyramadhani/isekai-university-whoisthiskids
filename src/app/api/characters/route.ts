@@ -1,23 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import {
-  getCachedDbCharacters,
   getSql,
   invalidateCharacterCache,
   mapDbCharacter,
+  queryCharactersFromDb,
   type DbCharacterRow,
 } from "@/lib/db";
 import {
-  PREVIEW_CHARACTERS,
   TOP_DEFAULT_LIMIT,
   type CategoryId,
   type MediaType,
 } from "@/data/preview-data";
-import {
-  canonicalizeSeriesName,
-  matchesCharacterSearch,
-  sortMatchedCharacters,
-} from "@/lib/character-search";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 
 export async function GET(request: NextRequest) {
@@ -25,24 +19,20 @@ export async function GET(request: NextRequest) {
   const series = request.nextUrl.searchParams.get("series")?.trim() ?? "";
   const category = request.nextUrl.searchParams.get("category")?.trim() ?? "all";
   const rawCategories = request.nextUrl.searchParams.get("categories")?.trim() ?? "";
-  const allowedCategoriesSet = rawCategories
-    ? new Set(
-        rawCategories
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      )
-    : null;
+  const allowedCategories = rawCategories
+    ? rawCategories
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
   const rawIds = request.nextUrl.searchParams.get("ids")?.trim() ?? "";
-  const allowedIdsSet = rawIds
-    ? new Set(
-        rawIds
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 60)
-      )
-    : null;
+  const requestedIds = rawIds
+    ? rawIds
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 60)
+    : [];
   const randomFlag = request.nextUrl.searchParams.get("random") === "1";
   const allFlag = request.nextUrl.searchParams.get("all") === "1";
   const rawLimit = request.nextUrl.searchParams.get("limit");
@@ -56,62 +46,14 @@ export async function GET(request: NextRequest) {
       ? Math.max(0, Number.parseInt(rawOffset, 10))
       : 0;
 
-  const sql = getSql();
-  let list = PREVIEW_CHARACTERS;
-  let mode: "live" | "preview" = "preview";
-
-  if (sql) {
-    try {
-      list = await getCachedDbCharacters();
-      mode = "live";
-    } catch {
-      return NextResponse.json(
-        { error: "Gagal membaca katalog karakter dari database." },
-        { status: 500 }
-      );
-    }
-  } else {
-    list = [...PREVIEW_CHARACTERS].sort(
-      (a, b) => b.previewRating - a.previewRating
-    );
-  }
-
-  // Return top 24 most represented canonical series for fast quick-chips even at 2,000+ rows
-  const seriesCounts = new Map<string, number>();
-  for (const item of list) {
-    const canon = canonicalizeSeriesName(item.origin);
-    seriesCounts.set(canon, (seriesCounts.get(canon) ?? 0) + 1);
-  }
-  const uniqueSeries = Array.from(seriesCounts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 24)
-    .map(([name]) => name);
-
   const isDefaultTop20 =
     !allFlag &&
     !randomFlag &&
     !search &&
     !series &&
     category === "all" &&
-    !allowedCategoriesSet &&
-    !allowedIdsSet;
-
-  const matchedRaw = list.filter((item) => {
-    if (allowedIdsSet && !allowedIdsSet.has(item.id)) {
-      return false;
-    }
-    const normalizedCat =
-      item.category === "meme-anime" ? "anime-japan" : item.category;
-    if (allowedCategoriesSet && !allowedCategoriesSet.has(normalizedCat)) {
-      return false;
-    }
-    if (category !== "all" && normalizedCat !== category) return false;
-    return matchesCharacterSearch(item, search, series);
-  });
-
-  const filtered = search
-    ? sortMatchedCharacters(matchedRaw, search)
-    : matchedRaw;
+    allowedCategories.length === 0 &&
+    requestedIds.length === 0;
 
   const effectiveLimit =
     requestedLimit ??
@@ -125,36 +67,46 @@ export async function GET(request: NextRequest) {
             ? 80
             : 60);
 
-  let characters = filtered.slice(offset, offset + effectiveLimit);
-  if (randomFlag && filtered.length > 0) {
-    const pool = [...filtered];
-    const count = Math.min(effectiveLimit, pool.length);
-    for (let i = 0; i < count; i++) {
-      const j = i + Math.floor(Math.random() * (pool.length - i));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    characters = pool.slice(0, count);
-  }
-
-  return NextResponse.json(
-    {
-      mode,
-      totalInDatabase: list.length,
-      totalMatched: filtered.length,
+  try {
+    const result = await queryCharactersFromDb({
+      search,
+      series,
+      category,
+      allowedCategories,
+      ids: requestedIds,
+      random: randomFlag,
       offset,
-      hasMore: !randomFlag && offset + characters.length < filtered.length,
-      isDefaultTop20,
-      uniqueSeries,
-      characters,
-    },
-    {
-      headers: {
-        "Cache-Control": randomFlag
-          ? "no-store"
-          : "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+      limit: effectiveLimit,
+    });
+
+    return NextResponse.json(
+      {
+        mode: result.mode,
+        totalInDatabase: result.totalInDatabase,
+        totalMatched: result.totalMatched,
+        offset,
+        hasMore:
+          !randomFlag &&
+          offset + result.characters.length < result.totalMatched,
+        isDefaultTop20,
+        uniqueSeries: result.uniqueSeries,
+        characters: result.characters,
       },
-    }
-  );
+      {
+        headers: {
+          "Cache-Control": randomFlag
+            ? "no-store"
+            : "public, max-age=120, s-maxage=600, stale-while-revalidate=3600",
+        },
+      }
+    );
+  } catch (err) {
+    console.error("[GET /api/characters]", err);
+    return NextResponse.json(
+      { error: "Gagal membaca katalog karakter dari database." },
+      { status: 500 }
+    );
+  }
 }
 
 const CATEGORY_MAP: Record<MediaType, { id: CategoryId; label: string }> = {
@@ -252,10 +204,11 @@ export async function POST(request: NextRequest) {
 
     // Prevent duplicate character & disambiguate same name across different series
     const bareName = name.replace(/\s+\([^)]+\)$/, "").trim();
+    const seriesSuffixRegex = "\\s+\\([^)]+\\)$";
     const existingSameName = (await sql`
       SELECT id, name, origin
       FROM characters
-      WHERE LOWER(REGEXP_REPLACE(name, '\s+\([^)]+\)$', '')) = ${bareName.toLowerCase()}
+      WHERE LOWER(REGEXP_REPLACE(name, ${seriesSuffixRegex}, '')) = ${bareName.toLowerCase()}
         AND id <> ${id}
     `) as Array<{ id: string; name: string; origin: string }>;
 
@@ -307,6 +260,12 @@ export async function POST(request: NextRequest) {
         name = EXCLUDED.name,
         aliases = EXCLUDED.aliases,
         origin = EXCLUDED.origin,
+        media_type = EXCLUDED.media_type,
+        category = EXCLUDED.category,
+        category_label = EXCLUDED.category_label,
+        kanji_mark = EXCLUDED.kanji_mark,
+        traits = EXCLUDED.traits,
+        crest_tone = EXCLUDED.crest_tone,
         rating = EXCLUDED.rating,
         image_url = EXCLUDED.image_url,
         fact_sheet = EXCLUDED.fact_sheet
@@ -314,7 +273,7 @@ export async function POST(request: NextRequest) {
                 kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
     `) as DbCharacterRow[];
 
-    invalidateCharacterCache();
+    await invalidateCharacterCache();
     return NextResponse.json({ character: mapDbCharacter(rows[0]) });
   } catch {
     return NextResponse.json(

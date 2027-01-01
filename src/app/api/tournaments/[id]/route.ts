@@ -2,14 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import {
   ensureExtraTables,
-  getCachedDbCharacters,
   getSql,
+  invalidateLeaderboardCache,
+  invalidateTournamentCache,
+  sampleGameCharactersFromDb,
 } from "@/lib/db";
 import {
   advanceTournamentMatchWinner,
   buildInitialBracket,
   createTournamentMatchRoom,
   syncTournamentRoomFinished,
+  TOURNAMENT_THEME_PRESETS,
   type TournamentMatch,
   type TournamentParticipant,
   type TournamentRoundTheme,
@@ -105,6 +108,7 @@ export async function POST(
           SET participants = ${JSON.stringify(participants)}::jsonb, updated_at = NOW()
           WHERE id = ${id}
         `;
+        await invalidateTournamentCache();
         return NextResponse.json({ ok: true });
       }
 
@@ -121,6 +125,7 @@ export async function POST(
           SET participants = ${JSON.stringify(nextList)}::jsonb, updated_at = NOW()
           WHERE id = ${id}
         `;
+        await invalidateTournamentCache();
         return NextResponse.json({ ok: true });
       }
 
@@ -141,6 +146,7 @@ export async function POST(
           SET participants = ${JSON.stringify(participants)}::jsonb, updated_at = NOW()
           WHERE id = ${id}
         `;
+        await invalidateTournamentCache();
         return NextResponse.json({ ok: true });
       }
 
@@ -171,15 +177,33 @@ export async function POST(
           maxPlayers,
           Array.isArray(trn.round_themes) ? trn.round_themes : []
         );
-        const allChars = await getCachedDbCharacters();
 
+        const themePoolCache = new Map<
+          string,
+          Awaited<ReturnType<typeof sampleGameCharactersFromDb>>
+        >();
         for (const match of bracket) {
           if (match.status === "READY" && match.player1 && match.player2) {
+            let pool = themePoolCache.get(match.themeId);
+            if (!pool) {
+              const preset =
+                TOURNAMENT_THEME_PRESETS.find((t) => t.id === match.themeId) ??
+                TOURNAMENT_THEME_PRESETS[0];
+              pool =
+                preset.seriesKeywords.length > 0
+                  ? await sampleGameCharactersFromDb({
+                      categories: preset.categories,
+                      seriesKeywords: preset.seriesKeywords,
+                      limit: 80,
+                    })
+                  : [];
+              themePoolCache.set(match.themeId, pool);
+            }
             match.roomCode = await createTournamentMatchRoom(
               sql,
               id,
               match,
-              allChars
+              pool
             );
           }
         }
@@ -191,6 +215,7 @@ export async function POST(
               updated_at = NOW()
           WHERE id = ${id}
         `;
+        await invalidateTournamentCache();
         return NextResponse.json({ ok: true });
       }
 
@@ -213,6 +238,10 @@ export async function POST(
           body.matchId,
           body.winnerUserId
         );
+        await Promise.all([
+          invalidateTournamentCache(),
+          invalidateLeaderboardCache(),
+        ]);
         return NextResponse.json({ ok: true });
       }
 
@@ -220,6 +249,7 @@ export async function POST(
         const match = (trn.bracket ?? []).find((m) => m.id === body.matchId);
         if (match?.roomCode) {
           await syncTournamentRoomFinished(sql, id, match.id, match.roomCode);
+          await invalidateTournamentCache();
         }
         return NextResponse.json({ ok: true });
       }

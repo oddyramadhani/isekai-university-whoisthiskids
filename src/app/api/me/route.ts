@@ -3,9 +3,9 @@ import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUser } from "@/lib/auth";
 import {
   getBackendEnvStatus,
+  getCachedLeaderboard,
+  getCharactersByIds,
   getSql,
-  mapDbCharacter,
-  type DbCharacterRow,
 } from "@/lib/db";
 import {
   extractRecentMatches,
@@ -30,97 +30,57 @@ export async function GET() {
   }
 
   try {
-    const [user, rawLeaderboard] = await Promise.all([
+    const [user, leaderboard] = await Promise.all([
       getCurrentUser(),
-      sql`
-        SELECT username_slug, nickname, sigil_id, granted_title, wins, points,
-               profile_config->>'avatarImageUrl' AS avatar_url,
-               profile_config->>'bannerImageUrl' AS banner_url,
-               profile_config->>'bannerId' AS banner_id
-        FROM users
-        WHERE points > 0 OR wins > 0
-        ORDER BY points DESC, wins DESC, updated_at ASC
-        LIMIT 10
-      `,
+      getCachedLeaderboard(),
     ]);
-    const leaderboardRows = rawLeaderboard as Array<{
-      username_slug: string;
-      nickname: string;
-      sigil_id: string;
-      granted_title: string | null;
-      wins: number;
-      points: number;
-      avatar_url: string | null;
-      banner_url: string | null;
-      banner_id: string | null;
-    }>;
 
-    let oshiCharacters: PreviewCharacter[] = [];
     const oshiIds = Array.isArray(user?.profileConfig?.oshiIds)
       ? (user.profileConfig.oshiIds as unknown[]).filter(
           (id): id is string => typeof id === "string"
         )
       : [];
-    if (oshiIds.length > 0) {
-      const charRows = (await sql`
-        SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM characters
-        WHERE id = ANY(${oshiIds})
-      `) as DbCharacterRow[];
-      const byId = new Map(charRows.map((r) => [r.id, mapDbCharacter(r)]));
-      oshiCharacters = oshiIds
-        .map((id) => byId.get(id))
-        .filter((c): c is PreviewCharacter => Boolean(c));
-    }
-
     const progression = user
       ? extractUserProgression(
           user.profileConfig as Record<string, unknown> | undefined
         )
       : null;
-    let collectionCharacters: PreviewCharacter[] = [];
-    if (progression && progression.collectionIds.length > 0) {
-      const topIds = progression.collectionIds.slice(0, 24);
-      const collRows = (await sql`
-        SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM characters
-        WHERE id = ANY(${topIds})
-      `) as DbCharacterRow[];
-      const byId = new Map(collRows.map((r) => [r.id, mapDbCharacter(r)]));
-      collectionCharacters = topIds
-        .map((id) => byId.get(id))
-        .filter((c): c is PreviewCharacter => Boolean(c));
-    }
+    const topCollectionIds = progression
+      ? progression.collectionIds.slice(0, 24)
+      : [];
 
-    return NextResponse.json({
-      mode: "live",
-      env,
-      user: user
-        ? {
-            ...user,
-            oshiCharacters,
-            collectionCharacters,
-            progression,
-            recentMatches: extractRecentMatches(
-              user.profileConfig as Record<string, unknown> | undefined
-            ),
-          }
-        : null,
-      leaderboard: leaderboardRows.map((row, idx) => ({
-        rank: idx + 1,
-        slug: row.username_slug,
-        nickname: row.nickname,
-        sigilId: row.sigil_id,
-        grantedTitle: row.granted_title ?? "",
-        wins: Number(row.wins) || 0,
-        points: Number(row.points) || 0,
-        avatarImageUrl: row.avatar_url ?? "",
-        bannerImageUrl: row.banner_url ?? "",
-        bannerId: row.banner_id ?? "",
-      })),
-    });
+    const neededIds = [...oshiIds, ...topCollectionIds];
+    const charById =
+      neededIds.length > 0
+        ? await getCharactersByIds(neededIds)
+        : new Map<string, PreviewCharacter>();
+
+    const oshiCharacters = oshiIds
+      .map((id) => charById.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
+    const collectionCharacters = topCollectionIds
+      .map((id) => charById.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
+
+    return NextResponse.json(
+      {
+        mode: "live",
+        env,
+        user: user
+          ? {
+              ...user,
+              oshiCharacters,
+              collectionCharacters,
+              progression,
+              recentMatches: extractRecentMatches(
+                user.profileConfig as Record<string, unknown> | undefined
+              ),
+            }
+          : null,
+        leaderboard,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
       {
@@ -196,34 +156,34 @@ export async function PATCH(request: NextRequest) {
     `;
 
     const updated = await getCurrentUser();
-    let oshiCharacters: PreviewCharacter[] = [];
     const updatedOshiIds = Array.isArray(updated?.profileConfig?.oshiIds)
       ? (updated.profileConfig.oshiIds as unknown[]).filter(
           (id): id is string => typeof id === "string"
         )
       : [];
-    if (updatedOshiIds.length > 0) {
-      const charRows = (await sql`
-        SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM characters
-        WHERE id = ANY(${updatedOshiIds})
-      `) as DbCharacterRow[];
-      const byId = new Map(charRows.map((r) => [r.id, mapDbCharacter(r)]));
-      oshiCharacters = updatedOshiIds
-        .map((id) => byId.get(id))
-        .filter((c): c is PreviewCharacter => Boolean(c));
-    }
     const updatedProg = updated
       ? extractUserProgression(
           updated.profileConfig as Record<string, unknown> | undefined
         )
       : null;
+    const topIds = updatedProg ? updatedProg.collectionIds.slice(0, 24) : [];
+    const neededIds = [...updatedOshiIds, ...topIds];
+    const charById =
+      neededIds.length > 0
+        ? await getCharactersByIds(neededIds)
+        : new Map<string, PreviewCharacter>();
+    const oshiCharacters = updatedOshiIds
+      .map((id) => charById.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
+    const collectionCharacters = topIds
+      .map((id) => charById.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
     return NextResponse.json({
       user: updated
         ? {
             ...updated,
             oshiCharacters,
+            collectionCharacters,
             progression: updatedProg,
             recentMatches: extractRecentMatches(
               updated.profileConfig as Record<string, unknown> | undefined

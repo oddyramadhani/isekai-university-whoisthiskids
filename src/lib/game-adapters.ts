@@ -904,6 +904,7 @@ async function fetchHonkaiImpact3rd(): Promise<{
       Page(page: 1, perPage: 12) {
         media(search: $search, sort: [POPULARITY_DESC]) {
           id
+          isAdult
           title { romaji english }
           characters(perPage: 25, sort: [FAVOURITES_DESC]) {
             nodes {
@@ -938,6 +939,7 @@ async function fetchHonkaiImpact3rd(): Promise<{
       data?: {
         Page?: {
           media?: Array<{
+            isAdult?: boolean;
             characters?: {
               nodes?: Array<{
                 id: number;
@@ -953,6 +955,7 @@ async function fetchHonkaiImpact3rd(): Promise<{
     };
 
     for (const m of json.data?.Page?.media ?? []) {
+      if (m.isAdult) continue;
       for (const node of m.characters?.nodes ?? []) {
         if (!node.id || seenIds.has(node.id)) continue;
         const name = node.name?.full?.trim();
@@ -1357,13 +1360,16 @@ async function fetchProjectSekai(): Promise<{
 
   // Pick a crisp 4★ (or first available) card portrait per character
   const cardByChar = new Map<number, string>();
+  const hasFourStar = new Set<number>();
   for (const card of cards) {
     if (!card.characterId || !card.assetbundleName) continue;
     const isFour = card.cardRarityType === "rarity_4";
-    if (!cardByChar.has(card.characterId) || isFour) {
-      if (!cardByChar.has(card.characterId)) {
-        cardByChar.set(card.characterId, card.assetbundleName);
-      }
+    if (!cardByChar.has(card.characterId)) {
+      cardByChar.set(card.characterId, card.assetbundleName);
+      if (isFour) hasFourStar.add(card.characterId);
+    } else if (isFour && !hasFourStar.has(card.characterId)) {
+      cardByChar.set(card.characterId, card.assetbundleName);
+      hasFourStar.add(card.characterId);
     }
   }
 

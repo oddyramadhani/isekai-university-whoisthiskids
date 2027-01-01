@@ -97,11 +97,35 @@ export default function TournamentsClient() {
 
   useEffect(() => {
     void loadTournaments();
-    const poll = window.setInterval(() => {
-      void loadTournaments();
-    }, 8000);
-    return () => window.clearInterval(poll);
   }, [loadTournaments]);
+
+  const pollIntervalMs = (() => {
+    if (!payload || payload.mode !== "live" || payload.tournaments.length === 0) {
+      return 0;
+    }
+    if (payload.tournaments.some((t) => t.status === "ACTIVE")) return 12_000;
+    if (payload.tournaments.some((t) => t.status === "OPEN")) return 20_000;
+    return 0;
+  })();
+
+  useEffect(() => {
+    if (pollIntervalMs <= 0) return;
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadTournaments();
+      }
+    }, pollIntervalMs);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadTournaments();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [pollIntervalMs, loadTournaments]);
 
   const activeTournament =
     payload?.tournaments.find((t) => t.id === selectedId) ??

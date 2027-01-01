@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getSql, mapDbCharacter, type DbCharacterRow } from "@/lib/db";
+import { getCharactersByIds, getSql } from "@/lib/db";
 import {
   DEFAULT_TURN_TIMER,
   hashSessionToken,
@@ -25,6 +25,8 @@ import {
 } from "@/lib/modes/impostor-mode";
 import {
   buildSanitizedTriviaDTO,
+  computeEffectiveTriviaStage,
+  TRIVIA_ROUND_SKIP_ALLOW_MS,
   type TriviaRoomState,
 } from "@/lib/modes/trivia-mode";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
@@ -102,12 +104,14 @@ export async function GET(
       : null;
 
   try {
-    // Stage 1: Ultra-lean ~75-byte metadata check (zero settings JSONB transferred on unchanged polls)
+    // Stage 1: Ultra-lean ~85-byte metadata check (zero settings JSONB transferred on unchanged polls)
     const roomMetas = (await sql`
       SELECT code, status, host_player_id, state_version, active_turn_player_id, turn_started_at,
              COALESCE((settings->>'turnTimer')::int, ${DEFAULT_TURN_TIMER}) AS turn_timer_sec,
              COALESCE(settings->>'rhythm', 'turn-based') AS rhythm_mode,
-             COALESCE(settings->>'gameMode', 'classic') AS game_mode_hint
+             COALESCE(settings->>'gameMode', 'classic') AS game_mode_hint,
+             COALESCE((settings->'trivia'->>'questionStartedAtMs')::bigint, 0) AS trivia_started_ms,
+             COALESCE((settings->'trivia'->>'manualStage')::int, 1) AS trivia_manual_stage
       FROM rooms
       WHERE code = ${code}
       LIMIT 1
@@ -121,6 +125,8 @@ export async function GET(
       turn_timer_sec: number;
       rhythm_mode: string;
       game_mode_hint: string;
+      trivia_started_ms: string | number;
+      trivia_manual_stage: number;
     }>;
 
     const roomMeta = roomMetas[0];
@@ -139,7 +145,7 @@ export async function GET(
       : NaN;
     const isTurnExpired =
       roomMeta.status === "PLAYING" &&
-      rhythmMode === "turn-based" &&
+      (rhythmMode === "turn-based" || roomMeta.game_mode_hint === "pokajan") &&
       turnTimerSec > 0 &&
       Number.isFinite(turnStartedMs) &&
       nowMs - turnStartedMs >= turnTimerSec * 1000;
@@ -148,11 +154,34 @@ export async function GET(
       request.nextUrl.searchParams.get("spectate") === "1";
     const tokenHash = playerToken ? hashSessionToken(playerToken) : "";
 
-    // Fast path: if client already holds this exact stateVersion, skip all heavy JSONB & JOIN queries
+    const isTriviaActive =
+      roomMeta.status === "PLAYING" && roomMeta.game_mode_hint === "trivia";
+
+    // Encode time-derived Trivia clue stage (1..4) and skip unlock (0..1) into the version
+    // returned to clients so unchanged 2s polls hit the ~85-byte fast path (~85% egress cut)
+    // while stage transitions at 10s/20s/30s/35s automatically trigger a full refresh.
+    const triviaStartedMs = Number(roomMeta.trivia_started_ms ?? 0);
+    const triviaTimePhase =
+      isTriviaActive && triviaStartedMs > 0
+        ? computeEffectiveTriviaStage(
+            {
+              manualStage: Number(roomMeta.trivia_manual_stage ?? 1),
+              questionStartedAtMs: triviaStartedMs,
+            },
+            nowMs
+          ) *
+            2 +
+          (nowMs - triviaStartedMs >= TRIVIA_ROUND_SKIP_ALLOW_MS ? 1 : 0)
+        : 0;
+    const effectiveStateVersion = isTriviaActive
+      ? roomMeta.state_version * 16 + triviaTimePhase
+      : roomMeta.state_version;
+
+    // Fast path: if client already holds this exact effectiveStateVersion, skip all heavy JSONB & JOIN queries
     if (
       (playerToken || isSpectateRequested) &&
       clientVersion !== null &&
-      roomMeta.state_version === clientVersion &&
+      effectiveStateVersion === clientVersion &&
       !isTurnExpired
     ) {
       if (isHeartbeatPoll && tokenHash) {
@@ -179,7 +208,7 @@ export async function GET(
       }
       return NextResponse.json({
         unchanged: true,
-        stateVersion: roomMeta.state_version,
+        stateVersion: effectiveStateVersion,
         serverNow: new Date(nowMs).toISOString(),
       });
     }
@@ -189,8 +218,6 @@ export async function GET(
       roomMeta.game_mode_hint !== "pokajan" &&
       roomMeta.game_mode_hint !== "impostor" &&
       roomMeta.game_mode_hint !== "trivia";
-    const needMessages =
-      roomMeta.status === "PLAYING" || roomMeta.status === "FINISHED";
 
     const [rawSettingsRows, rawPlayers, rawAssignments, rawMessages] =
       await Promise.all([
@@ -210,24 +237,18 @@ export async function GET(
         `,
         needAssignments
           ? sql`
-              SELECT ra.assigner_player_id, ra.target_player_id,
-                     c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
-                     c.kanji_mark, c.traits, LEFT(c.fact_sheet, 180) AS fact_sheet,
-                     c.crest_tone, c.rating, c.image_url
-              FROM room_assignments ra
-              JOIN characters c ON c.id = ra.character_id
-              WHERE ra.room_code = ${code}
-            `
-          : Promise.resolve([]),
-        needMessages
-          ? sql`
-              SELECT id, sender_player_id, kind, body, votes, created_at
-              FROM room_messages
+              SELECT assigner_player_id, target_player_id, character_id
+              FROM room_assignments
               WHERE room_code = ${code}
-              ORDER BY created_at DESC
-              LIMIT 60
             `
           : Promise.resolve([]),
+        sql`
+          SELECT id, sender_player_id, kind, body, votes, created_at
+          FROM room_messages
+          WHERE room_code = ${code}
+          ORDER BY created_at DESC
+          LIMIT 60
+        `,
       ]);
 
     const room = {
@@ -238,12 +259,11 @@ export async function GET(
     };
 
     const players = rawPlayers as DbPlayerRow[];
-    const assignmentRows = rawAssignments as Array<
-      DbCharacterRow & {
-        assigner_player_id: string;
-        target_player_id: string;
-      }
-    >;
+    const assignmentRows = rawAssignments as Array<{
+      assigner_player_id: string;
+      target_player_id: string;
+      character_id: string;
+    }>;
     const messages = (
       rawMessages as Array<{
         id: string;
@@ -451,15 +471,34 @@ export async function GET(
         (maxLives > 0 && me.lives_remaining <= 0)
       : false;
 
+    const draftPoolIds =
+      me &&
+      gameMode === "draft" &&
+      room.status === "ASSIGNING" &&
+      Array.isArray(settings.draftPools?.[me.id])
+        ? settings.draftPools![me.id]
+        : [];
+    const neededCharIds = [
+      ...assignmentRows.map((r) => r.character_id),
+      ...draftPoolIds,
+    ];
+    const resolvedCharsById =
+      neededCharIds.length > 0
+        ? await getCharactersByIds(neededCharIds)
+        : new Map<string, PreviewCharacter>();
+
     const assignmentByTarget = new Map<
       string,
       { assignerId: string; character: PreviewCharacter }
     >();
     for (const row of assignmentRows) {
-      assignmentByTarget.set(row.target_player_id, {
-        assignerId: row.assigner_player_id,
-        character: mapDbCharacter(row),
-      });
+      const char = resolvedCharsById.get(row.character_id);
+      if (char) {
+        assignmentByTarget.set(row.target_player_id, {
+          assignerId: row.assigner_player_id,
+          character: char,
+        });
+      }
     }
 
     const sanitizedPlayers = players.map((p) => {
@@ -520,36 +559,19 @@ export async function GET(
         ? settings.assignmentMap[me.id] ?? null
         : null;
 
-    let myDraftPool: PreviewCharacter[] = [];
     const myDraftPicks: string[] =
       me && gameMode === "draft" && settings.draftPicks?.[me.id]
         ? settings.draftPicks[me.id]
         : [];
-    if (
-      me &&
-      gameMode === "draft" &&
-      room.status === "ASSIGNING" &&
-      Array.isArray(settings.draftPools?.[me.id]) &&
-      settings.draftPools![me.id].length > 0
-    ) {
-      const poolIds = settings.draftPools![me.id];
-      const poolRows = (await sql`
-        SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM characters
-        WHERE id = ANY(${poolIds})
-      `) as DbCharacterRow[];
-      const byId = new Map(poolRows.map((r) => [r.id, mapDbCharacter(r)]));
-      myDraftPool = poolIds
-        .map((id) => byId.get(id))
-        .filter((c): c is PreviewCharacter => Boolean(c));
-    }
+    const myDraftPool: PreviewCharacter[] = draftPoolIds
+      .map((id) => resolvedCharsById.get(id))
+      .filter((c): c is PreviewCharacter => Boolean(c));
 
     const reverseSecretCharacter =
       gameMode === "reverse" &&
       (isMeResponder || room.status === "FINISHED" || (!isSpectator && canRevealSelf)) &&
       assignmentRows[0]
-        ? mapDbCharacter(assignmentRows[0])
+        ? (resolvedCharsById.get(assignmentRows[0].character_id) ?? null)
         : null;
 
     const allMessages = timeoutSystemMsg
@@ -630,7 +652,10 @@ export async function GET(
         code: room.code,
         status: room.status,
         hostPlayerId: room.host_player_id,
-        stateVersion,
+        stateVersion:
+          room.status === "PLAYING" && gameMode === "trivia"
+            ? stateVersion * 16 + triviaTimePhase
+            : stateVersion,
         playerCount: players.length,
         activeTurnPlayerId,
         turnStartedAt,
@@ -668,7 +693,8 @@ export async function GET(
         createdAt: m.created_at,
       })),
     });
-  } catch {
+  } catch (err) {
+    console.error("[GET /api/rooms/[code]]", err);
     return NextResponse.json(
       { error: "Gagal membaca state room." },
       { status: 500 }

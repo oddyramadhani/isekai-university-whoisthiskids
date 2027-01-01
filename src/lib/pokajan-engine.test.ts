@@ -185,3 +185,74 @@ test("evaluatePokajanHand scores 4+3 Grand Series Combo (500 base) and findPokaj
   assert.equal(tenpai.isTenpai, true);
   assert.ok(tenpai.waitingNames.includes("Raiden Shogun"));
 });
+
+test("evaluatePokajanHand picks optimal Mono-Color & Bonus subset even with earlier off-color duplicate", () => {
+  // Furina has both gold (earlier in hand) and mint (later); optimal 4-member Set Series is all-mint = 400 + 100 bonus = 500
+  const hand = [
+    makeCard({ uid: "f-gold", characterId: "furina", name: "Furina", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "f-mint", characterId: "furina", name: "Furina", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "h-mint", characterId: "hutao", name: "Hu Tao", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "r-mint", characterId: "raiden", name: "Raiden", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "n-mint", characterId: "nahida", name: "Nahida", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "x1", characterId: "b1", name: "Hoshino", series: "Blue Archive", color: "rose" }),
+    makeCard({ uid: "x2", characterId: "h1", name: "Suisei", series: "Hololive", color: "gold" }),
+  ];
+  const res = evaluatePokajanHand(hand, "nahida");
+  assert.equal(res.matched, true);
+  assert.equal(res.monoColor, true);
+  assert.equal(res.bonusCount, 1);
+  assert.equal(res.totalScore, 500);
+  assert.ok(res.yakuCardUids.includes("f-mint"));
+  assert.ok(!res.yakuCardUids.includes("f-gold"));
+});
+
+test("buildPokajanDeck fallback never duplicates already-picked characters in small catalogs", () => {
+  const sampleChars: PreviewCharacter[] = [];
+  // Only 2 series with 4 chars + 8 single-char series = 16 unique chars total
+  for (const s of ["Genshin Impact", "Blue Archive"]) {
+    for (let i = 1; i <= 4; i++) {
+      sampleChars.push({
+        id: `${s}-${i}`,
+        name: `${s} Char ${i}`,
+        aliases: [],
+        origin: s,
+        mediaType: "Game",
+        category: "game-anime",
+        categoryLabel: "Game",
+        kanjiMark: "星",
+        traits: [],
+        factSheet: "",
+        crestTone: "#F0C457",
+        previewRating: 90,
+        imageUrl: "https://example.com/a.jpg",
+      });
+    }
+  }
+  for (let i = 1; i <= 8; i++) {
+    sampleChars.push({
+      id: `solo-${i}`,
+      name: `Solo ${i}`,
+      aliases: [],
+      origin: `Indie Series ${i}`,
+      mediaType: "Anime",
+      category: "anime-japan",
+      categoryLabel: "Anime",
+      kanjiMark: "異",
+      traits: [],
+      factSheet: "",
+      crestTone: "#F0C457",
+      previewRating: 85,
+    });
+  }
+
+  const built = buildPokajanDeck(sampleChars, "random");
+  assert.equal(built.deck.length, 64);
+  const countsByChar = new Map<string, number>();
+  for (const c of built.deck) {
+    countsByChar.set(c.characterId, (countsByChar.get(c.characterId) ?? 0) + 1);
+  }
+  assert.equal(countsByChar.size, 16);
+  for (const cnt of countsByChar.values()) {
+    assert.equal(cnt, 4);
+  }
+});

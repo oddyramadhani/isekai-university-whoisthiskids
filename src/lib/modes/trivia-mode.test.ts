@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildProgressiveClues,
   buildSanitizedTriviaDTO,
   createInitialTriviaState,
+  handleTriviaPlayerRemoved,
   maskCharacterName,
   stepTriviaAction,
 } from "./trivia-mode.ts";
@@ -131,4 +133,65 @@ test("Speed Trivia reveals progressive clues without leaking answer and awards s
   assert.equal(skipEnd.ok, true);
   if (!skipEnd.ok) return;
   assert.equal(skipEnd.finished, true);
+});
+
+test("Speed Trivia masks character name inside origin clue, rejects redundant reveal at stage 4, and handles departed player", () => {
+  const clues = buildProgressiveClues(
+    {
+      id: "an-frieren",
+      name: "Frieren",
+      aliases: ["Frieren the Slayer"],
+      origin: "Sousou no Frieren",
+      mediaType: "Anime",
+      category: "anime-japan",
+      categoryLabel: "Anime",
+      kanjiMark: "杖",
+      traits: ["Elf penyihir", "Frieren magic"],
+      rating: 97,
+    },
+    3
+  );
+  assert.ok(!clues.join(" ").toLowerCase().includes("frieren"));
+  assert.ok(clues[2].includes("F______"));
+
+  const t0 = 1_700_000_000_000;
+  const init = createInitialTriviaState(
+    sampleCatalog(),
+    [
+      { id: "p1", nickname: "Oddy" },
+      { id: "p2", nickname: "Rama" },
+    ],
+    t0,
+    2
+  );
+  assert.equal(init.ok, true);
+  if (!init.ok) return;
+
+  // At t0 + 40s stage is already 4 -> reveal returns 409
+  const badReveal = stepTriviaAction(
+    init.state,
+    "p1",
+    true,
+    "trivia_reveal_clue",
+    undefined,
+    t0 + 40_000
+  );
+  assert.equal(badReveal.ok, false);
+
+  // p1 solves Q1, then p2 leaves -> auto-advances to Q2
+  const g1 = stepTriviaAction(
+    init.state,
+    "p1",
+    true,
+    "trivia_guess",
+    init.state.questions[0].name,
+    t0 + 2_000
+  );
+  assert.equal(g1.ok, true);
+  if (!g1.ok) return;
+
+  const afterLeave = handleTriviaPlayerRemoved(g1.nextState, "p2", t0 + 3_000);
+  assert.ok(afterLeave);
+  assert.equal(afterLeave?.finished, false);
+  assert.equal(afterLeave?.nextState.currentIndex, 1);
 });

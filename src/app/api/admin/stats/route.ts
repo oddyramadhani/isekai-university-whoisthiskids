@@ -6,6 +6,9 @@ import {
   getSql,
 } from "@/lib/db";
 
+const ADMIN_STATS_TTL_MS = 60_000;
+let adminStatsCache: { payload: unknown; expiresAt: number } | null = null;
+
 export async function GET() {
   const sql = getSql();
   if (!sql) {
@@ -24,6 +27,12 @@ export async function GET() {
   }
 
   try {
+    if (adminStatsCache && Date.now() < adminStatsCache.expiresAt) {
+      return NextResponse.json(adminStatsCache.payload, {
+        headers: { "Cache-Control": "private, max-age=30" },
+      });
+    }
+
     await ensureExtraTables();
 
     const [
@@ -96,7 +105,7 @@ export async function GET() {
         };
       });
 
-    return NextResponse.json({
+    const payload = {
       overview: {
         activeRooms: Number(rRow.active_rooms) || 0,
         finishedRooms: Number(rRow.finished_rooms) || 0,
@@ -109,6 +118,14 @@ export async function GET() {
       },
       mostSolved: formatRows(mostSolvedRows as unknown[]),
       hardestCharacters: formatRows(hardestRows as unknown[]),
+    };
+    adminStatsCache = {
+      payload,
+      expiresAt: Date.now() + ADMIN_STATS_TTL_MS,
+    };
+
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "private, max-age=30" },
     });
   } catch (err) {
     return NextResponse.json(

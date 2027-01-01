@@ -81,3 +81,16 @@ test("sortMatchedCharacters prioritizes exact name and series matches", () => {
   const sorted = sortMatchedCharacters([side, series], "genshin impact");
   assert.equal(sorted[0].id, "2");
 });
+
+test("expandSeriesSynonyms uses word boundaries for short codes (no nge->Avenger false match)", () => {
+  const avenger = makeChar({
+    id: "avg-1",
+    name: "Jeanne Alter",
+    origin: "Stranger Avenger Chronicles",
+    traits: ["Dark Flame"],
+    aliases: [],
+  });
+  assert.equal(matchesCharacterSearch(avenger, "evangelion"), false);
+  assert.equal(canonicalizeSeriesName("SPY×FAMILY"), "Spy x Family");
+  assert.equal(canonicalizeSeriesName("Honkai Star Rail"), "Honkai: Star Rail");
+});

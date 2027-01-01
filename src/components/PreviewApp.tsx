@@ -231,6 +231,9 @@ function mergeLiveProfileConfig(
   };
 }
 
+// Tracks whether Home SSR already hydrated once in this browser tab so we skip redundant mount /api/me fetches
+let hasHydratedLiveHomeOnce = false;
+
 export default function PreviewApp({
   initialBackendMode = "preview",
   initialStage = "landing",
@@ -252,6 +255,9 @@ export default function PreviewApp({
   );
   const [liveCatalog, setLiveCatalog] = useState<PreviewCharacter[] | null>(
     initialLiveCatalog.length > 0 ? initialLiveCatalog : null
+  );
+  const [totalDisplayCharacters, setTotalDisplayCharacters] = useState(
+    initialTotalCharacters
   );
   const [catalogLoading, setCatalogLoading] = useState(
     initialLiveCatalog.length === 0
@@ -547,7 +553,23 @@ export default function PreviewApp({
       );
     }
 
-    // Always refresh live user & leaderboard in background on Home mount so returning from /room shows fresh scores immediately
+    // Skip duplicate /api/me fetch on initial live SSR load (SSR just queried Neon moments ago);
+    // still refresh /api/me on subsequent client-side navigations back to / (e.g., returning from /room) or if SSR had no catalog.
+    const skipRedundantMountMe =
+      !isDemoRoute &&
+      initialBackendMode === "live" &&
+      !hasHydratedLiveHomeOnce &&
+      initialLiveCatalog.length > 0 &&
+      !errCode;
+    if (!isDemoRoute && initialBackendMode === "live") {
+      hasHydratedLiveHomeOnce = true;
+    }
+
+    if (skipRedundantMountMe) {
+      setCatalogLoading(false);
+      return;
+    }
+
     let cancelled = false;
     async function loadLiveBackend() {
       try {
@@ -558,18 +580,25 @@ export default function PreviewApp({
           isDemoRoute
             ? Promise.resolve(null)
             : fetch("/api/me", { cache: "no-store" }),
-          shouldFetchCatalog ? fetch("/api/characters?limit=30") : Promise.resolve(null),
+          shouldFetchCatalog ? fetch("/api/characters?limit=20") : Promise.resolve(null),
         ]);
 
         if (!cancelled && charRes && charRes.ok) {
           const charData = (await charRes.json()) as {
             characters?: PreviewCharacter[];
+            totalInDatabase?: number;
           };
           if (
             Array.isArray(charData.characters) &&
             charData.characters.length > 0
           ) {
             setLiveCatalog(charData.characters);
+          }
+          if (
+            typeof charData.totalInDatabase === "number" &&
+            charData.totalInDatabase > 0
+          ) {
+            setTotalDisplayCharacters(charData.totalInDatabase);
           }
         }
 
@@ -750,25 +779,30 @@ export default function PreviewApp({
             profileConfig,
           }),
         });
-        if (res.ok) {
-          const data = (await res.json()) as { user?: LiveUserDTO | null };
-          if (data.user) {
-            const incomingUser = data.user;
-            setLiveUser((prev) => ({
-              ...incomingUser,
-              collectionCharacters:
-                incomingUser.collectionCharacters ?? prev?.collectionCharacters,
-            }));
-            setProfileConfig(
-              mergeLiveProfileConfig(
-                incomingUser.profileConfig,
-                incomingUser.grantedTitle
-              )
-            );
-          }
+        const data = (await res.json().catch(() => ({}))) as {
+          user?: LiveUserDTO | null;
+          error?: string;
+        };
+        if (!res.ok) {
+          setAuthNotice(data.error ?? "Gagal menyimpan perubahan profil ke server.");
+          return;
+        }
+        if (data.user) {
+          const incomingUser = data.user;
+          setLiveUser((prev) => ({
+            ...incomingUser,
+            collectionCharacters:
+              incomingUser.collectionCharacters ?? prev?.collectionCharacters,
+          }));
+          setProfileConfig(
+            mergeLiveProfileConfig(
+              incomingUser.profileConfig,
+              incomingUser.grantedTitle
+            )
+          );
         }
       } catch {
-        // Non-fatal: keep local UI responsive
+        setAuthNotice("Koneksi terputus saat menyimpan perubahan profil.");
       }
     }
   }
@@ -1609,7 +1643,7 @@ export default function PreviewApp({
               userWins={userWins}
               userPoints={userPoints}
               totalCatalogCount={fullCatalog.length}
-              totalDisplayCharacters={initialTotalCharacters}
+              totalDisplayCharacters={totalDisplayCharacters}
               fullCatalog={fullCatalog}
               isCatalogLoading={catalogLoading}
               oshiCharactersOverride={liveUser?.oshiCharacters}
@@ -1636,13 +1670,29 @@ export default function PreviewApp({
               onJoinRoom={handleJoinRoom}
               leaderboardRows={landingLeaderboardRows}
               onOpenTutorial={() => setTutorialOpen(true)}
+              onOpenStudio={() => setStudioOpen(true)}
               onOpenProfilePage={() => setStage("profile")}
               onToggleDiscord={handleToggleDiscordPreview}
-              onJumpStage={(nextStage) => setStage(nextStage)}
+              onJumpStage={(nextStage) => {
+                if (backendMode === "live") {
+                  if (nextStage === "lobby") {
+                    void handleCreateRoom();
+                  } else if (nextStage === "play") {
+                    router.push("/demo/playing");
+                  } else if (nextStage === "assign") {
+                    router.push("/demo/assigning");
+                  } else {
+                    router.push("/demo/results");
+                  }
+                  return;
+                }
+                setStage(nextStage);
+              }}
               currentUserSlug={currentUserSlug}
               showAdminLink={
                 backendMode === "preview" || liveUser?.role === "SUPER_ADMIN"
               }
+              isLiveMode={backendMode === "live"}
             />
           ) : (
             <div className="space-y-8">

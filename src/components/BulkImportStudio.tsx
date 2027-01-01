@@ -250,6 +250,7 @@ export default function BulkImportStudio({
     let pagesDone = 0;
     let totalInserted = 0;
     let totalSkipped = 0;
+    let completedAllPages = false;
 
     const sleep = (ms: number) =>
       new Promise<void>((resolve) => {
@@ -316,15 +317,17 @@ export default function BulkImportStudio({
           setTotalInDb(data.totalInDatabase);
         }
 
-        const nextPage = page + 1;
-        setTopPage(nextPage);
-        try {
-          window.localStorage.setItem(
-            "isu_anilist_auto_page",
-            String(nextPage)
-          );
-        } catch {
-          // ignore
+        const nextPage = data.hasNextPage ? page + 1 : page;
+        if (data.hasNextPage) {
+          setTopPage(nextPage);
+          try {
+            window.localStorage.setItem(
+              "isu_anilist_auto_page",
+              String(nextPage)
+            );
+          } catch {
+            // ignore
+          }
         }
 
         const phaseInfo = data.phaseLabel ? ` · ${data.phaseLabel}` : "";
@@ -339,6 +342,7 @@ export default function BulkImportStudio({
         });
 
         if (!data.hasNextPage) {
+          completedAllPages = true;
           setResultNotice(
             `Auto-Sync AniList selesai! Total +${totalInserted} karakter baru ditambahkan (${totalSkipped} duplikat dilewati).`
           );
@@ -358,6 +362,13 @@ export default function BulkImportStudio({
     } catch {
       setErrorMsg("Koneksi terputus saat Auto-Sync AniList. Coba lanjutkan lagi.");
     } finally {
+      if (!completedAllPages && totalInserted > 0) {
+        fetch("/api/admin/characters/bulk-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "invalidate_cache" }),
+        }).catch(() => {});
+      }
       setAutoSyncing(false);
     }
   }
