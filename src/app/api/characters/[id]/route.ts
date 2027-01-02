@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getSql, invalidateCharacterCache } from "@/lib/db";
 
 export async function DELETE(
@@ -14,7 +14,7 @@ export async function DELETE(
     );
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user || user.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Hanya Super Admin yang dapat menghapus karakter." },

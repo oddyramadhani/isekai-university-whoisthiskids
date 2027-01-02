@@ -8,6 +8,11 @@ import {
   type PreviewCharacter,
 } from "@/data/preview-data";
 import {
+  isClientCatalogReady,
+  queryClientCatalog,
+  warmClientCatalogIndex,
+} from "@/lib/client-catalog-store";
+import {
   ChevronLeftIcon,
   CrossSealIcon,
   FilterSlidersIcon,
@@ -87,12 +92,19 @@ export default function CharacterCatalogClient({
   );
 
   useEffect(() => {
+    void warmClientCatalogIndex();
+  }, []);
+
+  useEffect(() => {
     const trimmed = search.trim();
+    const localReady = isClientCatalogReady();
     // Avoid firing 25k-row SQL scans on a single ASCII character while user is still typing
-    if (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) return;
+    if (!localReady && trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       setDebouncedSearch(trimmed);
-    }, trimmed ? 300 : 0);
+    }, trimmed ? (localReady ? 60 : 300) : 0);
     return () => window.clearTimeout(timer);
   }, [search]);
 
@@ -125,10 +137,51 @@ export default function CharacterCatalogClient({
     let cancelled = false;
 
     const loadFiltered = async () => {
-      setLoading(true);
+      if (!isClientCatalogReady()) {
+        setLoading(true);
+      }
       setLoadingMore(false);
       setError(null);
       try {
+        const local = await queryClientCatalog({
+          search: debouncedSearch || undefined,
+          category: category !== "all" ? category : undefined,
+          series: selectedSeries || undefined,
+          limit: PAGE_SIZE,
+          offset: 0,
+        });
+        if (cancelled) return;
+        if (local) {
+          const nextChars = local.characters;
+          const nextTotalDb = local.totalInDatabase;
+          const nextTotalMatched = local.totalMatched;
+          const nextHasMore = nextChars.length < nextTotalMatched;
+          const nextSeries =
+            local.uniqueSeries.length > 0 ? local.uniqueSeries : uniqueSeries;
+
+          setCharacters(nextChars);
+          setTotalInDatabase(nextTotalDb);
+          setTotalMatched(nextTotalMatched);
+          setHasMore(nextHasMore);
+          if (local.uniqueSeries.length > 0) {
+            setUniqueSeries(local.uniqueSeries);
+          }
+          if (queryCacheRef.current.size >= 40) {
+            const oldest = queryCacheRef.current.keys().next().value;
+            if (oldest !== undefined) queryCacheRef.current.delete(oldest);
+          }
+          queryCacheRef.current.set(queryKey, {
+            characters: nextChars,
+            totalInDatabase: nextTotalDb,
+            totalMatched: nextTotalMatched,
+            hasMore: nextHasMore,
+            uniqueSeries: nextSeries,
+            expiresAt: Date.now() + CATALOG_QUERY_CACHE_TTL_MS,
+          });
+          return;
+        }
+
+        setLoading(true);
         const params = new URLSearchParams({
           all: "1",
           limit: String(PAGE_SIZE),
@@ -217,6 +270,35 @@ export default function CharacterCatalogClient({
     setLoadingMore(true);
     setError(null);
     try {
+      const local = await queryClientCatalog({
+        search: debouncedSearch || undefined,
+        category: category !== "all" ? category : undefined,
+        series: selectedSeries || undefined,
+        limit: PAGE_SIZE,
+        offset: characters.length,
+      });
+      if (activeQueryKeyRef.current !== expectedKey) return;
+      if (local) {
+        const incoming = local.characters;
+        setCharacters((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          const merged = [...prev];
+          for (const item of incoming) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+        setTotalMatched(local.totalMatched);
+        setHasMore(
+          incoming.length > 0 &&
+            characters.length + incoming.length < local.totalMatched
+        );
+        return;
+      }
+
       const params = new URLSearchParams({
         all: "1",
         limit: String(PAGE_SIZE),

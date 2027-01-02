@@ -13,6 +13,13 @@ import {
   normalizeSearchText,
   sortMatchedCharacters,
 } from "./character-search.ts";
+import {
+  CATALOG_INDEX_SHARD_SIZE,
+  encodeSearchIndexTuple,
+  type CatalogIndexMetaDTO,
+  type CatalogIndexShardDTO,
+  type SearchIndexTuple,
+} from "./catalog-index.ts";
 import { POKAJAN_SERIES_PRESETS } from "./pokajan-engine.ts";
 
 let cachedSqlClient: {
@@ -28,10 +35,19 @@ let characterCache: {
   expiresAt: number;
 } | null = null;
 let characterLoadPromise: Promise<PreviewCharacter[]> | null = null;
+let catalogVersionNonce = 0;
 let catalogMetaCache: {
   data: CatalogMetaDTO;
   expiresAt: number;
 } | null = null;
+let catalogIndexMetaCache: {
+  data: CatalogIndexMetaDTO;
+  expiresAt: number;
+} | null = null;
+const catalogIndexShardCache = new Map<
+  number,
+  { data: CatalogIndexShardDTO; expiresAt: number }
+>();
 const topCharactersCache = new Map<
   CatalogCategoryKey,
   { data: PreviewCharacter[]; expiresAt: number }
@@ -72,6 +88,7 @@ export type CatalogCategoryKey =
   | "vtuber";
 
 export interface CatalogMetaDTO {
+  catalogVersion: string;
   total: number;
   countsByCategory: {
     "anime-japan": number;
@@ -233,9 +250,12 @@ async function revalidateCacheTagSafe(tag: string): Promise<void> {
 }
 
 export async function invalidateCharacterCache(): Promise<void> {
+  catalogVersionNonce += 1;
   characterCache = null;
   characterLoadPromise = null;
   catalogMetaCache = null;
+  catalogIndexMetaCache = null;
+  catalogIndexShardCache.clear();
   topCharactersCache.clear();
   dailyTargetCache.clear();
   homeShowcaseCache = null;
@@ -336,6 +356,26 @@ export async function ensureExtraTables(): Promise<void> {
     `;
   } catch {
     // Optional pg_trgm extension may require higher privileges on some hosts
+  }
+  try {
+    await sql`
+      ALTER TABLE room_players
+      ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ
+    `;
+  } catch {
+    // Ignore if room_players does not exist yet
+  }
+  try {
+    await sql`
+      ALTER TABLE room_messages
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_room_messages_room_updated
+      ON room_messages (room_code, updated_at)
+    `;
+  } catch {
+    // Ignore if room_messages does not exist yet
   }
   extraTablesChecked = true;
 }
@@ -686,6 +726,27 @@ function buildCategoryPredicateSql(categories: CatalogCategoryKey[]): string {
   return parts.length > 0 ? `(${parts.join(" OR ")})` : "TRUE";
 }
 
+function buildLiveCatalogVersion(
+  total: number,
+  maxCreatedAt: string | null | undefined,
+  maxId: string | null | undefined,
+  nonce: number
+): string {
+  const fingerprint = fnv1aHash32(
+    `${total}|${maxCreatedAt ?? ""}|${maxId ?? ""}`
+  ).toString(36);
+  return nonce > 0
+    ? `live-${total}-${fingerprint}-${nonce}`
+    : `live-${total}-${fingerprint}`;
+}
+
+function getCatalogSnapshotBaseUrl(): string | undefined {
+  const raw = process.env.CATALOG_SNAPSHOT_PUBLIC_URL?.trim();
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/\/+$/, "");
+  return cleaned || undefined;
+}
+
 function computePreviewCatalogMeta(): CatalogMetaDTO {
   const counts = { "anime-japan": 0, "game-anime": 0, vtuber: 0 };
   for (const c of PREVIEW_CHARACTERS) {
@@ -693,9 +754,100 @@ function computePreviewCatalogMeta(): CatalogMetaDTO {
     if (k !== "all") counts[k]++;
   }
   return {
+    catalogVersion: "preview-v1",
     total: PREVIEW_CHARACTERS.length,
     countsByCategory: counts,
     uniqueSeries: computeTopUniqueSeries(PREVIEW_CHARACTERS),
+  };
+}
+
+async function queryCatalogMetaSummaryFromDb(
+  sql: NeonQueryFunction<false, false>,
+  nonce: number
+): Promise<CatalogMetaDTO> {
+  const runMetaQueries = async () =>
+    Promise.all([
+      sql`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (
+            WHERE category = 'vtuber' OR media_type = 'Streamer' OR origin ~* ${VTUBER_ORIGIN_SQL_REGEX}
+          )::int AS vtuber_count,
+          COUNT(*) FILTER (
+            WHERE NOT (category = 'vtuber' OR media_type = 'Streamer' OR origin ~* ${VTUBER_ORIGIN_SQL_REGEX})
+              AND category = 'game-anime'
+          )::int AS game_count,
+          MAX(created_at)::text AS max_created_at,
+          MAX(id) AS max_id
+        FROM characters
+      `,
+      sql`
+        SELECT origin, COUNT(*)::int AS cnt
+        FROM characters
+        GROUP BY origin
+        ORDER BY cnt DESC
+        LIMIT 120
+      `,
+    ]);
+
+  let [countRows, originRows] = await runMetaQueries();
+  let cRow = (
+    countRows as Array<{
+      total?: number;
+      vtuber_count?: number;
+      game_count?: number;
+      max_created_at?: string | null;
+      max_id?: string | null;
+    }>
+  )[0];
+  let total = Number(cRow?.total ?? 0);
+  if (total === 0 && !seededChecked) {
+    await ensureStarterCharactersSeeded();
+    [countRows, originRows] = await runMetaQueries();
+    cRow = (
+      countRows as Array<{
+        total?: number;
+        vtuber_count?: number;
+        game_count?: number;
+        max_created_at?: string | null;
+        max_id?: string | null;
+      }>
+    )[0];
+    total = Number(cRow?.total ?? 0);
+    if (total === 0) {
+      return computePreviewCatalogMeta();
+    }
+  }
+  seededChecked = true;
+
+  const vtuberCount = Number(cRow?.vtuber_count ?? 0);
+  const gameCount = Number(cRow?.game_count ?? 0);
+  const animeCount = Math.max(0, total - vtuberCount - gameCount);
+
+  const seriesCounts = new Map<string, number>();
+  for (const row of originRows as Array<{ origin: string; cnt: number }>) {
+    const canon = canonicalizeSeriesName(row.origin);
+    seriesCounts.set(canon, (seriesCounts.get(canon) ?? 0) + (Number(row.cnt) || 0));
+  }
+  const uniqueSeries = Array.from(seriesCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 24)
+    .map(([name]) => name);
+
+  return {
+    catalogVersion: buildLiveCatalogVersion(
+      total,
+      cRow?.max_created_at,
+      cRow?.max_id,
+      nonce
+    ),
+    total,
+    countsByCategory: {
+      "anime-japan": animeCount,
+      "game-anime": gameCount,
+      vtuber: vtuberCount,
+    },
+    uniqueSeries,
   };
 }
 
@@ -710,67 +862,9 @@ export async function getCachedCatalogMeta(): Promise<CatalogMetaDTO> {
   const sql = getSql();
   if (!sql) return computePreviewCatalogMeta();
 
-  const loadMeta = async (): Promise<CatalogMetaDTO> => {
-    const [countRows, originRows] = await Promise.all([
-      sql`
-        SELECT
-          COUNT(*)::int AS total,
-          COUNT(*) FILTER (
-            WHERE category = 'vtuber' OR media_type = 'Streamer' OR origin ~* ${VTUBER_ORIGIN_SQL_REGEX}
-          )::int AS vtuber_count,
-          COUNT(*) FILTER (
-            WHERE NOT (category = 'vtuber' OR media_type = 'Streamer' OR origin ~* ${VTUBER_ORIGIN_SQL_REGEX})
-              AND category = 'game-anime'
-          )::int AS game_count
-        FROM characters
-      `,
-      sql`
-        SELECT origin, COUNT(*)::int AS cnt
-        FROM characters
-        GROUP BY origin
-        ORDER BY cnt DESC
-        LIMIT 120
-      `,
-    ]);
-
-    const cRow = (
-      countRows as Array<{
-        total?: number;
-        vtuber_count?: number;
-        game_count?: number;
-      }>
-    )[0];
-    let total = Number(cRow?.total ?? 0);
-    if (total === 0 && !seededChecked) {
-      await ensureStarterCharactersSeeded();
-      return computePreviewCatalogMeta();
-    }
-    seededChecked = true;
-
-    const vtuberCount = Number(cRow?.vtuber_count ?? 0);
-    const gameCount = Number(cRow?.game_count ?? 0);
-    const animeCount = Math.max(0, total - vtuberCount - gameCount);
-
-    const seriesCounts = new Map<string, number>();
-    for (const row of originRows as Array<{ origin: string; cnt: number }>) {
-      const canon = canonicalizeSeriesName(row.origin);
-      seriesCounts.set(canon, (seriesCounts.get(canon) ?? 0) + (Number(row.cnt) || 0));
-    }
-    const uniqueSeries = Array.from(seriesCounts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 24)
-      .map(([name]) => name);
-
-    return {
-      total,
-      countsByCategory: {
-        "anime-japan": animeCount,
-        "game-anime": gameCount,
-        vtuber: vtuberCount,
-      },
-      uniqueSeries,
-    };
-  };
+  const nonce = catalogVersionNonce;
+  const loadMeta = async (): Promise<CatalogMetaDTO> =>
+    queryCatalogMetaSummaryFromDb(sql, nonce);
 
   let data: CatalogMetaDTO;
   try {
@@ -778,7 +872,7 @@ export async function getCachedCatalogMeta(): Promise<CatalogMetaDTO> {
     if (typeof mod.unstable_cache === "function") {
       const cached = mod.unstable_cache(
         loadMeta,
-        ["isu-catalog-meta-v3"],
+        ["isu-catalog-meta-v4", String(nonce)],
         { revalidate: 86_400, tags: [CHARACTERS_CACHE_TAG] }
       );
       data = await cached();
@@ -791,6 +885,189 @@ export async function getCachedCatalogMeta(): Promise<CatalogMetaDTO> {
 
   catalogMetaCache = { data, expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS };
   return data;
+}
+
+function toCatalogIndexMetaDTO(
+  meta: CatalogMetaDTO,
+  mode: "live" | "preview",
+  snapshotBaseUrl?: string
+): CatalogIndexMetaDTO {
+  const dto: CatalogIndexMetaDTO = {
+    mode,
+    version: meta.catalogVersion,
+    total: meta.total,
+    shardCount: Math.ceil(meta.total / CATALOG_INDEX_SHARD_SIZE),
+    shardSize: CATALOG_INDEX_SHARD_SIZE,
+    countsByCategory: meta.countsByCategory,
+    uniqueSeries: meta.uniqueSeries,
+  };
+  if (snapshotBaseUrl) {
+    dto.snapshotBaseUrl = snapshotBaseUrl;
+  }
+  return dto;
+}
+
+/**
+ * Snapshot index metadata for CDN/IndexedDB client search hydration.
+ * Cached 30m in RAM + 24h in Next.js Data Cache (invalidated on admin edits).
+ */
+export async function getCachedCatalogIndexMeta(): Promise<CatalogIndexMetaDTO> {
+  const snapshotBaseUrl = getCatalogSnapshotBaseUrl();
+  const sql = getSql();
+  if (!sql) {
+    return toCatalogIndexMetaDTO(
+      computePreviewCatalogMeta(),
+      "preview",
+      snapshotBaseUrl
+    );
+  }
+
+  if (catalogIndexMetaCache && Date.now() < catalogIndexMetaCache.expiresAt) {
+    const cached = catalogIndexMetaCache.data;
+    if (snapshotBaseUrl) {
+      return { ...cached, snapshotBaseUrl };
+    }
+    const { snapshotBaseUrl: _omit, ...withoutUrl } = cached;
+    void _omit;
+    return withoutUrl;
+  }
+
+  if (catalogMetaCache && Date.now() < catalogMetaCache.expiresAt) {
+    const dto = toCatalogIndexMetaDTO(
+      catalogMetaCache.data,
+      "live",
+      snapshotBaseUrl
+    );
+    catalogIndexMetaCache = {
+      data: dto,
+      expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+    };
+    return dto;
+  }
+
+  const nonce = catalogVersionNonce;
+  const loadIndexMeta = async (): Promise<CatalogIndexMetaDTO> => {
+    const summary = await queryCatalogMetaSummaryFromDb(sql, nonce);
+    return toCatalogIndexMetaDTO(summary, "live");
+  };
+
+  let baseData: CatalogIndexMetaDTO;
+  try {
+    const mod = await import("next/cache");
+    if (typeof mod.unstable_cache === "function") {
+      const cached = mod.unstable_cache(
+        loadIndexMeta,
+        ["isu-catalog-index-meta-v1", String(nonce)],
+        { revalidate: 86_400, tags: [CHARACTERS_CACHE_TAG] }
+      );
+      baseData = await cached();
+    } else {
+      baseData = await loadIndexMeta();
+    }
+  } catch {
+    baseData = await loadIndexMeta();
+  }
+
+  const dto: CatalogIndexMetaDTO = snapshotBaseUrl
+    ? { ...baseData, snapshotBaseUrl }
+    : baseData;
+  catalogIndexMetaCache = {
+    data: dto,
+    expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+  };
+  return dto;
+}
+
+type DbCharacterIndexRow = Omit<
+  DbCharacterRow,
+  "fact_sheet" | "stat_attempts" | "stat_solves"
+>;
+
+/**
+ * Fetches a single 1,500-row compact search index shard (no fact_sheet, no character_stats JOIN).
+ * Cached 30m in RAM + 24h in Next.js Data Cache to stay well under the 2 MB limit and cut Neon egress.
+ */
+export async function getCachedCatalogIndexShard(
+  shardIndex: number
+): Promise<CatalogIndexShardDTO> {
+  const sql = getSql();
+  if (!sql) {
+    if (!Number.isInteger(shardIndex) || shardIndex < 0) {
+      return { version: "preview-v1", shard: shardIndex, tuples: [] };
+    }
+    const sorted = [...PREVIEW_CHARACTERS].sort(
+      (a, b) =>
+        b.previewRating - a.previewRating ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id)
+    );
+    const offset = shardIndex * CATALOG_INDEX_SHARD_SIZE;
+    const slice = sorted.slice(offset, offset + CATALOG_INDEX_SHARD_SIZE);
+    return {
+      version: "preview-v1",
+      shard: shardIndex,
+      tuples: slice.map(encodeSearchIndexTuple),
+    };
+  }
+
+  if (!Number.isInteger(shardIndex) || shardIndex < 0) {
+    const meta = await getCachedCatalogIndexMeta();
+    return { version: meta.version, shard: shardIndex, tuples: [] };
+  }
+
+  const memHit = catalogIndexShardCache.get(shardIndex);
+  if (memHit && Date.now() < memHit.expiresAt) {
+    return memHit.data;
+  }
+
+  const meta = await getCachedCatalogIndexMeta();
+  if (shardIndex >= meta.shardCount) {
+    return { version: meta.version, shard: shardIndex, tuples: [] };
+  }
+
+  const nonce = catalogVersionNonce;
+  const loadShardTuples = async (): Promise<SearchIndexTuple[]> => {
+    const offset = shardIndex * CATALOG_INDEX_SHARD_SIZE;
+    const rows = (await sql`
+      SELECT id, name, aliases, origin, media_type, category, category_label,
+             kanji_mark, traits, crest_tone, rating, image_url
+      FROM characters
+      ORDER BY rating DESC, name ASC, id ASC
+      LIMIT ${CATALOG_INDEX_SHARD_SIZE}
+      OFFSET ${offset}
+    `) as DbCharacterIndexRow[];
+    return rows.map((row) =>
+      encodeSearchIndexTuple(mapDbCharacter({ ...row, fact_sheet: "" }))
+    );
+  };
+
+  let tuples: SearchIndexTuple[];
+  try {
+    const mod = await import("next/cache");
+    if (typeof mod.unstable_cache === "function") {
+      const cached = mod.unstable_cache(
+        loadShardTuples,
+        ["isu-catalog-index-shard-v1", String(shardIndex), String(nonce)],
+        { revalidate: 86_400, tags: [CHARACTERS_CACHE_TAG] }
+      );
+      tuples = await cached();
+    } else {
+      tuples = await loadShardTuples();
+    }
+  } catch {
+    tuples = await loadShardTuples();
+  }
+
+  const dto: CatalogIndexShardDTO = {
+    version: meta.version,
+    shard: shardIndex,
+    tuples,
+  };
+  catalogIndexShardCache.set(shardIndex, {
+    data: dto,
+    expiresAt: Date.now() + CHARACTER_CACHE_TTL_MS,
+  });
+  return dto;
 }
 
 /**
@@ -1164,8 +1441,8 @@ export async function queryCharactersFromDb(
     };
   }
 
-  // Text/series search: fetch up to 400 top candidates via SQL, then apply exact JS relevance ranking
-  const candidateLimit = Math.max(400, offset + limit);
+  // Text/series search: fetch bounded top candidates via SQL, then apply exact JS relevance ranking
+  const candidateLimit = Math.min(200, Math.max(80, offset + limit * 2));
   const limitParam = pushParam(candidateLimit);
   const rows = await runParameterized(
     `SELECT ${selectCols}

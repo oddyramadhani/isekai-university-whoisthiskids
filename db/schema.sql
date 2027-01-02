@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS room_players (
   has_assigned BOOLEAN NOT NULL DEFAULT FALSE,
   finished_rank INTEGER,
   kicked_at TIMESTAMPTZ,
+  last_seen_at TIMESTAMPTZ,
   joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -95,10 +96,12 @@ CREATE TABLE IF NOT EXISTS room_messages (
   kind TEXT NOT NULL CHECK (kind IN ('question', 'guess', 'system', 'chat')),
   body TEXT NOT NULL,
   votes JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_room_messages_room ON room_messages (room_code, created_at);
+CREATE INDEX IF NOT EXISTS idx_room_messages_room_updated ON room_messages (room_code, updated_at);
 
 CREATE TABLE IF NOT EXISTS character_stats (
   character_id TEXT PRIMARY KEY,

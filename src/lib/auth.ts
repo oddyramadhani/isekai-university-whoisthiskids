@@ -7,7 +7,7 @@ const SESSION_COOKIE = "isu_session";
 const OAUTH_STATE_COOKIE = "isu_oauth_state";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-export interface SessionUser {
+export interface SessionUserLight {
   id: string;
   discordId: string | null;
   usernameSlug: string;
@@ -15,9 +15,12 @@ export interface SessionUser {
   sigilId: string;
   role: "USER" | "SUPER_ADMIN";
   grantedTitle: string;
-  profileConfig: Partial<UserProfileConfig>;
   wins: number;
   points: number;
+}
+
+export interface SessionUser extends SessionUserLight {
+  profileConfig: Partial<UserProfileConfig>;
 }
 
 function getAuthSecret(): string {
@@ -113,7 +116,7 @@ export async function readAndClearOAuthStateCookie(): Promise<string | null> {
   return state;
 }
 
-interface DbUserRow {
+interface DbUserLightRow {
   id: string;
   discord_id: string | null;
   username_slug: string;
@@ -121,9 +124,51 @@ interface DbUserRow {
   sigil_id: string;
   role: "USER" | "SUPER_ADMIN";
   granted_title: string | null;
-  profile_config: Partial<UserProfileConfig> | null;
   wins: number;
   points: number;
+}
+
+interface DbUserRow extends DbUserLightRow {
+  profile_config: Partial<UserProfileConfig> | null;
+}
+
+export async function getCurrentUserLight(): Promise<SessionUserLight | null> {
+  const sql = getSql();
+  if (!sql || !process.env.AUTH_SECRET?.trim()) return null;
+
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const verified = verifySessionToken(token);
+  if (!verified) return null;
+
+  const rows = (await sql`
+    SELECT id, discord_id, username_slug, nickname, sigil_id, role, granted_title, wins, points
+    FROM users
+    WHERE id = ${verified.uid}
+    LIMIT 1
+  `) as DbUserLightRow[];
+
+  const row = rows[0];
+  if (!row) return null;
+
+  const computedRole: "USER" | "SUPER_ADMIN" =
+    row.role === "SUPER_ADMIN" || isSuperAdminDiscordId(row.discord_id)
+      ? "SUPER_ADMIN"
+      : "USER";
+
+  return {
+    id: row.id,
+    discordId: row.discord_id,
+    usernameSlug: row.username_slug,
+    nickname: row.nickname,
+    sigilId: row.sigil_id,
+    role: computedRole,
+    grantedTitle: row.granted_title ?? "",
+    wins: Number(row.wins) || 0,
+    points: Number(row.points) || 0,
+  };
 }
 
 export async function getCurrentUser(): Promise<SessionUser | null> {

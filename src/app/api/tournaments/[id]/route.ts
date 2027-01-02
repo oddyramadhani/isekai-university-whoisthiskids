@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import {
   ensureExtraTables,
   getSql,
@@ -30,7 +30,7 @@ export async function POST(
     );
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user) {
     return NextResponse.json(
       { error: "Login Discord diperlukan untuk mengikuti turnamen." },

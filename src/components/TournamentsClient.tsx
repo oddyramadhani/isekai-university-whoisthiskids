@@ -32,7 +32,8 @@ interface TournamentDTO {
 
 interface TournamentsResponse {
   mode: "live" | "preview";
-  user: {
+  poll?: boolean;
+  user?: {
     id: string;
     nickname: string;
     usernameSlug: string;
@@ -75,14 +76,23 @@ export default function TournamentsClient() {
     "all-star",
   ]);
 
-  const loadTournaments = useCallback(async () => {
+  const loadTournaments = useCallback(async (isPoll = false) => {
     try {
-      const res = await fetch("/api/tournaments", { cache: "no-store" });
+      const res = await fetch(
+        isPoll ? "/api/tournaments?poll=1" : "/api/tournaments",
+        { cache: "no-store" }
+      );
       const json = (await res.json()) as TournamentsResponse;
       if (!res.ok) {
         throw new Error(json.error ?? "Gagal memuat daftar turnamen.");
       }
-      setPayload(json);
+      setPayload((prev) => ({
+        ...json,
+        user:
+          isPoll && json.user === undefined
+            ? (prev?.user ?? null)
+            : (json.user ?? null),
+      }));
       setSelectedId((prev) => {
         if (prev && json.tournaments.some((t) => t.id === prev)) return prev;
         return json.tournaments[0]?.id ?? null;
@@ -96,7 +106,7 @@ export default function TournamentsClient() {
   }, []);
 
   useEffect(() => {
-    void loadTournaments();
+    void loadTournaments(false);
   }, [loadTournaments]);
 
   const pollIntervalMs = (() => {
@@ -112,12 +122,12 @@ export default function TournamentsClient() {
     if (pollIntervalMs <= 0) return;
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void loadTournaments();
+        void loadTournaments(true);
       }
     }, pollIntervalMs);
     const onVisible = () => {
       if (document.visibilityState === "visible") {
-        void loadTournaments();
+        void loadTournaments(true);
       }
     };
     document.addEventListener("visibilitychange", onVisible);

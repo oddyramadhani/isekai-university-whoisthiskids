@@ -91,7 +91,7 @@ export function canonicalizeSeriesName(origin: string): string {
     .trim();
 }
 
-function expandSeriesSynonyms(normalizedOrigin: string): string {
+export function expandSeriesSynonyms(normalizedOrigin: string): string {
   const padded = ` ${normalizedOrigin} `;
   const extras: string[] = [];
   for (const group of SERIES_SYNONYM_GROUPS) {

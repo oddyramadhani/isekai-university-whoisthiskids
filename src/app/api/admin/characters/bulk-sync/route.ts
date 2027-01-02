@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getSql, invalidateCharacterCache } from "@/lib/db";
 import {
   fetchDedicatedGameCharacters,
@@ -458,7 +458,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const admin = await getCurrentUser();
+  const admin = await getCurrentUserLight();
   if (!admin || admin.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Hanya Super Admin yang bisa melakukan Bulk Import." },

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import {
   ensureExtraTables,
   getCachedTournaments,
@@ -13,37 +13,56 @@ import {
   type TournamentRoundTheme,
 } from "@/lib/tournament-engine";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const sql = getSql();
-  const user = await getCurrentUser().catch(() => null);
+  const isPoll = request.nextUrl.searchParams.get("poll") === "1";
 
   if (!sql) {
-    return NextResponse.json({
-      mode: "preview",
-      user: null,
-      themePresets: TOURNAMENT_THEME_PRESETS,
-      tournaments: [],
-    });
+    return NextResponse.json(
+      isPoll
+        ? {
+            mode: "preview",
+            poll: true,
+            themePresets: TOURNAMENT_THEME_PRESETS,
+            tournaments: [],
+          }
+        : {
+            mode: "preview",
+            user: null,
+            themePresets: TOURNAMENT_THEME_PRESETS,
+            tournaments: [],
+          }
+    );
   }
 
   try {
-    const tournaments = await getCachedTournaments();
+    const [user, tournaments] = await Promise.all([
+      isPoll ? Promise.resolve(null) : getCurrentUserLight().catch(() => null),
+      getCachedTournaments(),
+    ]);
 
     return NextResponse.json(
-      {
-        mode: "live",
-        user: user
-          ? {
-              id: user.id,
-              nickname: user.nickname,
-              usernameSlug: user.usernameSlug,
-              sigilId: user.sigilId,
-              role: user.role,
-            }
-          : null,
-        themePresets: TOURNAMENT_THEME_PRESETS,
-        tournaments,
-      },
+      isPoll
+        ? {
+            mode: "live",
+            poll: true,
+            themePresets: TOURNAMENT_THEME_PRESETS,
+            tournaments,
+          }
+        : {
+            mode: "live",
+            user: user
+              ? {
+                  id: user.id,
+                  nickname: user.nickname,
+                  usernameSlug: user.usernameSlug,
+                  sigilId: user.sigilId,
+                  role: user.role,
+                }
+              : null,
+            themePresets: TOURNAMENT_THEME_PRESETS,
+            tournaments,
+          },
       { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (err) {
@@ -66,7 +85,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user || user.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Hanya SUPER_ADMIN yang dapat membuat turnamen resmi." },

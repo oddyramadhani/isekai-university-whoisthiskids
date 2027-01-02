@@ -7,6 +7,8 @@ import {
   encodeCharacterTuple,
   expandSqlSearchPatterns,
   getBackendEnvStatus,
+  getCachedCatalogIndexMeta,
+  getCachedCatalogIndexShard,
   getCachedCatalogMeta,
   getCachedTopCharacters,
   getCharactersByIds,
@@ -23,6 +25,10 @@ import {
   sampleGameCharactersFromDb,
   type DbCharacterRow,
 } from "./db.ts";
+import {
+  CATALOG_INDEX_SHARD_SIZE,
+  decodeSearchIndexTuple,
+} from "./catalog-index.ts";
 import { PREVIEW_CHARACTERS } from "../data/preview-data.ts";
 import { pickDailyCharacter } from "./progression.ts";
 
@@ -294,6 +300,7 @@ test("25k-scale helpers fall back cleanly to PREVIEW_CHARACTERS when DB is unset
     await invalidateCharacterCache();
 
     const meta = await getCachedCatalogMeta();
+    assert.equal(meta.catalogVersion, "preview-v1");
     assert.equal(meta.total, PREVIEW_CHARACTERS.length);
     assert.ok(meta.uniqueSeries.length > 0);
     assert.equal(
@@ -329,6 +336,70 @@ test("25k-scale helpers fall back cleanly to PREVIEW_CHARACTERS when DB is unset
 
     const pokajanPool = await getPokajanPoolFromDb("gacha");
     assert.ok(pokajanPool.length >= 16);
+  } finally {
+    for (const [key, val] of Object.entries(saved)) {
+      if (val === undefined) delete process.env[key];
+      else process.env[key] = val;
+    }
+  }
+});
+
+test("catalog index meta and shard helpers work cleanly in preview mode", async () => {
+  const saved = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    POSTGRES_URL: process.env.POSTGRES_URL,
+    POSTGRES_PRISMA_URL: process.env.POSTGRES_PRISMA_URL,
+    POSTGRES_URL_NON_POOLING: process.env.POSTGRES_URL_NON_POOLING,
+    CATALOG_SNAPSHOT_PUBLIC_URL: process.env.CATALOG_SNAPSHOT_PUBLIC_URL,
+  };
+  try {
+    delete process.env.DATABASE_URL;
+    delete process.env.POSTGRES_URL;
+    delete process.env.POSTGRES_PRISMA_URL;
+    delete process.env.POSTGRES_URL_NON_POOLING;
+    delete process.env.CATALOG_SNAPSHOT_PUBLIC_URL;
+
+    await invalidateCharacterCache();
+
+    const indexMeta = await getCachedCatalogIndexMeta();
+    assert.equal(indexMeta.mode, "preview");
+    assert.equal(indexMeta.version, "preview-v1");
+    assert.equal(indexMeta.total, PREVIEW_CHARACTERS.length);
+    assert.equal(indexMeta.shardSize, CATALOG_INDEX_SHARD_SIZE);
+    assert.equal(
+      indexMeta.shardCount,
+      Math.ceil(PREVIEW_CHARACTERS.length / CATALOG_INDEX_SHARD_SIZE)
+    );
+    assert.equal(indexMeta.snapshotBaseUrl, undefined);
+
+    process.env.CATALOG_SNAPSHOT_PUBLIC_URL = "  https://cdn.example.com/catalog///  ";
+    const indexMetaWithUrl = await getCachedCatalogIndexMeta();
+    assert.equal(indexMetaWithUrl.snapshotBaseUrl, "https://cdn.example.com/catalog");
+
+    const shard0 = await getCachedCatalogIndexShard(0);
+    assert.equal(shard0.version, "preview-v1");
+    assert.equal(shard0.shard, 0);
+    assert.equal(
+      shard0.tuples.length,
+      Math.min(PREVIEW_CHARACTERS.length, CATALOG_INDEX_SHARD_SIZE)
+    );
+
+    const expectedOrder = [...PREVIEW_CHARACTERS]
+      .sort(
+        (a, b) =>
+          b.previewRating - a.previewRating ||
+          a.name.localeCompare(b.name) ||
+          a.id.localeCompare(b.id)
+      )
+      .slice(0, CATALOG_INDEX_SHARD_SIZE)
+      .map((c) => c.id);
+    const decodedIds = shard0.tuples.map((t) => decodeSearchIndexTuple(t).char.id);
+    assert.deepEqual(decodedIds, expectedOrder);
+
+    const emptyShard = await getCachedCatalogIndexShard(99);
+    assert.equal(emptyShard.version, "preview-v1");
+    assert.equal(emptyShard.shard, 99);
+    assert.deepEqual(emptyShard.tuples, []);
   } finally {
     for (const [key, val] of Object.entries(saved)) {
       if (val === undefined) delete process.env[key];

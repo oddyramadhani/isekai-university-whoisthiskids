@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getSql, invalidateLeaderboardCache } from "@/lib/db";
 
 export async function GET() {
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ mode: "preview", users: [] });
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user || user.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Akses ditolak. Login dengan akun Discord Super Admin." },
@@ -58,7 +58,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const admin = await getCurrentUser();
+  const admin = await getCurrentUserLight();
   if (!admin || admin.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Hanya Super Admin yang dapat memberikan atau mencabut gelar." },

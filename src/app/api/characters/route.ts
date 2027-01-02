@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import {
   getSql,
   invalidateCharacterCache,
@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user || user.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Hanya Super Admin yang dapat menambah karakter ke database." },

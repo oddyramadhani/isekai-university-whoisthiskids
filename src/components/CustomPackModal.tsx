@@ -6,6 +6,11 @@ import {
   type CategoryId,
   type PreviewCharacter,
 } from "@/data/preview-data";
+import {
+  isClientCatalogReady,
+  queryClientCatalog,
+  warmClientCatalogIndex,
+} from "@/lib/client-catalog-store";
 import { CrossSealIcon, SearchGlassIcon, ShuffleThemeIcon } from "./Icons";
 import { CharacterBannerTile } from "./StudentTarotCard";
 
@@ -54,9 +59,18 @@ export function CustomPackModal({
 
   useEffect(() => {
     if (!open) return;
+    void warmClientCatalogIndex();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const trimmed = search.trim();
-    if (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) return;
+    const localReady = isClientCatalogReady();
+    if (!localReady && trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) {
+      return;
+    }
     let cancelled = false;
+    const controller = new AbortController();
     const params = new URLSearchParams({ limit: "120", offset: "0" });
     if (trimmed) params.set("search", trimmed);
     if (category !== "all") params.set("category", category);
@@ -71,45 +85,76 @@ export function CustomPackModal({
       return;
     }
 
-    const delay = trimmed ? 300 : 0;
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      fetch(`/api/characters?${queryKey}`)
-        .then((r) => r.json())
-        .then(
-          (data: {
-            characters?: PreviewCharacter[];
-            totalMatched?: number;
-            hasMore?: boolean;
-          }) => {
-            if (!cancelled) {
-              const chars = data.characters ?? [];
-              const matched = data.totalMatched ?? 0;
-              const more = Boolean(data.hasMore);
-              setResults(chars);
-              setTotalMatched(matched);
-              setHasMore(more);
-              if (queryCacheRef.current.size >= 30) {
-                const oldest = queryCacheRef.current.keys().next().value;
-                if (oldest !== undefined) queryCacheRef.current.delete(oldest);
-              }
-              queryCacheRef.current.set(queryKey, {
-                characters: chars,
-                totalMatched: matched,
-                hasMore: more,
-                expiresAt: Date.now() + PACK_QUERY_CACHE_TTL_MS,
-              });
-            }
-          }
-        )
-        .catch(() => {})
-        .finally(() => {
-          if (!cancelled) setLoading(false);
+    const delay = trimmed ? (localReady ? 60 : 300) : 0;
+    const timer = window.setTimeout(async () => {
+      if (!isClientCatalogReady()) {
+        setLoading(true);
+      }
+      try {
+        const local = await queryClientCatalog({
+          search: trimmed || undefined,
+          category: category !== "all" ? category : undefined,
+          limit: 120,
+          offset: 0,
         });
+        if (cancelled) return;
+        if (local) {
+          const chars = local.characters;
+          const matched = local.totalMatched;
+          const more = chars.length < matched;
+          setResults(chars);
+          setTotalMatched(matched);
+          setHasMore(more);
+          if (queryCacheRef.current.size >= 30) {
+            const oldest = queryCacheRef.current.keys().next().value;
+            if (oldest !== undefined) queryCacheRef.current.delete(oldest);
+          }
+          queryCacheRef.current.set(queryKey, {
+            characters: chars,
+            totalMatched: matched,
+            hasMore: more,
+            expiresAt: Date.now() + PACK_QUERY_CACHE_TTL_MS,
+          });
+          return;
+        }
+
+        setLoading(true);
+        const res = await fetch(`/api/characters?${queryKey}`, {
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as {
+          characters?: PreviewCharacter[];
+          totalMatched?: number;
+          hasMore?: boolean;
+        };
+        if (!cancelled) {
+          const chars = data.characters ?? [];
+          const matched = data.totalMatched ?? 0;
+          const more = Boolean(data.hasMore);
+          setResults(chars);
+          setTotalMatched(matched);
+          setHasMore(more);
+          if (queryCacheRef.current.size >= 30) {
+            const oldest = queryCacheRef.current.keys().next().value;
+            if (oldest !== undefined) queryCacheRef.current.delete(oldest);
+          }
+          queryCacheRef.current.set(queryKey, {
+            characters: chars,
+            totalMatched: matched,
+            hasMore: more,
+            expiresAt: Date.now() + PACK_QUERY_CACHE_TTL_MS,
+          });
+        }
+      } catch {
+        // Ignore aborted or network error
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }, delay);
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [open, search, category]);
@@ -118,11 +163,32 @@ export function CustomPackModal({
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
+      const trimmed = search.trim();
+      const currentOffset = results.length;
+      const local = await queryClientCatalog({
+        search: trimmed || undefined,
+        category: category !== "all" ? category : undefined,
+        limit: 120,
+        offset: currentOffset,
+      });
+      if (local) {
+        const next = local.characters;
+        setResults((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...next.filter((c) => !seen.has(c.id))];
+        });
+        setTotalMatched(local.totalMatched);
+        setHasMore(
+          next.length > 0 && currentOffset + next.length < local.totalMatched
+        );
+        return;
+      }
+
       const params = new URLSearchParams({
         limit: "120",
-        offset: String(results.length),
+        offset: String(currentOffset),
       });
-      if (search.trim()) params.set("search", search.trim());
+      if (trimmed) params.set("search", trimmed);
       if (category !== "all") params.set("category", category);
       const res = await fetch(`/api/characters?${params.toString()}`);
       if (!res.ok) return;

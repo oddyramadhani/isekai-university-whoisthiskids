@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PreviewCharacter } from "@/data/preview-data";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getCharactersByIds, getSql } from "@/lib/db";
 import { extractUserProgression } from "@/lib/progression";
 import { extractRecentMatches } from "@/lib/room-helpers";
@@ -19,7 +19,7 @@ export async function GET(
 
   try {
     const [viewer, rawRows] = await Promise.all([
-      getCurrentUser(),
+      getCurrentUserLight(),
       sql`
         SELECT id, username_slug, nickname, sigil_id, granted_title, profile_config, wins, points
         FROM users

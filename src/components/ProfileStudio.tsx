@@ -9,6 +9,11 @@ import {
 import { SafeBBCodeView } from "@/lib/safe-bbcode";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import {
+  isClientCatalogReady,
+  queryClientCatalog,
+  warmClientCatalogIndex,
+} from "@/lib/client-catalog-store";
+import {
   ACHIEVEMENT_DEFS,
   STREAK_BANNERS,
   type UserProgressionSummary,
@@ -647,15 +652,23 @@ export function ProfileStudioModal({
     });
   }, [baseCatalog, initialOshiCharacters]);
 
-  // Live server search across all characters in Neon when Oshi tab is open (with 2-min client query cache)
+  useEffect(() => {
+    if (!open || tab !== "blocks") return;
+    void warmClientCatalogIndex();
+  }, [open, tab]);
+
+  // Local Web Worker search first (with fallback to /api/characters when not yet hydrated)
   useEffect(() => {
     if (!open || tab !== "blocks") return;
     const q = oshiQuery.trim();
-    if (q.length === 1 && /^[\x00-\x7F]$/.test(q)) return;
+    const localReady = isClientCatalogReady();
+    if (!localReady && q.length === 1 && /^[\x00-\x7F]$/.test(q)) return;
     let cancelled = false;
+    const controller = new AbortController();
+    const limit = q ? 100 : 36;
     const params = new URLSearchParams();
     if (q) params.set("search", q);
-    params.set("limit", q ? "100" : "36");
+    params.set("limit", String(limit));
     const queryKey = params.toString();
 
     const cached = oshiQueryCacheRef.current.get(queryKey);
@@ -668,49 +681,79 @@ export function ProfileStudioModal({
       return;
     }
 
-    const delay = q ? 300 : 0;
-    const timer = window.setTimeout(() => {
-      setOshiSearching(true);
-      fetch(`/api/characters?${queryKey}`)
-        .then((r) => r.json())
-        .then(
-          (data: {
-            characters?: PreviewCharacter[];
-            totalInDatabase?: number;
-          }) => {
-            if (cancelled) return;
-            const list = data.characters ?? [];
-            if (list.length > 0 || q) {
-              setOshiResults(list);
-              setKnownOshiMap((prev) => {
-                const next = { ...prev };
-                for (const c of list) next[c.id] = c;
-                return next;
-              });
-              if (oshiQueryCacheRef.current.size >= 30) {
-                const oldest = oshiQueryCacheRef.current.keys().next().value;
-                if (oldest !== undefined) oshiQueryCacheRef.current.delete(oldest);
-              }
-              oshiQueryCacheRef.current.set(queryKey, {
-                characters: list,
-                totalInDatabase: data.totalInDatabase,
-                expiresAt: Date.now() + 2 * 60_000,
-              });
-            }
-            if (typeof data.totalInDatabase === "number") {
-              setOshiTotalDb(data.totalInDatabase);
-            }
-          }
-        )
-        .catch(() => {
-          if (!cancelled && !q) setOshiResults(baseCatalog);
-        })
-        .finally(() => {
-          if (!cancelled) setOshiSearching(false);
+    const delay = q ? (localReady ? 60 : 300) : 0;
+    const timer = window.setTimeout(async () => {
+      if (!isClientCatalogReady()) {
+        setOshiSearching(true);
+      }
+      try {
+        const local = await queryClientCatalog({
+          search: q || undefined,
+          limit,
         });
+        if (cancelled) return;
+        if (local) {
+          const list = local.characters;
+          if (list.length > 0 || q) {
+            setOshiResults(list);
+            setKnownOshiMap((prev) => {
+              const next = { ...prev };
+              for (const c of list) next[c.id] = c;
+              return next;
+            });
+            if (oshiQueryCacheRef.current.size >= 30) {
+              const oldest = oshiQueryCacheRef.current.keys().next().value;
+              if (oldest !== undefined) oshiQueryCacheRef.current.delete(oldest);
+            }
+            oshiQueryCacheRef.current.set(queryKey, {
+              characters: list,
+              totalInDatabase: local.totalInDatabase,
+              expiresAt: Date.now() + 2 * 60_000,
+            });
+          }
+          setOshiTotalDb(local.totalInDatabase);
+          return;
+        }
+
+        setOshiSearching(true);
+        const res = await fetch(`/api/characters?${queryKey}`, {
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as {
+          characters?: PreviewCharacter[];
+          totalInDatabase?: number;
+        };
+        if (cancelled) return;
+        const list = data.characters ?? [];
+        if (list.length > 0 || q) {
+          setOshiResults(list);
+          setKnownOshiMap((prev) => {
+            const next = { ...prev };
+            for (const c of list) next[c.id] = c;
+            return next;
+          });
+          if (oshiQueryCacheRef.current.size >= 30) {
+            const oldest = oshiQueryCacheRef.current.keys().next().value;
+            if (oldest !== undefined) oshiQueryCacheRef.current.delete(oldest);
+          }
+          oshiQueryCacheRef.current.set(queryKey, {
+            characters: list,
+            totalInDatabase: data.totalInDatabase,
+            expiresAt: Date.now() + 2 * 60_000,
+          });
+        }
+        if (typeof data.totalInDatabase === "number") {
+          setOshiTotalDb(data.totalInDatabase);
+        }
+      } catch {
+        if (!cancelled && !q) setOshiResults(baseCatalog);
+      } finally {
+        if (!cancelled) setOshiSearching(false);
+      }
     }, delay);
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [open, tab, oshiQuery, baseCatalog]);

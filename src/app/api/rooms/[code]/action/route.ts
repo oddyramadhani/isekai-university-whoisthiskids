@@ -101,6 +101,17 @@ interface DbPlayerRow {
 const VALID_VOTES = new Set(["Ya", "Tidak", "Mendekati", "Tidak Tahu"]);
 const VALID_CALLOUTS = new Set(["Sus", "Hampir!", "Waduh", "GG"]);
 
+function isPgUndefinedColumn(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  if (code === "42703") return true;
+  const cause = "cause" in err ? (err as { cause?: unknown }).cause : null;
+  if (cause && typeof cause === "object" && "code" in cause) {
+    return String((cause as { code?: unknown }).code ?? "") === "42703";
+  }
+  return false;
+}
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ code: string }> }
@@ -1354,12 +1365,28 @@ export async function POST(
           ? getNextPlayableId(room.active_turn_player_id, maxLives)
           : null;
 
+        const updateMessageVotes = async () => {
+          try {
+            await sql`
+              UPDATE room_messages
+              SET votes = ${JSON.stringify(nextVotes)}::jsonb, updated_at = NOW()
+              WHERE id = ${msg.id}
+            `;
+          } catch (colErr) {
+            if (isPgUndefinedColumn(colErr)) {
+              await sql`
+                UPDATE room_messages
+                SET votes = ${JSON.stringify(nextVotes)}::jsonb
+                WHERE id = ${msg.id}
+              `;
+            } else {
+              throw colErr;
+            }
+          }
+        };
+
         await Promise.all([
-          sql`
-            UPDATE room_messages
-            SET votes = ${JSON.stringify(nextVotes)}::jsonb
-            WHERE id = ${msg.id}
-          `,
+          updateMessageVotes(),
           nextTurnId
             ? sql`
                 UPDATE rooms

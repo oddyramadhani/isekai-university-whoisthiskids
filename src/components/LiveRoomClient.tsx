@@ -37,6 +37,11 @@ import {
   playVictoryChime,
   setSfxMuted,
 } from "@/lib/sound-fx";
+import {
+  isClientCatalogReady,
+  queryClientCatalog,
+  warmClientCatalogIndex,
+} from "@/lib/client-catalog-store";
 import { HowToPlayModal } from "./HowToPlayModal";
 import { CustomPackModal } from "./CustomPackModal";
 import { PROFILE_BANNERS } from "./ProfileStudio";
@@ -266,6 +271,8 @@ interface RoomStateDTO {
     };
   };
   players?: RoomPlayerDTO[];
+  messagesMode?: "full" | "delta";
+  lastMessageSyncAt?: string | null;
   messages?: RoomMessageDTO[];
 }
 
@@ -433,6 +440,7 @@ export default function LiveRoomClient({
   const [tabooNotice, setTabooNotice] = useState("");
 
   const stateVersionRef = useRef<number | null>(null);
+  const lastMessageSyncAtRef = useRef<string | null>(null);
   const liveStatusRef = useRef<string>("LOBBY");
   const isTournamentRoomRef = useRef(false);
   const finishedSinceMsRef = useRef<number | null>(null);
@@ -601,6 +609,9 @@ export default function LiveRoomClient({
       if (pollInFlightRef.current && !force) return;
       pollInFlightRef.current = true;
       try {
+        if (force) {
+          lastMessageSyncAtRef.current = null;
+        }
         const params = new URLSearchParams();
         if (
           !force &&
@@ -608,6 +619,13 @@ export default function LiveRoomClient({
           stateVersionRef.current !== null
         ) {
           params.set("v", String(stateVersionRef.current));
+        }
+        if (
+          !force &&
+          lastMessageSyncAtRef.current &&
+          liveStatusRef.current === "PLAYING"
+        ) {
+          params.set("after", lastMessageSyncAtRef.current);
         }
         if (heartbeat && playerToken) {
           params.set("hb", "1");
@@ -639,6 +657,7 @@ export default function LiveRoomClient({
         }
         if (!res.ok) {
           stateVersionRef.current = null;
+          lastMessageSyncAtRef.current = null;
           setRoomError(data.error ?? "Room tidak ditemukan.");
           setState(null);
           if (res.status === 404) {
@@ -646,8 +665,15 @@ export default function LiveRoomClient({
           }
         } else {
           stateVersionRef.current = data.room?.stateVersion ?? null;
+          const prevStatus = liveStatusRef.current;
           const nextStatus = data.room?.status ?? "LOBBY";
           liveStatusRef.current = nextStatus;
+          if (nextStatus !== prevStatus || nextStatus !== "PLAYING") {
+            lastMessageSyncAtRef.current =
+              nextStatus === "PLAYING" ? (data.lastMessageSyncAt ?? null) : null;
+          } else if (data.lastMessageSyncAt !== undefined) {
+            lastMessageSyncAtRef.current = data.lastMessageSyncAt;
+          }
           isTournamentRoomRef.current = Boolean(data.room?.settings?.tournamentId);
           if (nextStatus === "FINISHED") {
             if (finishedSinceMsRef.current === null) {
@@ -693,7 +719,30 @@ export default function LiveRoomClient({
             setPlayerToken("");
           }
           setRoomError("");
-          setState(data);
+          setState((prev) => {
+            if (data.messagesMode === "delta" && prev?.messages) {
+              const byId = new Map<string, RoomMessageDTO>();
+              for (const m of prev.messages) {
+                byId.set(m.id, m);
+              }
+              for (const m of data.messages ?? []) {
+                byId.set(m.id, m);
+              }
+              const merged = Array.from(byId.values())
+                .sort((a, b) => {
+                  const ta = Date.parse(a.createdAt);
+                  const tb = Date.parse(b.createdAt);
+                  if (ta !== tb) return ta - tb;
+                  return a.id.localeCompare(b.id);
+                })
+                .slice(-60);
+              return {
+                ...data,
+                messages: merged,
+              };
+            }
+            return data;
+          });
         }
       } catch {
         setRoomError("Gagal menyambung ke server room.");
@@ -708,6 +757,7 @@ export default function LiveRoomClient({
   useEffect(() => {
     if (!tokenReady) return;
     stateVersionRef.current = null;
+    lastMessageSyncAtRef.current = null;
     pollTickRef.current = 0;
     fetchRoomState(true, true);
 
@@ -756,7 +806,17 @@ export default function LiveRoomClient({
     state?.room.settings?.allowedCharacterIds ?? []
   ).join(",");
 
-  // Load & server-filter DB character catalog during ASSIGNING phase (with 2-min client query cache)
+  // Warm IndexedDB + Web Worker catalog index while in LOBBY/ASSIGNING so card search runs locally (0 Neon egress)
+  useEffect(() => {
+    if (
+      state?.joined &&
+      (state.room.status === "LOBBY" || state.room.status === "ASSIGNING")
+    ) {
+      void warmClientCatalogIndex();
+    }
+  }, [state?.joined, state?.room.status]);
+
+  // Load & filter DB character catalog during ASSIGNING phase (IndexedDB/Worker first, API fallback)
   useEffect(() => {
     if (state?.room.status !== "ASSIGNING" || !state?.joined) return;
     const trimmedSearch = searchQuery.trim();
@@ -770,6 +830,17 @@ export default function LiveRoomClient({
     let cancelled = false;
     const isDefault =
       !trimmedSearch && !trimmedSeries && filterCategory === "all";
+    const allowedIdsArr = allowedCharacterIdsKey
+      ? allowedCharacterIdsKey.split(",").filter(Boolean)
+      : [];
+    const allowedCatsArr = allowedCategoriesKey
+      ? allowedCategoriesKey.split(",").filter(Boolean)
+      : [];
+    const pageLimit = allowedCharacterIdsKey
+      ? 60
+      : isDefault
+        ? TOP_DEFAULT_LIMIT
+        : 150;
     const params = new URLSearchParams();
     if (trimmedSearch) params.set("search", trimmedSearch);
     if (trimmedSeries) params.set("series", trimmedSeries);
@@ -780,14 +851,7 @@ export default function LiveRoomClient({
       params.set("categories", allowedCategoriesKey);
     }
     params.set("offset", "0");
-    params.set(
-      "limit",
-      allowedCharacterIdsKey
-        ? "60"
-        : isDefault
-          ? String(TOP_DEFAULT_LIMIT)
-          : "150"
-    );
+    params.set("limit", String(pageLimit));
     const queryKey = params.toString();
 
     const applyCatalogPayload = (
@@ -838,29 +902,29 @@ export default function LiveRoomClient({
       return;
     }
 
-    const delay = isDefault && catalog.length === 0 ? 0 : 300;
+    const localReady = isClientCatalogReady();
+    const delay = isDefault && catalog.length === 0 ? 0 : localReady ? 60 : 300;
 
     const timer = window.setTimeout(() => {
-      setCatalogLoading(true);
-      fetch(`/api/characters?${queryKey}`)
-        .then((r) => r.json())
-        .then(
-          (data: {
-            characters?: PreviewCharacter[];
-            uniqueSeries?: string[];
-            totalInDatabase?: number;
-            totalMatched?: number;
-            hasMore?: boolean;
-          }) => {
+      const runQuery = async () => {
+        setCatalogLoading(true);
+        try {
+          const localRes = await queryClientCatalog({
+            search: trimmedSearch || undefined,
+            series: trimmedSeries || undefined,
+            category: filterCategory !== "all" ? filterCategory : undefined,
+            allowedCategories:
+              !allowedCharacterIdsKey && allowedCatsArr.length > 0
+                ? allowedCatsArr
+                : undefined,
+            ids: allowedIdsArr.length > 0 ? allowedIdsArr : undefined,
+            offset: 0,
+            limit: pageLimit,
+          });
+          if (localRes) {
             if (cancelled) return;
-            const list = data.characters ?? [];
-            const nextTotalDb =
-              typeof data.totalInDatabase === "number"
-                ? data.totalInDatabase
-                : totalInDatabase;
-            const nextMatched = data.totalMatched ?? list.length;
-            const nextHasMore = Boolean(data.hasMore);
-            const nextSeries = data.uniqueSeries ?? [];
+            const list = localRes.characters;
+            const nextHasMore = list.length < localRes.totalMatched;
             if (assignCatalogCacheRef.current.size >= 40) {
               const oldest = assignCatalogCacheRef.current.keys().next().value;
               if (oldest !== undefined) {
@@ -869,25 +933,67 @@ export default function LiveRoomClient({
             }
             assignCatalogCacheRef.current.set(queryKey, {
               characters: list,
-              uniqueSeries: nextSeries,
-              totalInDatabase: nextTotalDb,
-              totalMatched: nextMatched,
+              uniqueSeries: localRes.uniqueSeries,
+              totalInDatabase: localRes.totalInDatabase,
+              totalMatched: localRes.totalMatched,
               hasMore: nextHasMore,
               expiresAt: Date.now() + 2 * 60_000,
             });
             applyCatalogPayload(
               list,
-              data.totalInDatabase,
-              data.totalMatched,
+              localRes.totalInDatabase,
+              localRes.totalMatched,
               nextHasMore,
-              data.uniqueSeries
+              localRes.uniqueSeries
             );
+            return;
           }
-        )
-        .catch(() => {})
-        .finally(() => {
+
+          const r = await fetch(`/api/characters?${queryKey}`);
+          const data = (await r.json()) as {
+            characters?: PreviewCharacter[];
+            uniqueSeries?: string[];
+            totalInDatabase?: number;
+            totalMatched?: number;
+            hasMore?: boolean;
+          };
+          if (cancelled) return;
+          const list = data.characters ?? [];
+          const nextTotalDb =
+            typeof data.totalInDatabase === "number"
+              ? data.totalInDatabase
+              : totalInDatabase;
+          const nextMatched = data.totalMatched ?? list.length;
+          const nextHasMore = Boolean(data.hasMore);
+          const nextSeries = data.uniqueSeries ?? [];
+          if (assignCatalogCacheRef.current.size >= 40) {
+            const oldest = assignCatalogCacheRef.current.keys().next().value;
+            if (oldest !== undefined) {
+              assignCatalogCacheRef.current.delete(oldest);
+            }
+          }
+          assignCatalogCacheRef.current.set(queryKey, {
+            characters: list,
+            uniqueSeries: nextSeries,
+            totalInDatabase: nextTotalDb,
+            totalMatched: nextMatched,
+            hasMore: nextHasMore,
+            expiresAt: Date.now() + 2 * 60_000,
+          });
+          applyCatalogPayload(
+            list,
+            data.totalInDatabase,
+            data.totalMatched,
+            nextHasMore,
+            data.uniqueSeries
+          );
+        } catch {
+          // ignore
+        } finally {
           if (!cancelled) setCatalogLoading(false);
-        });
+        }
+      };
+      void runQuery();
     }, delay);
 
     return () => {
@@ -1152,6 +1258,38 @@ export default function LiveRoomClient({
     if (catalogLoadingMore || !catalogHasMore) return;
     setCatalogLoadingMore(true);
     try {
+      const allowedIdsArr = allowedCharacterIdsKey
+        ? allowedCharacterIdsKey.split(",").filter(Boolean)
+        : [];
+      const allowedCatsArr = allowedCategoriesKey
+        ? allowedCategoriesKey.split(",").filter(Boolean)
+        : [];
+      const localRes = await queryClientCatalog({
+        search: searchQuery.trim() || undefined,
+        series: seriesQuery.trim() || undefined,
+        category: filterCategory !== "all" ? filterCategory : undefined,
+        allowedCategories:
+          !allowedCharacterIdsKey && allowedCatsArr.length > 0
+            ? allowedCatsArr
+            : undefined,
+        ids: allowedIdsArr.length > 0 ? allowedIdsArr : undefined,
+        offset: catalog.length,
+        limit: 150,
+      });
+      if (localRes) {
+        const incoming = localRes.characters;
+        const nextTotalLen = catalog.length + incoming.length;
+        setCatalog((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...incoming.filter((c) => !seen.has(c.id))];
+        });
+        setCatalogTotalMatched(localRes.totalMatched);
+        setCatalogHasMore(
+          incoming.length > 0 && nextTotalLen < localRes.totalMatched
+        );
+        return;
+      }
+
       const params = new URLSearchParams({
         offset: String(catalog.length),
         limit: "150",
@@ -1191,6 +1329,52 @@ export default function LiveRoomClient({
     if (randomPicking) return;
     setRandomPicking(true);
     try {
+      const allowedIdsArr = allowedCharacterIdsKey
+        ? allowedCharacterIdsKey.split(",").filter(Boolean)
+        : [];
+      const allowedCatsArr = allowedCategoriesKey
+        ? allowedCategoriesKey.split(",").filter(Boolean)
+        : [];
+      const localCount = await queryClientCatalog({
+        series: seriesQuery.trim() || undefined,
+        category:
+          !allowedCharacterIdsKey && filterCategory !== "all"
+            ? filterCategory
+            : undefined,
+        allowedCategories:
+          !allowedCharacterIdsKey &&
+          filterCategory === "all" &&
+          allowedCatsArr.length > 0
+            ? allowedCatsArr
+            : undefined,
+        ids: allowedIdsArr.length > 0 ? allowedIdsArr : undefined,
+        offset: 0,
+        limit: 1,
+      });
+      if (localCount && localCount.totalMatched > 0) {
+        const randOffset = Math.floor(Math.random() * localCount.totalMatched);
+        const localPicked = await queryClientCatalog({
+          series: seriesQuery.trim() || undefined,
+          category:
+            !allowedCharacterIdsKey && filterCategory !== "all"
+              ? filterCategory
+              : undefined,
+          allowedCategories:
+            !allowedCharacterIdsKey &&
+            filterCategory === "all" &&
+            allowedCatsArr.length > 0
+              ? allowedCatsArr
+              : undefined,
+          ids: allowedIdsArr.length > 0 ? allowedIdsArr : undefined,
+          offset: randOffset,
+          limit: 1,
+        });
+        if (localPicked?.characters[0]) {
+          setPickedChar(localPicked.characters[0]);
+          return;
+        }
+      }
+
       const params = new URLSearchParams({ random: "1", limit: "1" });
       if (allowedCharacterIdsKey) {
         params.set("ids", allowedCharacterIdsKey);

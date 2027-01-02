@@ -3,6 +3,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { PreviewCharacter } from "@/data/preview-data";
+import {
+  isClientCatalogReady,
+  queryClientCatalog,
+  warmClientCatalogIndex,
+} from "@/lib/client-catalog-store";
 import type {
   DailyGuessComparison,
   DailyHintsPayload,
@@ -99,10 +104,15 @@ export default function DailyChallengeClient() {
   }, [loadDaily]);
 
   useEffect(() => {
+    void warmClientCatalogIndex();
+  }, []);
+
+  useEffect(() => {
     const trimmed = query.trim();
+    const localReady = isClientCatalogReady();
     if (
       !trimmed ||
-      (trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) ||
+      (!localReady && trimmed.length === 1 && /^[\x00-\x7F]$/.test(trimmed)) ||
       data?.finished
     ) {
       setSuggestions([]);
@@ -123,8 +133,31 @@ export default function DailyChallengeClient() {
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setSearching(true);
+      if (!isClientCatalogReady()) {
+        setSearching(true);
+      }
       try {
+        const local = await queryClientCatalog({
+          search: trimmed,
+          limit: 12,
+        });
+        if (controller.signal.aborted) return;
+        if (local) {
+          const list = local.characters;
+          if (searchCacheRef.current.size >= 40) {
+            const oldest = searchCacheRef.current.keys().next().value;
+            if (oldest !== undefined) searchCacheRef.current.delete(oldest);
+          }
+          searchCacheRef.current.set(cacheKey, {
+            characters: list,
+            expiresAt: Date.now() + 2 * 60_000,
+          });
+          setSuggestions(list.filter((c) => !guessedSet.has(c.id)));
+          setDropdownOpen(true);
+          return;
+        }
+
+        setSearching(true);
         const res = await fetch(
           `/api/characters?all=1&limit=12&search=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal }
@@ -151,7 +184,7 @@ export default function DailyChallengeClient() {
           setSearching(false);
         }
       }
-    }, 300);
+    }, localReady ? 60 : 300);
 
     return () => {
       window.clearTimeout(timer);

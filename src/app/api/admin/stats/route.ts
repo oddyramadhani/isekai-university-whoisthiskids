@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import {
   computeCharacterDifficulty,
   ensureExtraTables,
@@ -18,7 +18,7 @@ export async function GET() {
     );
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUserLight();
   if (!user || user.role !== "SUPER_ADMIN") {
     return NextResponse.json(
       { error: "Akses ditolak. Khusus SUPER_ADMIN." },

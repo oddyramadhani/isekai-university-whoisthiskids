@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getCharactersByIds, getSql } from "@/lib/db";
 import {
   DEFAULT_TURN_TIMER,
@@ -34,6 +34,19 @@ import type { PreviewCharacter } from "@/data/preview-data";
 
 const ONLINE_WINDOW_MS = 35_000;
 const HEARTBEAT_WRITE_INTERVAL_MS = 20_000;
+const ISO_TIMESTAMP_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function isPgUndefinedColumn(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  if (code === "42703") return true;
+  const cause = "cause" in err ? (err as { cause?: unknown }).cause : null;
+  if (cause && typeof cause === "object" && "code" in cause) {
+    return String((cause as { code?: unknown }).code ?? "") === "42703";
+  }
+  return false;
+}
 
 interface RoomSettings {
   rhythm?: "turn-based" | "free-flow";
@@ -73,6 +86,7 @@ interface DbPlayerRow {
   has_assigned: boolean;
   finished_rank: number | null;
   kicked_at: string | null;
+  last_seen_at?: string | null;
   username_slug: string | null;
   granted_title: string | null;
   wins: number | null;
@@ -102,14 +116,23 @@ export async function GET(
     rawVersion !== null && /^\d+$/.test(rawVersion)
       ? Number.parseInt(rawVersion, 10)
       : null;
+  const rawAfter = request.nextUrl.searchParams.get("after")?.trim() ?? "";
+  const afterMs = rawAfter ? Date.parse(rawAfter) : NaN;
+  const validAfterIso =
+    rawAfter && Number.isFinite(afterMs)
+      ? ISO_TIMESTAMP_RE.test(rawAfter)
+        ? rawAfter
+        : new Date(afterMs).toISOString()
+      : null;
 
   try {
-    // Stage 1: Ultra-lean ~85-byte metadata check (zero settings JSONB transferred on unchanged polls)
+    // Stage 1: Ultra-lean ~110-byte metadata check (zero settings JSONB transferred on unchanged polls)
     const roomMetas = (await sql`
       SELECT code, status, host_player_id, state_version, active_turn_player_id, turn_started_at,
              COALESCE((settings->>'turnTimer')::int, ${DEFAULT_TURN_TIMER}) AS turn_timer_sec,
              COALESCE(settings->>'rhythm', 'turn-based') AS rhythm_mode,
              COALESCE(settings->>'gameMode', 'classic') AS game_mode_hint,
+             settings->>'playingStartedAt' AS playing_started_at,
              COALESCE((settings->'trivia'->>'questionStartedAtMs')::bigint, 0) AS trivia_started_ms,
              COALESCE((settings->'trivia'->>'manualStage')::int, 1) AS trivia_manual_stage
       FROM rooms
@@ -125,6 +148,7 @@ export async function GET(
       turn_timer_sec: number;
       rhythm_mode: string;
       game_mode_hint: string;
+      playing_started_at: string | null;
       trivia_started_ms: string | number;
       trivia_manual_stage: number;
     }>;
@@ -185,26 +209,41 @@ export async function GET(
       !isTurnExpired
     ) {
       if (isHeartbeatPoll && tokenHash) {
-        await sql`
-          UPDATE rooms r
-          SET settings = jsonb_set(
-            jsonb_set(
-              COALESCE(r.settings, '{}'::jsonb),
-              '{playerLastSeen}',
-              COALESCE(r.settings->'playerLastSeen', '{}'::jsonb),
-              true
-            ),
-            ARRAY['playerLastSeen', rp.id],
-            to_jsonb(${nowMs}::bigint),
-            true
-          )
-          FROM room_players rp
-          WHERE r.code = ${code}
-            AND rp.room_code = r.code
-            AND rp.kicked_at IS NULL
-            AND rp.session_token_hash = ${tokenHash}
-            AND COALESCE((r.settings->'playerLastSeen'->>rp.id)::bigint, 0) <= ${nowMs - HEARTBEAT_WRITE_INTERVAL_MS}
-        `;
+        try {
+          await sql`
+            UPDATE room_players
+            SET last_seen_at = NOW()
+            WHERE room_code = ${code}
+              AND kicked_at IS NULL
+              AND session_token_hash = ${tokenHash}
+              AND (last_seen_at IS NULL OR last_seen_at <= NOW() - INTERVAL '20 seconds')
+          `;
+        } catch (hbErr) {
+          if (isPgUndefinedColumn(hbErr)) {
+            await sql`
+              UPDATE rooms r
+              SET settings = jsonb_set(
+                jsonb_set(
+                  COALESCE(r.settings, '{}'::jsonb),
+                  '{playerLastSeen}',
+                  COALESCE(r.settings->'playerLastSeen', '{}'::jsonb),
+                  true
+                ),
+                ARRAY['playerLastSeen', rp.id],
+                to_jsonb(${nowMs}::bigint),
+                true
+              )
+              FROM room_players rp
+              WHERE r.code = ${code}
+                AND rp.room_code = r.code
+                AND rp.kicked_at IS NULL
+                AND rp.session_token_hash = ${tokenHash}
+                AND COALESCE((r.settings->'playerLastSeen'->>rp.id)::bigint, 0) <= ${nowMs - HEARTBEAT_WRITE_INTERVAL_MS}
+            `;
+          } else {
+            throw hbErr;
+          }
+        }
       }
       return NextResponse.json({
         unchanged: true,
@@ -219,12 +258,33 @@ export async function GET(
       roomMeta.game_mode_hint !== "impostor" &&
       roomMeta.game_mode_hint !== "trivia";
 
-    const [rawSettingsRows, rawPlayers, rawAssignments, rawMessages] =
-      await Promise.all([
-        sql`SELECT settings FROM rooms WHERE code = ${code} LIMIT 1`,
-        sql`
+    const playingStartedMs = roomMeta.playing_started_at
+      ? Date.parse(roomMeta.playing_started_at)
+      : NaN;
+    const canUseDelta =
+      validAfterIso !== null &&
+      clientVersion !== null &&
+      roomMeta.status === "PLAYING" &&
+      Number.isFinite(playingStartedMs) &&
+      afterMs >= playingStartedMs;
+
+    type DbMessageRow = {
+      id: string;
+      sender_player_id: string;
+      kind: "question" | "guess" | "system" | "chat";
+      body: string;
+      votes: Record<string, string> | null;
+      created_at: string;
+      sync_at?: string | null;
+    };
+
+    let hasLastSeenCol = true;
+    const fetchPlayers = async (): Promise<DbPlayerRow[]> => {
+      try {
+        return (await sql`
           SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
                  rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+                 rp.last_seen_at,
                  u.username_slug, u.granted_title, u.wins,
                  u.profile_config->>'bannerId' AS banner_id,
                  u.profile_config->>'bannerImageUrl' AS banner_image_url,
@@ -234,7 +294,89 @@ export async function GET(
           LEFT JOIN users u ON u.id = rp.user_id
           WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
           ORDER BY rp.joined_at ASC
-        `,
+        `) as DbPlayerRow[];
+      } catch (err) {
+        if (isPgUndefinedColumn(err)) {
+          hasLastSeenCol = false;
+          return (await sql`
+            SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
+                   rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+                   u.username_slug, u.granted_title, u.wins,
+                   u.profile_config->>'bannerId' AS banner_id,
+                   u.profile_config->>'bannerImageUrl' AS banner_image_url,
+                   u.profile_config->>'avatarImageUrl' AS avatar_image_url,
+                   u.profile_config->>'accentColor' AS accent_color
+            FROM room_players rp
+            LEFT JOIN users u ON u.id = rp.user_id
+            WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
+            ORDER BY rp.joined_at ASC
+          `) as DbPlayerRow[];
+        }
+        throw err;
+      }
+    };
+
+    let messagesMode: "full" | "delta" = canUseDelta ? "delta" : "full";
+    let hasMessageUpdatedAtCol = true;
+    const fetchMessages = async (): Promise<DbMessageRow[]> => {
+      if (canUseDelta && validAfterIso) {
+        try {
+          return (await sql`
+            SELECT id, sender_player_id, kind, body, votes, created_at,
+                   to_char(COALESCE(updated_at, created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sync_at
+            FROM room_messages
+            WHERE room_code = ${code}
+              AND COALESCE(updated_at, created_at) > ${validAfterIso}::timestamptz
+            ORDER BY created_at ASC
+            LIMIT 60
+          `) as DbMessageRow[];
+        } catch (err) {
+          if (isPgUndefinedColumn(err)) {
+            hasMessageUpdatedAtCol = false;
+            messagesMode = "full";
+            const legacyRows = (await sql`
+              SELECT id, sender_player_id, kind, body, votes, created_at
+              FROM room_messages
+              WHERE room_code = ${code}
+              ORDER BY created_at DESC
+              LIMIT 60
+            `) as DbMessageRow[];
+            return legacyRows.reverse();
+          }
+          throw err;
+        }
+      }
+
+      try {
+        const rows = (await sql`
+          SELECT id, sender_player_id, kind, body, votes, created_at,
+                 to_char(COALESCE(updated_at, created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sync_at
+          FROM room_messages
+          WHERE room_code = ${code}
+          ORDER BY created_at DESC
+          LIMIT 60
+        `) as DbMessageRow[];
+        return rows.reverse();
+      } catch (err) {
+        if (isPgUndefinedColumn(err)) {
+          hasMessageUpdatedAtCol = false;
+          const legacyRows = (await sql`
+            SELECT id, sender_player_id, kind, body, votes, created_at
+            FROM room_messages
+            WHERE room_code = ${code}
+            ORDER BY created_at DESC
+            LIMIT 60
+          `) as DbMessageRow[];
+          return legacyRows.reverse();
+        }
+        throw err;
+      }
+    };
+
+    const [rawSettingsRows, players, rawAssignments, messages] =
+      await Promise.all([
+        sql`SELECT settings FROM rooms WHERE code = ${code} LIMIT 1`,
+        fetchPlayers(),
         needAssignments
           ? sql`
               SELECT assigner_player_id, target_player_id, character_id
@@ -242,13 +384,7 @@ export async function GET(
               WHERE room_code = ${code}
             `
           : Promise.resolve([]),
-        sql`
-          SELECT id, sender_player_id, kind, body, votes, created_at
-          FROM room_messages
-          WHERE room_code = ${code}
-          ORDER BY created_at DESC
-          LIMIT 60
-        `,
+        fetchMessages(),
       ]);
 
     const room = {
@@ -258,22 +394,11 @@ export async function GET(
           ?.settings ?? null,
     };
 
-    const players = rawPlayers as DbPlayerRow[];
     const assignmentRows = rawAssignments as Array<{
       assigner_player_id: string;
       target_player_id: string;
       character_id: string;
     }>;
-    const messages = (
-      rawMessages as Array<{
-        id: string;
-        sender_player_id: string;
-        kind: "question" | "guess" | "system" | "chat";
-        body: string;
-        votes: Record<string, string> | null;
-        created_at: string;
-      }>
-    ).reverse();
 
     const me = tokenHash
       ? players.find((p) => p.session_token_hash === tokenHash) ?? null
@@ -281,7 +406,7 @@ export async function GET(
 
     let canReconnectDiscord = false;
     if (!me) {
-      const authUser = await getCurrentUser().catch(() => null);
+      const authUser = await getCurrentUserLight().catch(() => null);
       canReconnectDiscord = Boolean(
         authUser?.id && players.some((p) => p.user_id === authUser.id)
       );
@@ -307,33 +432,40 @@ export async function GET(
         ? { ...settings.playerLastSeen }
         : {};
 
-    const prevMySeen = me ? Number(lastSeenMap[me.id] ?? 0) : nowMs;
-    if (me) {
+    const getPlayerLastSeenMs = (p: DbPlayerRow): number => {
+      const rpLastSeenMs = p.last_seen_at ? Date.parse(p.last_seen_at) : 0;
+      const legacyMs = Number(lastSeenMap[p.id] ?? 0);
+      return Math.max(
+        Number.isFinite(rpLastSeenMs) ? rpLastSeenMs : 0,
+        Number.isFinite(legacyMs) ? legacyMs : 0
+      );
+    };
+
+    const prevMySeen = me ? getPlayerLastSeenMs(me) : nowMs;
+    if (me && !hasLastSeenCol) {
       lastSeenMap[me.id] = nowMs;
     }
 
     let activeTurnPlayerId = room.active_turn_player_id;
     let turnStartedAt = room.turn_started_at;
     let stateVersion = room.state_version;
-    let timeoutSystemMsg: {
-      id: string;
-      sender_player_id: string;
-      kind: "system";
-      body: string;
-      votes: Record<string, string>;
-      created_at: string;
-    } | null = null;
+    let timeoutSystemMsg: DbMessageRow | null = null;
 
     // Server-authoritative turn timer auto-advance (e.g., 120s / 150s)
     if (isTurnExpired && settings.gameMode === "pokajan" && settings.pokajan) {
       const pkStep = advancePokajanOnTimeout(settings.pokajan);
       if (pkStep) {
         const newTurnStartedIso = new Date(nowMs).toISOString();
-        const nextSettings: RoomSettings = {
-          ...settings,
-          pokajan: pkStep.nextStored,
-          playerLastSeen: lastSeenMap,
-        };
+        const nextSettings: RoomSettings = hasLastSeenCol
+          ? {
+              ...settings,
+              pokajan: pkStep.nextStored,
+            }
+          : {
+              ...settings,
+              pokajan: pkStep.nextStored,
+              playerLastSeen: lastSeenMap,
+            };
         const nextStatus = pkStep.finished ? "FINISHED" : "PLAYING";
         const updatedRows = (await sql`
           UPDATE rooms
@@ -396,21 +528,31 @@ export async function GET(
           players.find((p) => p.id === activeTurnPlayerId)?.nickname ??
           "Pemain aktif";
         const newTurnStartedIso = new Date(nowMs).toISOString();
-        const nextSettings: RoomSettings = {
-          ...settings,
-          playerLastSeen: lastSeenMap,
-        };
-        const updatedRows = (await sql`
-          UPDATE rooms
-          SET active_turn_player_id = ${nextPlayer.id},
-              turn_started_at = NOW(),
-              settings = ${JSON.stringify(nextSettings)}::jsonb,
-              state_version = state_version + 1,
-              updated_at = NOW()
-          WHERE code = ${code}
-            AND state_version = ${room.state_version}
-          RETURNING state_version
-        `) as Array<{ state_version: number }>;
+        const updatedRows = hasLastSeenCol
+          ? ((await sql`
+              UPDATE rooms
+              SET active_turn_player_id = ${nextPlayer.id},
+                  turn_started_at = NOW(),
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+                AND state_version = ${room.state_version}
+              RETURNING state_version
+            `) as Array<{ state_version: number }>)
+          : ((await sql`
+              UPDATE rooms
+              SET active_turn_player_id = ${nextPlayer.id},
+                  turn_started_at = NOW(),
+                  settings = ${JSON.stringify({
+                    ...settings,
+                    playerLastSeen: lastSeenMap,
+                  })}::jsonb,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+                AND state_version = ${room.state_version}
+              RETURNING state_version
+            `) as Array<{ state_version: number }>);
 
         if (updatedRows.length > 0) {
           activeTurnPlayerId = nextPlayer.id;
@@ -418,37 +560,93 @@ export async function GET(
           stateVersion = updatedRows[0].state_version;
           const msgId = `msg_${crypto.randomUUID()}`;
           const msgBody = `Waktu giliran ${timedOutName} habis. Giliran lanjut ke ${nextPlayer.nickname}.`;
-          await sql`
-            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
-            VALUES (${msgId}, ${code}, ${activeTurnPlayerId}, 'system', ${msgBody})
-          `;
+          let insertedCreatedAt = newTurnStartedIso;
+          let insertedSyncAt: string | null = null;
+          if (hasMessageUpdatedAtCol) {
+            try {
+              const ins = (await sql`
+                INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+                VALUES (${msgId}, ${code}, ${activeTurnPlayerId}, 'system', ${msgBody})
+                RETURNING created_at,
+                          to_char(COALESCE(updated_at, created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sync_at
+              `) as Array<{ created_at: string; sync_at: string | null }>;
+              if (ins[0]?.created_at) insertedCreatedAt = ins[0].created_at;
+              insertedSyncAt = ins[0]?.sync_at ?? null;
+            } catch (insErr) {
+              if (isPgUndefinedColumn(insErr)) {
+                hasMessageUpdatedAtCol = false;
+                await sql`
+                  INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+                  VALUES (${msgId}, ${code}, ${activeTurnPlayerId}, 'system', ${msgBody})
+                `;
+              } else {
+                throw insErr;
+              }
+            }
+          } else {
+            await sql`
+              INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
+              VALUES (${msgId}, ${code}, ${activeTurnPlayerId}, 'system', ${msgBody})
+            `;
+          }
           timeoutSystemMsg = {
             id: msgId,
             sender_player_id: activeTurnPlayerId,
             kind: "system",
             body: msgBody,
             votes: {},
-            created_at: newTurnStartedIso,
+            created_at: insertedCreatedAt,
+            sync_at: insertedSyncAt,
           };
         }
       }
     } else if (me && nowMs - prevMySeen >= HEARTBEAT_WRITE_INTERVAL_MS) {
-      // Atomic jsonb_set presence update: never overwrites playingStartedAt or playerIpHashes
-      await sql`
-        UPDATE rooms
-        SET settings = jsonb_set(
-          jsonb_set(
-            COALESCE(settings, '{}'::jsonb),
-            '{playerLastSeen}',
-            COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+      if (hasLastSeenCol) {
+        try {
+          await sql`
+            UPDATE room_players
+            SET last_seen_at = NOW()
+            WHERE id = ${me.id}
+          `;
+        } catch (hbErr) {
+          if (isPgUndefinedColumn(hbErr)) {
+            await sql`
+              UPDATE rooms
+              SET settings = jsonb_set(
+                jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{playerLastSeen}',
+                  COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+                  true
+                ),
+                ARRAY['playerLastSeen', ${me.id}],
+                to_jsonb(${nowMs}::bigint),
+                true
+              )
+              WHERE code = ${code}
+            `;
+          } else {
+            throw hbErr;
+          }
+        }
+      } else {
+        // Legacy fallback when room_players.last_seen_at is not migrated yet
+        await sql`
+          UPDATE rooms
+          SET settings = jsonb_set(
+            jsonb_set(
+              COALESCE(settings, '{}'::jsonb),
+              '{playerLastSeen}',
+              COALESCE(settings->'playerLastSeen', '{}'::jsonb),
+              true
+            ),
+            ARRAY['playerLastSeen', ${me.id}],
+            to_jsonb(${nowMs}::bigint),
             true
-          ),
-          ARRAY['playerLastSeen', ${me.id}],
-          to_jsonb(${nowMs}::bigint),
-          true
-        )
-        WHERE code = ${code}
-      `;
+          )
+          WHERE code = ${code}
+        `;
+      }
     }
 
     // Server-side anti-cheat guard:
@@ -526,7 +724,7 @@ export async function GET(
         /^#[0-9a-fA-F]{6}$/.test(p.accent_color)
           ? p.accent_color
           : "#41DFB3";
-      const lastSeenMs = Number(lastSeenMap[p.id] ?? 0);
+      const lastSeenMs = isMe ? nowMs : getPlayerLastSeenMs(p);
       const isOnline =
         isMe || (lastSeenMs > 0 && nowMs - lastSeenMs <= ONLINE_WINDOW_MS);
 
@@ -577,6 +775,18 @@ export async function GET(
     const allMessages = timeoutSystemMsg
       ? [...messages, timeoutSystemMsg]
       : messages;
+
+    let lastMessageSyncAt: string | null =
+      hasMessageUpdatedAtCol && messagesMode === "delta" ? validAfterIso : null;
+    if (hasMessageUpdatedAtCol && room.status === "PLAYING") {
+      for (const m of allMessages) {
+        if (m.sync_at && (!lastMessageSyncAt || m.sync_at > lastMessageSyncAt)) {
+          lastMessageSyncAt = m.sync_at;
+        }
+      }
+    } else if (room.status !== "PLAYING") {
+      lastMessageSyncAt = null;
+    }
 
     const normalizedCustomPack = normalizeAllowedCharacterIds(
       settings.allowedCharacterIds
@@ -681,6 +891,8 @@ export async function GET(
         },
       },
       players: sanitizedPlayers,
+      messagesMode,
+      lastMessageSyncAt,
       messages: allMessages.map((m) => ({
         id: m.id,
         senderPlayerId: m.sender_player_id,

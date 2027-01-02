@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserLight } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import {
   extractClientIpHash,
@@ -10,6 +10,17 @@ import {
 } from "@/lib/room-helpers";
 
 const VALID_SIGILS = new Set(["torii", "tsuki", "koe", "wara"]);
+
+function isPgUndefinedColumn(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  if (code === "42703") return true;
+  const cause = "cause" in err ? (err as { cause?: unknown }).cause : null;
+  if (cause && typeof cause === "object" && "code" in cause) {
+    return String((cause as { code?: unknown }).code ?? "") === "42703";
+  }
+  return false;
+}
 
 export async function POST(request: NextRequest) {
   const sql = getSql();
@@ -22,7 +33,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const [user, body] = await Promise.all([
-      getCurrentUser(),
+      getCurrentUserLight(),
       request.json().catch(() => ({})) as Promise<{
         nickname?: string;
         sigilId?: string;
@@ -77,29 +88,41 @@ export async function POST(request: NextRequest) {
         : Promise.resolve(),
     ]);
 
+    const insertHostPlayer = async (uid: string | null) => {
+      try {
+        await sql`
+          INSERT INTO room_players (
+            id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready, last_seen_at
+          )
+          VALUES (
+            ${playerId}, ${code}, ${uid}, ${nickname}, ${sigilId}, ${tokenHash}, 3, true, NOW()
+          )
+        `;
+      } catch (colErr) {
+        if (isPgUndefinedColumn(colErr)) {
+          await sql`
+            INSERT INTO room_players (
+              id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
+            )
+            VALUES (
+              ${playerId}, ${code}, ${uid}, ${nickname}, ${sigilId}, ${tokenHash}, 3, true
+            )
+          `;
+        } else {
+          throw colErr;
+        }
+      }
+    };
+
     try {
-      await sql`
-        INSERT INTO room_players (
-          id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
-        )
-        VALUES (
-          ${playerId}, ${code}, ${user?.id ?? null}, ${nickname}, ${sigilId}, ${tokenHash}, 3, true
-        )
-      `;
+      await insertHostPlayer(user?.id ?? null);
     } catch (playerErr) {
       const pgCode =
         playerErr && typeof playerErr === "object" && "code" in playerErr
           ? String((playerErr as { code?: unknown }).code ?? "")
           : "";
       if (pgCode === "23503" && user?.id) {
-        await sql`
-          INSERT INTO room_players (
-            id, room_code, user_id, nickname, sigil_id, session_token_hash, lives_remaining, is_ready
-          )
-          VALUES (
-            ${playerId}, ${code}, ${null}, ${nickname}, ${sigilId}, ${tokenHash}, 3, true
-          )
-        `;
+        await insertHostPlayer(null);
       } else {
         throw playerErr;
       }
