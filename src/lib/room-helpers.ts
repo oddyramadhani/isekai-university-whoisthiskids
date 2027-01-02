@@ -518,3 +518,36 @@ export function findTabooViolation(
   }
   return null;
 }
+
+/**
+ * Pure turn-advance predicate evaluated against post-merge atomic `votes` returned by Postgres.
+ */
+export function computeVoteTurnAdvance(params: {
+  rhythmMode: "turn-based" | "free-flow";
+  gameMode?: string;
+  totalPlayers: number;
+  messageSenderId: string;
+  activeTurnPlayerId: string | null;
+  votes: Record<string, string> | null | undefined;
+}): boolean {
+  const otherPlayersCount =
+    params.gameMode === "reverse" ? 1 : Math.max(1, params.totalPlayers - 1);
+  const voteCount = params.votes ? Object.keys(params.votes).length : 0;
+  return (
+    params.rhythmMode === "turn-based" &&
+    params.messageSenderId === params.activeTurnPlayerId &&
+    voteCount >= otherPlayersCount
+  );
+}
+
+/**
+ * Mirrors Postgres `jsonb_set(COALESCE(votes, '{}'::jsonb), ARRAY[voterId], to_jsonb(vote::text), true)`
+ * for isolated concurrency/unit checks.
+ */
+export function mergeAtomicVote(
+  existingVotes: Record<string, string> | null | undefined,
+  voterId: string,
+  vote: string
+): Record<string, string> {
+  return { ...(existingVotes ?? {}), [voterId]: vote };
+}

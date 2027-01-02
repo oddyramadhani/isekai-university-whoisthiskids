@@ -213,3 +213,50 @@ test("convertPokajanPlayerToBot replaces departed human and advances turn to rem
     assert.equal(converted?.nextActiveTurnPlayerId, "p2");
   }
 });
+
+test("buildSanitizedPokajanDTO supports hydrated input, caps discards to 8, and skips tenpai when hand > 7 or finished", () => {
+  const manyDiscards: PokajanCard[] = Array.from({ length: 11 }, (_, i) =>
+    makeCard({ uid: `disc_${i}`, characterId: `d_${i}`, series: "S0" })
+  );
+  const eightCardHand: PokajanCard[] = Array.from({ length: 8 }, (_, i) =>
+    makeCard({ uid: `h_${i}`, characterId: `c_${i % 4}`, series: `S${i % 4}` })
+  );
+  const hydrated: PokajanRoomState = {
+    presetId: "gacha",
+    seriesList: ["S0", "S1", "S2", "S3"],
+    bonusCharacter: { id: "none", name: "Bonus", series: "S0", kanjiMark: "星" },
+    deck: [makeCard({ uid: "dk1", characterId: "c_0", series: "S0" })],
+    seats: [
+      {
+        seatId: "p1",
+        nickname: "Oddy",
+        isBot: false,
+        coins: 1000,
+        hand: eightCardHand,
+        discards: manyDiscards,
+      },
+      { seatId: "bot_1", nickname: "Bot 1", isBot: true, coins: 1000, hand: [], discards: [] },
+      { seatId: "bot_2", nickname: "Bot 2", isBot: true, coins: 1000, hand: [], discards: [] },
+      { seatId: "bot_3", nickname: "Bot 3", isBot: true, coins: 1000, hand: [], discards: [] },
+    ],
+    activeSeatIndex: 0,
+    turnPhase: "WAIT_DISCARD",
+    lastDiscard: null,
+    ronEligibleSeatIds: [],
+    lastCallBanner: null,
+  };
+
+  const dtoHydrated = buildSanitizedPokajanDTO(hydrated, "p1", false);
+  const dtoCompact = buildSanitizedPokajanDTO(compactPokajanState(hydrated), "p1", false);
+  assert.deepEqual(dtoHydrated, dtoCompact);
+  assert.equal(dtoHydrated?.seats[0].discardCount, 11);
+  assert.equal(dtoHydrated?.seats[0].discards.length, 8);
+  assert.equal(dtoHydrated?.seats[0].discards[0].uid, "disc_3");
+  assert.equal(dtoHydrated?.myTenpai, null);
+
+  // Even with a 7-card hand, isFinished=true skips tenpai computation
+  hydrated.seats[0].hand = eightCardHand.slice(0, 7);
+  const dtoFinished = buildSanitizedPokajanDTO(hydrated, "p1", true);
+  assert.equal(dtoFinished?.myTenpai, null);
+  assert.equal(dtoFinished?.canRon, false);
+});

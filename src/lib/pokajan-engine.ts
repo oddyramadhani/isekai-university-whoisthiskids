@@ -267,185 +267,60 @@ export function buildPokajanDeck(
   };
 }
 
-function scoreCandidateSet(
-  cards: PokajanCard[],
-  yakuName: string,
-  baseScore: number,
-  bonusCharacterId: string
-): PokajanYakuResult {
-  const firstColor = cards[0]?.color;
-  const monoColor = Boolean(
-    firstColor && cards.every((c) => c.color === firstColor)
-  );
-  const bonusCount = cards.filter(
-    (c) => c.characterId === bonusCharacterId
-  ).length;
-  const totalScore =
-    baseScore * (monoColor ? 2 : 1) + bonusCount * 100;
-  return {
-    matched: true,
-    yakuName,
-    yakuCardUids: cards.map((c) => c.uid),
-    baseScore,
-    monoColor,
-    bonusCount,
-    totalScore,
-  };
+function colorBitOf(color: PokajanCardColor): number {
+  return color === "gold" ? 1 : color === "mint" ? 2 : 4;
 }
 
-function combinations<T>(items: T[], k: number, maxResults = 256): T[][] {
-  const out: T[][] = [];
-  if (k <= 0 || k > items.length) return out;
-  const current: T[] = [];
-  const walk = (start: number) => {
-    if (out.length >= maxResults) return;
-    if (current.length === k) {
-      out.push([...current]);
-      return;
+interface SubsetMeta {
+  mask: number;
+  colorMask: number;
+  bonusCount: number;
+  indices: number[];
+}
+
+/**
+ * Fast boolean check equivalent to evaluatePokajanHand(hand, anyBonus).matched
+ * for standard 7- or 8-card Pokajan hands (zero subset enumeration or sorting).
+ */
+export function hasPokajanYaku(hand: PokajanCard[]): boolean {
+  if (hand.length < 3) return false;
+  const charCounts = new Map<string, number>();
+  const seriesCounts = new Map<string, number>();
+  const seriesChars = new Map<string, Set<string>>();
+
+  for (let i = 0; i < hand.length; i++) {
+    const c = hand[i];
+    const nextChar = (charCounts.get(c.characterId) ?? 0) + 1;
+    if (nextChar >= 3) return true;
+    charCounts.set(c.characterId, nextChar);
+
+    const nextSeries = (seriesCounts.get(c.series) ?? 0) + 1;
+    if (nextSeries >= 7) return true;
+    seriesCounts.set(c.series, nextSeries);
+
+    let chars = seriesChars.get(c.series);
+    if (!chars) {
+      chars = new Set<string>();
+      seriesChars.set(c.series, chars);
     }
-    const need = k - current.length;
-    for (let i = start; i <= items.length - need; i++) {
-      current.push(items[i]);
-      walk(i + 1);
-      current.pop();
-      if (out.length >= maxResults) return;
-    }
-  };
-  walk(0);
-  return out;
+    chars.add(c.characterId);
+    if (chars.size >= 3) return true;
+  }
+
+  return false;
 }
 
 /**
  * Evaluates a Pokajan hand (7 or 8 cards) and returns the highest-scoring valid Yaku.
- * Searches all valid subsets so Mono-Color x2, Bonus Card (+100), and disjoint combos
- * are always scored optimally regardless of card order in hand.
+ * Uses integer bitmasks for disjointness/distinct-character checks and tracks only the
+ * winning candidate (no intermediate candidate array or full sort).
  */
 export function evaluatePokajanHand(
   hand: PokajanCard[],
   bonusCharacterId: string
 ): PokajanYakuResult {
-  const candidates: PokajanYakuResult[] = [];
-
-  // 1. Group by series
-  const bySeries = new Map<string, PokajanCard[]>();
-  for (const c of hand) {
-    const arr = bySeries.get(c.series) ?? [];
-    arr.push(c);
-    bySeries.set(c.series, arr);
-  }
-
-  // Grand Series (7 cards from the same series)
-  for (const [seriesName, list] of bySeries.entries()) {
-    if (list.length >= 7) {
-      for (const seven of combinations(list, 7, 32)) {
-        candidates.push(
-          scoreCandidateSet(
-            seven,
-            `Grand Series: ${seriesName}`,
-            500,
-            bonusCharacterId
-          )
-        );
-      }
-    }
-  }
-
-  // Unique-character series sets (4-member = 200, 3-member = 120) across all color/copy combinations
-  const quadSets: PokajanCard[][] = [];
-  const threeSets: PokajanCard[][] = [];
-  for (const [seriesName, list] of bySeries.entries()) {
-    if (list.length >= 4) {
-      for (const quad of combinations(list, 4, 128)) {
-        const distinctChars = new Set(quad.map((c) => c.characterId));
-        if (distinctChars.size === 4) {
-          quadSets.push(quad);
-          candidates.push(
-            scoreCandidateSet(
-              quad,
-              `Set Series: ${seriesName}`,
-              200,
-              bonusCharacterId
-            )
-          );
-        }
-      }
-    }
-    if (list.length >= 3) {
-      for (const trio of combinations(list, 3, 128)) {
-        const distinctChars = new Set(trio.map((c) => c.characterId));
-        if (distinctChars.size === 3) {
-          threeSets.push(trio);
-          candidates.push(
-            scoreCandidateSet(
-              trio,
-              `Trio Series: ${seriesName}`,
-              120,
-              bonusCharacterId
-            )
-          );
-        }
-      }
-    }
-  }
-
-  // 2. Group by exact characterId for Triple Oshi (3 identical characters)
-  const byChar = new Map<string, PokajanCard[]>();
-  for (const c of hand) {
-    const arr = byChar.get(c.characterId) ?? [];
-    arr.push(c);
-    byChar.set(c.characterId, arr);
-  }
-  const tripleSets: PokajanCard[][] = [];
-  for (const list of byChar.values()) {
-    if (list.length >= 3) {
-      for (const triple of combinations(list, 3, 32)) {
-        tripleSets.push(triple);
-        candidates.push(
-          scoreCandidateSet(
-            triple,
-            `Triple Oshi: ${triple[0].name}`,
-            150,
-            bonusCharacterId
-          )
-        );
-      }
-    }
-  }
-
-  // 3. Grand Combo (4-member Set Series + disjoint 3-card Trio/Triple = 500 pt) & Duo Set (350 pt)
-  const allTrios = [...tripleSets, ...threeSets];
-  for (const quad of quadSets) {
-    const usedQ = new Set(quad.map((c) => c.uid));
-    for (const trio of allTrios) {
-      if (trio.every((c) => !usedQ.has(c.uid))) {
-        candidates.push(
-          scoreCandidateSet(
-            [...quad, ...trio],
-            "Grand Series Combo",
-            500,
-            bonusCharacterId
-          )
-        );
-      }
-    }
-  }
-  for (let i = 0; i < allTrios.length; i++) {
-    const usedA = new Set(allTrios[i].map((c) => c.uid));
-    for (let j = i + 1; j < allTrios.length; j++) {
-      if (allTrios[j].every((c) => !usedA.has(c.uid))) {
-        candidates.push(
-          scoreCandidateSet(
-            [...allTrios[i], ...allTrios[j]],
-            "Duo Set Combo",
-            350,
-            bonusCharacterId
-          )
-        );
-      }
-    }
-  }
-
-  if (candidates.length === 0) {
+  const n = hand.length;
+  if (n < 3) {
     return {
       matched: false,
       yakuName: "",
@@ -457,13 +332,302 @@ export function evaluatePokajanHand(
     };
   }
 
-  candidates.sort(
-    (a, b) =>
-      b.totalScore - a.totalScore ||
-      b.baseScore - a.baseScore ||
-      b.yakuCardUids.length - a.yakuCardUids.length
-  );
-  return candidates[0];
+  const colorBits = new Array<number>(n);
+  const bonusFlags = new Array<number>(n);
+  const charBits = new Array<number>(n);
+  const charCodeById = new Map<string, number>();
+  const bySeries = new Map<string, number[]>();
+  const byChar = new Map<string, number[]>();
+  let nextCharCode = 0;
+
+  for (let i = 0; i < n; i++) {
+    const c = hand[i];
+    colorBits[i] = colorBitOf(c.color);
+    bonusFlags[i] = c.characterId === bonusCharacterId ? 1 : 0;
+    let code = charCodeById.get(c.characterId);
+    if (code === undefined) {
+      code = nextCharCode++;
+      charCodeById.set(c.characterId, code);
+    }
+    charBits[i] = 1 << code;
+
+    let sList = bySeries.get(c.series);
+    if (!sList) {
+      sList = [];
+      bySeries.set(c.series, sList);
+    }
+    sList.push(i);
+
+    let cList = byChar.get(c.characterId);
+    if (!cList) {
+      cList = [];
+      byChar.set(c.characterId, cList);
+    }
+    cList.push(i);
+  }
+
+  let bestMatched = false;
+  let bestName = "";
+  let bestBase = 0;
+  let bestMono = false;
+  let bestBonus = 0;
+  let bestTotal = 0;
+  let bestIndices: number[] = [];
+
+  const considerCandidate = (
+    yakuName: string,
+    baseScore: number,
+    colorMask: number,
+    bonusCount: number,
+    indicesA: number[],
+    lenA: number,
+    indicesB?: number[],
+    lenB = 0
+  ) => {
+    const monoColor = (colorMask & (colorMask - 1)) === 0;
+    const totalScore = baseScore * (monoColor ? 2 : 1) + bonusCount * 100;
+    const candLen = lenA + lenB;
+    if (
+      !bestMatched ||
+      totalScore > bestTotal ||
+      (totalScore === bestTotal &&
+        (baseScore > bestBase ||
+          (baseScore === bestBase && candLen > bestIndices.length)))
+    ) {
+      bestMatched = true;
+      bestName = yakuName;
+      bestBase = baseScore;
+      bestMono = monoColor;
+      bestBonus = bonusCount;
+      bestTotal = totalScore;
+      if (indicesB) {
+        bestIndices = [...indicesA, ...indicesB];
+      } else {
+        bestIndices = indicesA.slice(0, lenA);
+      }
+    }
+  };
+
+  const buf: number[] = [];
+  const walkCombinations = (
+    items: number[],
+    k: number,
+    maxRawResults: number,
+    requireDistinctChar: boolean,
+    onSubset: (
+      cardMask: number,
+      colorMask: number,
+      bonusCount: number,
+      subsetLen: number
+    ) => void
+  ) => {
+    if (k <= 0 || k > items.length) return;
+    if (requireDistinctChar) {
+      let prunedRawCount = 0;
+      const walkDistinct = (
+        start: number,
+        depth: number,
+        cardMask: number,
+        colorMask: number,
+        bonusCount: number,
+        usedCharMask: number
+      ) => {
+        if (prunedRawCount >= maxRawResults) return;
+        if (depth === k) {
+          prunedRawCount++;
+          onSubset(cardMask, colorMask, bonusCount, k);
+          return;
+        }
+        const need = k - depth;
+        const limit = items.length - need;
+        for (let i = start; i <= limit; i++) {
+          const idx = items[i];
+          const cBit = charBits[idx];
+          if ((usedCharMask & cBit) !== 0) continue;
+          buf[depth] = idx;
+          walkDistinct(
+            i + 1,
+            depth + 1,
+            cardMask | (1 << idx),
+            colorMask | colorBits[idx],
+            bonusCount + bonusFlags[idx],
+            usedCharMask | cBit
+          );
+          if (prunedRawCount >= maxRawResults) return;
+        }
+      };
+      walkDistinct(0, 0, 0, 0, 0, 0);
+      return;
+    }
+
+    let rawCount = 0;
+    const walk = (
+      start: number,
+      depth: number,
+      cardMask: number,
+      colorMask: number,
+      bonusCount: number
+    ) => {
+      if (rawCount >= maxRawResults) return;
+      if (depth === k) {
+        rawCount++;
+        onSubset(cardMask, colorMask, bonusCount, k);
+        return;
+      }
+      const need = k - depth;
+      const limit = items.length - need;
+      for (let i = start; i <= limit; i++) {
+        const idx = items[i];
+        buf[depth] = idx;
+        walk(
+          i + 1,
+          depth + 1,
+          cardMask | (1 << idx),
+          colorMask | colorBits[idx],
+          bonusCount + bonusFlags[idx]
+        );
+        if (rawCount >= maxRawResults) return;
+      }
+    };
+    walk(0, 0, 0, 0, 0);
+  };
+
+  // 1. Series-based Yaku (early-skip groups with < 3 cards)
+  const quadSets: SubsetMeta[] = [];
+  const threeSets: SubsetMeta[] = [];
+  for (const [seriesName, list] of bySeries.entries()) {
+    if (list.length < 3) continue;
+    if (list.length >= 7) {
+      const label = `Grand Series: ${seriesName}`;
+      walkCombinations(list, 7, 32, false, (_, colorMask, bonusCount, len) => {
+        considerCandidate(label, 500, colorMask, bonusCount, buf, len);
+      });
+    }
+    if (list.length >= 4) {
+      const label = `Set Series: ${seriesName}`;
+      walkCombinations(
+        list,
+        4,
+        128,
+        true,
+        (cardMask, colorMask, bonusCount, len) => {
+          quadSets.push({
+            mask: cardMask,
+            colorMask,
+            bonusCount,
+            indices: buf.slice(0, len),
+          });
+          considerCandidate(label, 200, colorMask, bonusCount, buf, len);
+        }
+      );
+    }
+    const trioLabel = `Trio Series: ${seriesName}`;
+    walkCombinations(
+      list,
+      3,
+      128,
+      true,
+      (cardMask, colorMask, bonusCount, len) => {
+        threeSets.push({
+          mask: cardMask,
+          colorMask,
+          bonusCount,
+          indices: buf.slice(0, len),
+        });
+        considerCandidate(trioLabel, 120, colorMask, bonusCount, buf, len);
+      }
+    );
+  }
+
+  // 2. Triple Oshi (3 identical characters, early-skip groups with < 3 cards)
+  const tripleSets: SubsetMeta[] = [];
+  for (const list of byChar.values()) {
+    if (list.length < 3) continue;
+    const label = `Triple Oshi: ${hand[list[0]].name}`;
+    walkCombinations(
+      list,
+      3,
+      32,
+      false,
+      (cardMask, colorMask, bonusCount, len) => {
+        tripleSets.push({
+          mask: cardMask,
+          colorMask,
+          bonusCount,
+          indices: buf.slice(0, len),
+        });
+        considerCandidate(label, 150, colorMask, bonusCount, buf, len);
+      }
+    );
+  }
+
+  // 3. Disjoint combos using bitmask intersection
+  const allTrios =
+    tripleSets.length > 0 && threeSets.length > 0
+      ? [...tripleSets, ...threeSets]
+      : tripleSets.length > 0
+        ? tripleSets
+        : threeSets;
+
+  for (let i = 0; i < quadSets.length; i++) {
+    const q = quadSets[i];
+    for (let j = 0; j < allTrios.length; j++) {
+      const t = allTrios[j];
+      if ((q.mask & t.mask) === 0) {
+        considerCandidate(
+          "Grand Series Combo",
+          500,
+          q.colorMask | t.colorMask,
+          q.bonusCount + t.bonusCount,
+          q.indices,
+          q.indices.length,
+          t.indices,
+          t.indices.length
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i < allTrios.length; i++) {
+    const a = allTrios[i];
+    for (let j = i + 1; j < allTrios.length; j++) {
+      const b = allTrios[j];
+      if ((a.mask & b.mask) === 0) {
+        considerCandidate(
+          "Duo Set Combo",
+          350,
+          a.colorMask | b.colorMask,
+          a.bonusCount + b.bonusCount,
+          a.indices,
+          a.indices.length,
+          b.indices,
+          b.indices.length
+        );
+      }
+    }
+  }
+
+  if (!bestMatched) {
+    return {
+      matched: false,
+      yakuName: "",
+      yakuCardUids: [],
+      baseScore: 0,
+      monoColor: false,
+      bonusCount: 0,
+      totalScore: 0,
+    };
+  }
+
+  return {
+    matched: true,
+    yakuName: bestName,
+    yakuCardUids: bestIndices.map((idx) => hand[idx].uid),
+    baseScore: bestBase,
+    monoColor: bestMono,
+    bonusCount: bestBonus,
+    totalScore: bestTotal,
+  };
 }
 
 /**
@@ -492,48 +656,83 @@ export function chooseBotDiscard(hand: PokajanCard[]): PokajanCard {
 
 /**
  * Checks whether a 7-card hand is 1 draw/Ron away from completing POKAJAN! (Tenpai)
- * or upgrading into a higher-tier combo.
+ * or upgrading into a higher-tier combo. Deduplicates probes per characterId and checks
+ * unique color variants only for qualifying characters (preserving exact mono-color x2 potentialScore).
  */
 export function findPokajanTenpaiWaits(
   hand: PokajanCard[],
   tablePool: PokajanCard[],
-  bonusCharacterId: string
+  bonusCharacterId: string,
+  baseEval?: PokajanYakuResult
 ): PokajanTenpaiInfo {
   if (hand.length === 0 || hand.length > 7) {
     return { isTenpai: false, waitingNames: [], potentialScore: 0 };
   }
-  const baseEval = evaluatePokajanHand(hand, bonusCharacterId);
-  const byChar = new Map<string, PokajanCard[]>();
-  for (const c of tablePool) {
-    const list = byChar.get(c.characterId) ?? [];
-    list.push(c);
-    byChar.set(c.characterId, list);
+  const effectiveBase =
+    baseEval ?? evaluatePokajanHand(hand, bonusCharacterId);
+
+  const uniqueVariantsByChar = new Map<
+    string,
+    { colorMask: number; samples: PokajanCard[] }
+  >();
+  for (let i = 0; i < tablePool.length; i++) {
+    const c = tablePool[i];
+    const cBit = colorBitOf(c.color);
+    let entry = uniqueVariantsByChar.get(c.characterId);
+    if (!entry) {
+      entry = { colorMask: cBit, samples: [c] };
+      uniqueVariantsByChar.set(c.characterId, entry);
+    } else if ((entry.colorMask & cBit) === 0) {
+      entry.colorMask |= cBit;
+      entry.samples.push(c);
+    }
   }
 
   const waitingNames: string[] = [];
   let potentialScore = 0;
-  for (const variants of byChar.values()) {
-    let matchedForChar = false;
-    for (const sample of variants) {
-      const probe: PokajanCard = { ...sample, uid: "__tenpai_probe__" };
-      const nextEval = evaluatePokajanHand([...hand, probe], bonusCharacterId);
-      const qualifies = !baseEval.matched
-        ? nextEval.matched
-        : nextEval.baseScore > baseEval.baseScore;
-      if (qualifies) {
-        matchedForChar = true;
-        if (nextEval.totalScore > potentialScore) {
-          potentialScore = nextEval.totalScore;
+  const probeHand = new Array<PokajanCard>(hand.length + 1);
+  for (let i = 0; i < hand.length; i++) {
+    probeHand[i] = hand[i];
+  }
+  const lastIdx = hand.length;
+
+  for (const { samples } of uniqueVariantsByChar.values()) {
+    const first = samples[0];
+    probeHand[lastIdx] = { ...first, uid: "__tenpai_probe__" };
+    const firstEval = evaluatePokajanHand(probeHand, bonusCharacterId);
+    const firstQualifies = !effectiveBase.matched
+      ? firstEval.matched
+      : firstEval.baseScore > effectiveBase.baseScore;
+
+    // When hand is not yet matched, qualification is color-independent so non-matching chars can skip remaining colors.
+    if (!effectiveBase.matched && !firstQualifies) continue;
+
+    let charMatched = firstQualifies;
+    if (firstQualifies && firstEval.totalScore > potentialScore) {
+      potentialScore = firstEval.totalScore;
+    }
+
+    for (let v = 1; v < samples.length; v++) {
+      probeHand[lastIdx] = { ...samples[v], uid: "__tenpai_probe__" };
+      const variantEval = evaluatePokajanHand(probeHand, bonusCharacterId);
+      const variantQualifies = !effectiveBase.matched
+        ? variantEval.matched
+        : variantEval.baseScore > effectiveBase.baseScore;
+      if (variantQualifies) {
+        charMatched = true;
+        if (variantEval.totalScore > potentialScore) {
+          potentialScore = variantEval.totalScore;
         }
       }
     }
-    if (matchedForChar && variants[0]) {
-      waitingNames.push(variants[0].name);
+
+    if (charMatched) {
+      waitingNames.push(first.name);
     }
   }
 
   return {
-    isTenpai: !baseEval.matched && waitingNames.length > 0,
+    isTenpai: !effectiveBase.matched && waitingNames.length > 0,
     waitingNames: waitingNames.slice(0, 6),
     potentialScore,
   };
@@ -656,7 +855,7 @@ export function hydratePokajanState(
 ): PokajanRoomState | null {
   if (!stored || typeof stored !== "object") return null;
   if (!("v" in stored) || stored.v !== 2) {
-    return stored as PokajanRoomState;
+    return structuredClone(stored as PokajanRoomState);
   }
 
   const decodeCard = (t: PokajanCardTuple): PokajanCard => {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   ensureExtraTables,
   getCharactersByIds,
@@ -20,20 +20,25 @@ import {
 } from "@/lib/draft-battle";
 import type { StoredPokajanState } from "@/lib/pokajan-engine";
 import {
+  buildSanitizedPokajanDTO,
   convertPokajanPlayerToBot,
   createInitialPokajanState,
   stepPokajanAction,
 } from "@/lib/modes/pokajan-mode";
 import {
+  buildSanitizedImpostorDTO,
   createInitialImpostorState,
   handleImpostorPlayerRemoved,
   stepImpostorAction,
   type ImpostorRoomState,
 } from "@/lib/modes/impostor-mode";
 import {
+  buildSanitizedTriviaDTO,
+  computeEffectiveTriviaStage,
   createInitialTriviaState,
   handleTriviaPlayerRemoved,
   stepTriviaAction,
+  TRIVIA_ROUND_SKIP_ALLOW_MS,
   type TriviaRoomState,
 } from "@/lib/modes/trivia-mode";
 import { applyCharacterSolveToProfileConfig } from "@/lib/progression";
@@ -41,6 +46,7 @@ import { syncTournamentRoomFinished } from "@/lib/tournament-engine";
 import {
   awardLobbyWinners,
   buildCircularAssignments,
+  computeVoteTurnAdvance,
   DEFAULT_TURN_TIMER,
   evaluateRankedReward,
   extractRecentMatches,
@@ -206,12 +212,84 @@ export async function POST(
       return playable[(idx + 1) % playable.length].id;
     };
 
-    const bumpVersion = async () => {
-      await sql`
+    const toIsoSafe = (val: unknown): string | null => {
+      if (!val) return null;
+      if (val instanceof Date) return val.toISOString();
+      if (typeof val === "string") return val;
+      return null;
+    };
+
+    const bumpVersion = async (): Promise<number | null> => {
+      const rows = (await sql`
         UPDATE rooms
         SET state_version = state_version + 1, updated_at = NOW()
         WHERE code = ${code}
-      `;
+        RETURNING state_version
+      `) as Array<{ state_version: number }>;
+      return rows[0]?.state_version ?? null;
+    };
+
+    const insertRoomMessageWithSync = async (params: {
+      id: string;
+      senderId: string;
+      kind: "question" | "guess" | "system" | "chat";
+      body: string;
+      votesJson?: string;
+    }): Promise<{
+      id: string;
+      senderPlayerId: string;
+      senderName: string;
+      kind: "question" | "guess" | "system" | "chat";
+      body: string;
+      votes: Record<string, string>;
+      createdAt: string;
+      syncAt: string | null;
+    }> => {
+      const votesParam = params.votesJson ?? "{}";
+      let createdAt = new Date().toISOString();
+      let syncAt: string | null = null;
+      try {
+        const ins = (await sql`
+          INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
+          VALUES (${params.id}, ${code}, ${params.senderId}, ${params.kind}, ${params.body}, ${votesParam}::jsonb)
+          RETURNING created_at,
+                    to_char(COALESCE(updated_at, created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sync_at
+        `) as Array<{ created_at: unknown; sync_at: string | null }>;
+        createdAt = toIsoSafe(ins[0]?.created_at) ?? createdAt;
+        syncAt = ins[0]?.sync_at ?? null;
+      } catch (err) {
+        if (isPgUndefinedColumn(err)) {
+          const ins = (await sql`
+            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
+            VALUES (${params.id}, ${code}, ${params.senderId}, ${params.kind}, ${params.body}, ${votesParam}::jsonb)
+            RETURNING created_at
+          `) as Array<{ created_at: unknown }>;
+          createdAt = toIsoSafe(ins[0]?.created_at) ?? createdAt;
+        } else {
+          throw err;
+        }
+      }
+      return {
+        id: params.id,
+        senderPlayerId: params.senderId,
+        senderName:
+          players.find((p) => p.id === params.senderId)?.nickname ?? "Sistem",
+        kind: params.kind,
+        body: params.body,
+        votes: {},
+        createdAt,
+        syncAt,
+      };
+    };
+
+    const scheduleAfter = (task: () => Promise<void>) => {
+      after(async () => {
+        try {
+          await task();
+        } catch (bgErr) {
+          console.error("[POST /api/rooms/[code]/action after]", bgErr);
+        }
+      });
     };
 
     const syncTournamentAndInvalidate = async () => {
@@ -1289,56 +1367,94 @@ export async function POST(
               rhythmMode === "turn-based"
                 ? getNextPlayableId(me.id, maxLives)
                 : null;
-            await Promise.all([
-              sql`
-                INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
-                VALUES (
-                  ${msgId},
-                  ${code},
-                  ${me.id},
-                  'system',
-                  ${`${me.nickname} menyebut Kata Terlarang "${violatedWord}" dan kehilangan giliran!`}
-                )
-              `,
+            const [createdMessage, updatedRoom] = await Promise.all([
+              insertRoomMessageWithSync({
+                id: msgId,
+                senderId: me.id,
+                kind: "system",
+                body: `${me.nickname} menyebut Kata Terlarang "${violatedWord}" dan kehilangan giliran!`,
+              }),
               nextId
-                ? sql`
+                ? (sql`
                     UPDATE rooms
                     SET active_turn_player_id = ${nextId},
                         turn_started_at = NOW(),
                         state_version = state_version + 1,
                         updated_at = NOW()
                     WHERE code = ${code}
-                  `
-                : bumpVersion(),
+                    RETURNING state_version, active_turn_player_id, turn_started_at
+                  ` as unknown as Promise<
+                    Array<{
+                      state_version: number;
+                      active_turn_player_id: string | null;
+                      turn_started_at: unknown;
+                    }>
+                  >)
+                : bumpVersion().then((sv) =>
+                    sv !== null
+                      ? [
+                          {
+                            state_version: sv,
+                            active_turn_player_id: room.active_turn_player_id,
+                            turn_started_at: null,
+                          },
+                        ]
+                      : []
+                  ),
             ]);
+            const rRow = updatedRoom[0];
             return NextResponse.json({
               ok: false,
               tabooViolation: violatedWord,
               error: `Kamu menyebut Kata Terlarang "${violatedWord}"! Giliranmu hangus.`,
+              stateVersion: rRow?.state_version ?? null,
+              activeTurnPlayerId:
+                rRow?.active_turn_player_id ??
+                (nextId ?? room.active_turn_player_id),
+              turnStartedAt: toIsoSafe(rRow?.turn_started_at),
+              serverNow: new Date().toISOString(),
+              createdMessage,
             });
           }
         }
 
         const msgId = `msg_${crypto.randomUUID()}`;
-        await Promise.all([
-          sql`
-            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
-            VALUES (${msgId}, ${code}, ${me.id}, 'question', ${text}, '{}'::jsonb)
-          `,
+        const nextActive =
+          rhythmMode === "turn-based"
+            ? (room.active_turn_player_id ?? me.id)
+            : me.id;
+        const [createdMessage, updatedRoomRows] = await Promise.all([
+          insertRoomMessageWithSync({
+            id: msgId,
+            senderId: me.id,
+            kind: "question",
+            body: text,
+          }),
           sql`
             UPDATE rooms
-            SET active_turn_player_id = ${
-              rhythmMode === "turn-based"
-                ? room.active_turn_player_id ?? me.id
-                : me.id
-            },
+            SET active_turn_player_id = ${nextActive},
                 turn_started_at = NOW(),
                 state_version = state_version + 1,
                 updated_at = NOW()
             WHERE code = ${code}
-          `,
+            RETURNING state_version, active_turn_player_id, turn_started_at
+          ` as unknown as Promise<
+            Array<{
+              state_version: number;
+              active_turn_player_id: string | null;
+              turn_started_at: unknown;
+            }>
+          >,
         ]);
-        return NextResponse.json({ ok: true });
+        const rRow = updatedRoomRows[0];
+        return NextResponse.json({
+          ok: true,
+          stateVersion: rRow?.state_version ?? null,
+          activeTurnPlayerId: rRow?.active_turn_player_id ?? nextActive,
+          turnStartedAt: toIsoSafe(rRow?.turn_started_at),
+          serverNow: new Date().toISOString(),
+          createdMessage,
+        });
       }
 
       case "vote_message": {
@@ -1354,30 +1470,6 @@ export async function POST(
             { status: 400 }
           );
         }
-
-        const msgRows = (await sql`
-          SELECT id, sender_player_id, votes
-          FROM room_messages
-          WHERE id = ${messageId} AND room_code = ${code}
-          LIMIT 1
-        `) as Array<{
-          id: string;
-          sender_player_id: string;
-          votes: Record<string, string> | null;
-        }>;
-        const msg = msgRows[0];
-        if (!msg) {
-          return NextResponse.json(
-            { error: "Pertanyaan tidak ditemukan." },
-            { status: 404 }
-          );
-        }
-        if (msg.sender_player_id === me.id) {
-          return NextResponse.json(
-            { error: "Tidak bisa menjawab pertanyaanmu sendiri." },
-            { status: 400 }
-          );
-        }
         if (
           settings.gameMode === "reverse" &&
           settings.responderPlayerId &&
@@ -1389,56 +1481,130 @@ export async function POST(
           );
         }
 
-        const nextVotes = { ...(msg.votes ?? {}), [me.id]: vote };
-        const otherPlayersCount =
-          settings.gameMode === "reverse"
-            ? 1
-            : Math.max(1, players.length - 1);
-        const allOthersVoted =
-          Object.keys(nextVotes).length >= otherPlayersCount;
+        type VoteRow = {
+          id: string;
+          sender_player_id: string;
+          body: string;
+          kind: "question" | "guess" | "system" | "chat";
+          votes: Record<string, string> | null;
+          created_at: unknown;
+          sync_at?: string | null;
+        };
+
+        let voteRows: VoteRow[];
+        try {
+          voteRows = (await sql`
+            UPDATE room_messages
+            SET votes = jsonb_set(
+                  COALESCE(votes, '{}'::jsonb),
+                  ARRAY[${me.id}],
+                  to_jsonb(${vote}::text),
+                  true
+                ),
+                updated_at = NOW()
+            WHERE id = ${messageId}
+              AND room_code = ${code}
+              AND sender_player_id <> ${me.id}
+            RETURNING id, sender_player_id, body, kind, votes, created_at,
+                      to_char(COALESCE(updated_at, created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sync_at
+          `) as VoteRow[];
+        } catch (colErr) {
+          if (isPgUndefinedColumn(colErr)) {
+            voteRows = (await sql`
+              UPDATE room_messages
+              SET votes = jsonb_set(
+                    COALESCE(votes, '{}'::jsonb),
+                    ARRAY[${me.id}],
+                    to_jsonb(${vote}::text),
+                    true
+                  )
+              WHERE id = ${messageId}
+                AND room_code = ${code}
+                AND sender_player_id <> ${me.id}
+              RETURNING id, sender_player_id, body, kind, votes, created_at
+            `) as VoteRow[];
+          } else {
+            throw colErr;
+          }
+        }
+
+        const msg = voteRows[0];
+        if (!msg) {
+          const checkRows = (await sql`
+            SELECT sender_player_id
+            FROM room_messages
+            WHERE id = ${messageId} AND room_code = ${code}
+            LIMIT 1
+          `) as Array<{ sender_player_id: string }>;
+          if (!checkRows[0]) {
+            return NextResponse.json(
+              { error: "Pertanyaan tidak ditemukan." },
+              { status: 404 }
+            );
+          }
+          return NextResponse.json(
+            { error: "Tidak bisa menjawab pertanyaanmu sendiri." },
+            { status: 400 }
+          );
+        }
+
+        const mergedVotes = msg.votes ?? {};
         const maxLives = Number(settings.maxLives ?? 3);
-        const shouldAdvanceTurn =
-          rhythmMode === "turn-based" &&
-          msg.sender_player_id === room.active_turn_player_id &&
-          allOthersVoted;
+        const shouldAdvanceTurn = computeVoteTurnAdvance({
+          rhythmMode,
+          gameMode: settings.gameMode,
+          totalPlayers: players.length,
+          messageSenderId: msg.sender_player_id,
+          activeTurnPlayerId: room.active_turn_player_id,
+          votes: mergedVotes,
+        });
         const nextTurnId = shouldAdvanceTurn
           ? getNextPlayableId(room.active_turn_player_id, maxLives)
           : null;
 
-        const updateMessageVotes = async () => {
-          try {
-            await sql`
-              UPDATE room_messages
-              SET votes = ${JSON.stringify(nextVotes)}::jsonb, updated_at = NOW()
-              WHERE id = ${msg.id}
-            `;
-          } catch (colErr) {
-            if (isPgUndefinedColumn(colErr)) {
-              await sql`
-                UPDATE room_messages
-                SET votes = ${JSON.stringify(nextVotes)}::jsonb
-                WHERE id = ${msg.id}
-              `;
-            } else {
-              throw colErr;
-            }
-          }
-        };
+        let stateVersion: number | null = null;
+        let activeTurnPlayerId: string | null = room.active_turn_player_id;
+        let turnStartedAt: string | null = null;
+        if (nextTurnId) {
+          const rRows = (await sql`
+            UPDATE rooms
+            SET active_turn_player_id = ${nextTurnId},
+                turn_started_at = NOW(),
+                state_version = state_version + 1,
+                updated_at = NOW()
+            WHERE code = ${code}
+            RETURNING state_version, active_turn_player_id, turn_started_at
+          `) as Array<{
+            state_version: number;
+            active_turn_player_id: string | null;
+            turn_started_at: unknown;
+          }>;
+          stateVersion = rRows[0]?.state_version ?? null;
+          activeTurnPlayerId = rRows[0]?.active_turn_player_id ?? nextTurnId;
+          turnStartedAt = toIsoSafe(rRows[0]?.turn_started_at);
+        } else {
+          stateVersion = await bumpVersion();
+        }
 
-        await Promise.all([
-          updateMessageVotes(),
-          nextTurnId
-            ? sql`
-                UPDATE rooms
-                SET active_turn_player_id = ${nextTurnId},
-                    turn_started_at = NOW(),
-                    state_version = state_version + 1,
-                    updated_at = NOW()
-                WHERE code = ${code}
-              `
-            : bumpVersion(),
-        ]);
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({
+          ok: true,
+          stateVersion,
+          activeTurnPlayerId,
+          turnStartedAt,
+          serverNow: new Date().toISOString(),
+          updatedMessage: {
+            id: msg.id,
+            senderPlayerId: msg.sender_player_id,
+            senderName:
+              players.find((p) => p.id === msg.sender_player_id)?.nickname ??
+              "Sistem",
+            kind: msg.kind,
+            body: msg.body,
+            votes: mergedVotes,
+            createdAt: toIsoSafe(msg.created_at) ?? new Date().toISOString(),
+            syncAt: msg.sync_at ?? null,
+          },
+        });
       }
 
       case "submit_guess": {
@@ -1609,17 +1775,6 @@ export async function POST(
               : reward.reason
                 ? ` · ${reward.reason}`
                 : "";
-          await sql`
-            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
-            VALUES (
-              ${msgId},
-              ${code},
-              ${me.id},
-              'system',
-              ${`${me.nickname} berhasil membuka segel identitasnya (Juara #${nextRank}${scoreTag})!`}
-            )
-          `;
-
           const remainingPlayable = players.filter((p) => {
             if (p.id === me.id) return false;
             if (settings.gameMode === "reverse" && p.id === settings.responderPlayerId) {
@@ -1650,101 +1805,124 @@ export async function POST(
                 roundWinnerIds
               ),
             };
-            await sql`
-              UPDATE rooms
-              SET status = 'FINISHED',
-                  settings = ${JSON.stringify(updatedSettings)}::jsonb,
-                  state_version = state_version + 1,
-                  updated_at = NOW()
-              WHERE code = ${code}
-            `;
+          }
+
+          const [createdMessage, updatedRoomRows] = await Promise.all([
+            insertRoomMessageWithSync({
+              id: msgId,
+              senderId: me.id,
+              kind: "system",
+              body: `${me.nickname} berhasil membuka segel identitasnya (Juara #${nextRank}${scoreTag})!`,
+            }),
+            shouldFinish
+              ? (sql`
+                  UPDATE rooms
+                  SET status = 'FINISHED',
+                      settings = ${JSON.stringify(updatedSettings)}::jsonb,
+                      state_version = state_version + 1,
+                      updated_at = NOW()
+                  WHERE code = ${code}
+                  RETURNING state_version, active_turn_player_id, turn_started_at
+                ` as unknown as Promise<
+                  Array<{
+                    state_version: number;
+                    active_turn_player_id: string | null;
+                    turn_started_at: unknown;
+                  }>
+                >)
+              : (sql`
+                  UPDATE rooms
+                  SET active_turn_player_id = ${remainingPlayable[0].id},
+                      settings = ${JSON.stringify(updatedSettings)}::jsonb,
+                      turn_started_at = NOW(),
+                      state_version = state_version + 1,
+                      updated_at = NOW()
+                  WHERE code = ${code}
+                  RETURNING state_version, active_turn_player_id, turn_started_at
+                ` as unknown as Promise<
+                  Array<{
+                    state_version: number;
+                    active_turn_player_id: string | null;
+                    turn_started_at: unknown;
+                  }>
+                >),
+          ]);
+
+          if (shouldFinish) {
             await syncTournamentAndInvalidate();
-          } else {
-            await sql`
-              UPDATE rooms
-              SET active_turn_player_id = ${remainingPlayable[0].id},
-                  settings = ${JSON.stringify(updatedSettings)}::jsonb,
-                  turn_started_at = NOW(),
-                  state_version = state_version + 1,
-                  updated_at = NOW()
-              WHERE code = ${code}
-            `;
           }
 
           const solveSec =
             playingStartedAtMs && Number.isFinite(playingStartedAtMs)
               ? Math.round((nowMs - playingStartedAtMs) / 1000)
               : 0;
-          await recordCharacterOutcome(secretChar.id, "solved", solveSec);
-
-          if (me.user_id) {
-            try {
-              const uRows = (await sql`
-                SELECT profile_config FROM users WHERE id = ${me.user_id} LIMIT 1
-              `) as Array<{ profile_config: Record<string, unknown> | null }>;
-              const flawless =
-                maxLives === 0 || me.lives_remaining >= maxLives;
-              const nextProgCfg = applyCharacterSolveToProfileConfig(
-                uRows[0]?.profile_config ?? undefined,
-                secretChar,
-                { flawlessWin: flawless }
-              );
-              await sql`
-                UPDATE users
-                SET profile_config = ${JSON.stringify(nextProgCfg)}::jsonb,
-                    updated_at = NOW()
-                WHERE id = ${me.user_id}
-              `;
-            } catch {
-              // Non-blocking progression write
-            }
-          }
-
-          await recordUserMatchHistory(me.user_id, {
-            roomCode: code,
-            characterName: secretChar.name,
-            characterOrigin: secretChar.origin,
-            characterImageUrl: secretChar.imageUrl,
-            rank: nextRank,
-            points: reward.points,
-            outcome: "won",
+          const flawless = maxLives === 0 || me.lives_remaining >= maxLives;
+          const capturedUserId = me.user_id;
+          scheduleAfter(async () => {
+            await Promise.allSettled([
+              recordCharacterOutcome(secretChar.id, "solved", solveSec),
+              capturedUserId
+                ? (async () => {
+                    const uRows = (await sql`
+                      SELECT profile_config FROM users WHERE id = ${capturedUserId} LIMIT 1
+                    `) as Array<{ profile_config: Record<string, unknown> | null }>;
+                    const currentCfg = uRows[0]?.profile_config ?? undefined;
+                    const nextProgCfg = applyCharacterSolveToProfileConfig(
+                      currentCfg,
+                      secretChar,
+                      { flawlessWin: flawless }
+                    );
+                    const nextMatches = prependRecentMatch(
+                      extractRecentMatches(currentCfg),
+                      {
+                        id: `m_${crypto.randomUUID().slice(0, 12)}`,
+                        roomCode: code,
+                        characterName: secretChar.name,
+                        characterOrigin: secretChar.origin,
+                        characterImageUrl: secretChar.imageUrl,
+                        rank: nextRank,
+                        points: reward.points,
+                        outcome: "won",
+                        playedAt: new Date().toISOString(),
+                      }
+                    );
+                    const mergedCfg = {
+                      ...nextProgCfg,
+                      _recentMatches: nextMatches,
+                    };
+                    await sql`
+                      UPDATE users
+                      SET profile_config = ${JSON.stringify(mergedCfg)}::jsonb,
+                          updated_at = NOW()
+                      WHERE id = ${capturedUserId}
+                    `;
+                  })()
+                : Promise.resolve(),
+            ]);
           });
 
+          const rRow = updatedRoomRows[0];
           return NextResponse.json({
             matched: true,
             finishedRank: nextRank,
             awardedPoints: reward.points,
             unrankedReason: reward.reason,
             revealedCharacter: secretChar,
+            status: shouldFinish ? "FINISHED" : "PLAYING",
+            stateVersion: rRow?.state_version ?? null,
+            activeTurnPlayerId:
+              rRow?.active_turn_player_id ??
+              (shouldFinish ? room.active_turn_player_id : remainingPlayable[0].id),
+            turnStartedAt: toIsoSafe(rRow?.turn_started_at),
+            serverNow: new Date(nowMs).toISOString(),
+            createdMessage,
           });
         }
 
         // Wrong guess
         const nextLives =
           maxLives > 0 ? Math.max(0, me.lives_remaining - 1) : me.lives_remaining;
-        await sql`
-          UPDATE room_players SET lives_remaining = ${nextLives} WHERE id = ${me.id}
-        `;
-
-        if (maxLives > 0 && nextLives === 0) {
-          await recordCharacterOutcome(secretChar.id, "wrong");
-          await recordUserMatchHistory(me.user_id, {
-            roomCode: code,
-            characterName: secretChar.name,
-            characterOrigin: secretChar.origin,
-            characterImageUrl: secretChar.imageUrl,
-            rank: null,
-            points: 0,
-            outcome: "eliminated",
-          });
-        }
-
         const msgId = `msg_${crypto.randomUUID()}`;
-        await sql`
-          INSERT INTO room_messages (id, room_code, sender_player_id, kind, body)
-          VALUES (${msgId}, ${code}, ${me.id}, 'guess', ${`Menebak: "${guessText}" (Belum tepat)`})
-        `;
-
         const stillPlayable = players.filter((p) => {
           if (settings.gameMode === "reverse" && p.id === settings.responderPlayerId) {
             return false;
@@ -1756,57 +1934,124 @@ export async function POST(
           return true;
         });
 
-        if (stillPlayable.length === 0) {
-          const reverseResponderWon =
-            settings.gameMode === "reverse" &&
-            settings.responderPlayerId &&
-            !players.some((p) => p.finished_rank === 1);
-          if (reverseResponderWon && settings.responderPlayerId) {
-            await sql`
-              UPDATE room_players SET finished_rank = 1 WHERE id = ${settings.responderPlayerId}
-            `;
-          }
-          const roundWinnerIds =
-            reverseResponderWon && settings.responderPlayerId
-              ? [settings.responderPlayerId]
-              : players.filter((p) => p.finished_rank === 1).map((p) => p.id);
-          const finSettings: RoomSettings = {
-            ...settings,
-            lobbyWins: awardLobbyWinners(settings.lobbyWins, roundWinnerIds),
-          };
-          await sql`
-            UPDATE rooms
-            SET status = 'FINISHED',
-                settings = ${JSON.stringify(finSettings)}::jsonb,
-                state_version = state_version + 1,
-                updated_at = NOW()
-            WHERE code = ${code}
-          `;
-          await syncTournamentAndInvalidate();
-        } else if (
+        const reverseResponderWon =
+          stillPlayable.length === 0 &&
+          settings.gameMode === "reverse" &&
+          settings.responderPlayerId &&
+          !players.some((p) => p.finished_rank === 1);
+        const currPlayableIdx = stillPlayable.findIndex((p) => p.id === me.id);
+        const nextTurnPlayer =
+          stillPlayable.length > 0 &&
           rhythmMode === "turn-based" &&
           room.active_turn_player_id === me.id
-        ) {
-          const currIdx = stillPlayable.findIndex((p) => p.id === me.id);
-          const nextTurnPlayer =
-            currIdx === -1
+            ? currPlayableIdx === -1
               ? stillPlayable[0]
-              : stillPlayable[(currIdx + 1) % stillPlayable.length];
-          await sql`
-            UPDATE rooms
-            SET active_turn_player_id = ${nextTurnPlayer.id},
-                turn_started_at = NOW(),
-                state_version = state_version + 1,
-                updated_at = NOW()
-            WHERE code = ${code}
-          `;
-        } else {
-          await bumpVersion();
+              : stillPlayable[(currPlayableIdx + 1) % stillPlayable.length]
+            : null;
+        const finSettings =
+          stillPlayable.length === 0
+            ? {
+                ...settings,
+                lobbyWins: awardLobbyWinners(
+                  settings.lobbyWins,
+                  reverseResponderWon && settings.responderPlayerId
+                    ? [settings.responderPlayerId]
+                    : players.filter((p) => p.finished_rank === 1).map((p) => p.id)
+                ),
+              }
+            : null;
+
+        const [, createdMessage, roomUpdateResult] = await Promise.all([
+          sql`
+            UPDATE room_players SET lives_remaining = ${nextLives} WHERE id = ${me.id}
+          `,
+          insertRoomMessageWithSync({
+            id: msgId,
+            senderId: me.id,
+            kind: "guess",
+            body: `Menebak: "${guessText}" (Belum tepat)`,
+          }),
+          stillPlayable.length === 0
+            ? (async () => {
+                if (reverseResponderWon && settings.responderPlayerId) {
+                  await sql`
+                    UPDATE room_players SET finished_rank = 1 WHERE id = ${settings.responderPlayerId}
+                  `;
+                }
+                const rows = (await sql`
+                  UPDATE rooms
+                  SET status = 'FINISHED',
+                      settings = ${JSON.stringify(finSettings)}::jsonb,
+                      state_version = state_version + 1,
+                      updated_at = NOW()
+                  WHERE code = ${code}
+                  RETURNING state_version, active_turn_player_id, turn_started_at
+                `) as Array<{
+                  state_version: number;
+                  active_turn_player_id: string | null;
+                  turn_started_at: unknown;
+                }>;
+                await syncTournamentAndInvalidate();
+                return rows;
+              })()
+            : nextTurnPlayer
+              ? (sql`
+                  UPDATE rooms
+                  SET active_turn_player_id = ${nextTurnPlayer.id},
+                      turn_started_at = NOW(),
+                      state_version = state_version + 1,
+                      updated_at = NOW()
+                  WHERE code = ${code}
+                  RETURNING state_version, active_turn_player_id, turn_started_at
+                ` as unknown as Promise<
+                  Array<{
+                    state_version: number;
+                    active_turn_player_id: string | null;
+                    turn_started_at: unknown;
+                  }>
+                >)
+              : bumpVersion().then((sv) =>
+                  sv !== null
+                    ? [
+                        {
+                          state_version: sv,
+                          active_turn_player_id: room.active_turn_player_id,
+                          turn_started_at: null,
+                        },
+                      ]
+                    : []
+                ),
+        ]);
+
+        if (maxLives > 0 && nextLives === 0) {
+          scheduleAfter(async () => {
+            await Promise.allSettled([
+              recordCharacterOutcome(secretChar.id, "wrong"),
+              recordUserMatchHistory(me.user_id, {
+                roomCode: code,
+                characterName: secretChar.name,
+                characterOrigin: secretChar.origin,
+                characterImageUrl: secretChar.imageUrl,
+                rank: null,
+                points: 0,
+                outcome: "eliminated",
+              }),
+            ]);
+          });
         }
 
+        const rRow = roomUpdateResult[0];
         return NextResponse.json({
           matched: false,
           livesRemaining: nextLives,
+          status: stillPlayable.length === 0 ? "FINISHED" : "PLAYING",
+          stateVersion: rRow?.state_version ?? null,
+          activeTurnPlayerId:
+            rRow?.active_turn_player_id ??
+            (nextTurnPlayer?.id ?? room.active_turn_player_id),
+          turnStartedAt: toIsoSafe(rRow?.turn_started_at),
+          serverNow: new Date().toISOString(),
+          createdMessage,
         });
       }
 
@@ -1831,15 +2076,27 @@ export async function POST(
           return NextResponse.json({ ok: true });
         }
 
-        await sql`
+        const rRows = (await sql`
           UPDATE rooms
           SET active_turn_player_id = ${nextPlayerId},
               turn_started_at = NOW(),
               state_version = state_version + 1,
               updated_at = NOW()
           WHERE code = ${code}
-        `;
-        return NextResponse.json({ ok: true });
+          RETURNING state_version, active_turn_player_id, turn_started_at
+        `) as Array<{
+          state_version: number;
+          active_turn_player_id: string | null;
+          turn_started_at: unknown;
+        }>;
+        const rRow = rRows[0];
+        return NextResponse.json({
+          ok: true,
+          stateVersion: rRow?.state_version ?? null,
+          activeTurnPlayerId: rRow?.active_turn_player_id ?? nextPlayerId,
+          turnStartedAt: toIsoSafe(rRow?.turn_started_at),
+          serverNow: new Date().toISOString(),
+        });
       }
 
       case "kick_player": {
@@ -2233,14 +2490,21 @@ export async function POST(
         }
         await ensureExtraTables();
         const msgId = `msg_${crypto.randomUUID()}`;
-        await Promise.all([
-          sql`
-            INSERT INTO room_messages (id, room_code, sender_player_id, kind, body, votes)
-            VALUES (${msgId}, ${code}, ${me.id}, 'chat', ${text}, '{}'::jsonb)
-          `,
+        const [createdMessage, stateVersion] = await Promise.all([
+          insertRoomMessageWithSync({
+            id: msgId,
+            senderId: me.id,
+            kind: "chat",
+            body: text,
+          }),
           bumpVersion(),
         ]);
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({
+          ok: true,
+          stateVersion,
+          serverNow: new Date().toISOString(),
+          createdMessage,
+        });
       }
 
       case "send_callout": {
@@ -2256,7 +2520,7 @@ export async function POST(
           );
         }
         const nowMs = Date.now();
-        await sql`
+        const rRows = (await sql`
           UPDATE rooms
           SET settings = jsonb_set(
                 jsonb_set(
@@ -2272,8 +2536,14 @@ export async function POST(
               state_version = state_version + 1,
               updated_at = NOW()
           WHERE code = ${code}
-        `;
-        return NextResponse.json({ ok: true });
+          RETURNING state_version
+        `) as Array<{ state_version: number }>;
+        return NextResponse.json({
+          ok: true,
+          stateVersion: rRows[0]?.state_version ?? null,
+          serverNow: new Date(nowMs).toISOString(),
+          callout: { playerId: me.id, text: callout, at: nowMs },
+        });
       }
 
       case "use_hint": {
@@ -2329,7 +2599,7 @@ export async function POST(
           safeTraits[0] ?? `${secretChar.categoryLabel} (${secretChar.mediaType})`;
         const hintText = `Ciri: ${pickedTrait}`;
 
-        await sql`
+        const rRows = (await sql`
           UPDATE rooms
           SET settings = jsonb_set(
                 jsonb_set(
@@ -2345,8 +2615,14 @@ export async function POST(
               state_version = state_version + 1,
               updated_at = NOW()
           WHERE code = ${code}
-        `;
-        return NextResponse.json({ ok: true, hint: hintText });
+          RETURNING state_version
+        `) as Array<{ state_version: number }>;
+        return NextResponse.json({
+          ok: true,
+          hint: hintText,
+          stateVersion: rRows[0]?.state_version ?? null,
+          serverNow: new Date().toISOString(),
+        });
       }
 
       case "pokajan_draw":
@@ -2378,46 +2654,29 @@ export async function POST(
           );
         }
 
-        const pkTopSeat = step.finished
-          ? step.hydrated.seats.slice().sort((a, b) => b.coins - a.coins)[0]
-          : null;
-        const nextSettings: RoomSettings = {
-          ...settings,
-          pokajan: step.nextStored,
-          ...(step.finished && pkTopSeat && !pkTopSeat.isBot
-            ? {
-                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
-                  pkTopSeat.seatId,
-                ]),
-              }
-            : {}),
-        };
+        let stateVersion: number | null = null;
+        let turnStartedAt: string | null = null;
 
         if (step.finished) {
+          const pkTopSeat = step.hydrated.seats
+            .slice()
+            .sort((a, b) => b.coins - a.coins)[0];
+          const nextSettings: RoomSettings = {
+            ...settings,
+            pokajan: step.nextStored,
+            ...(pkTopSeat && !pkTopSeat.isBot
+              ? {
+                  lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                    pkTopSeat.seatId,
+                  ]),
+                }
+              : {}),
+          };
           const rankedHumans = step.hydrated.seats
             .filter((s) => !s.isBot)
             .slice()
             .sort((a, b) => b.coins - a.coins);
-          await Promise.all([
-            ...rankedHumans.map((h, idx) => {
-              const pRow = players.find((p) => p.id === h.seatId);
-              return Promise.all([
-                sql`
-                  UPDATE room_players
-                  SET finished_rank = ${idx + 1}
-                  WHERE id = ${h.seatId}
-                `,
-                recordUserMatchHistory(pRow?.user_id ?? null, {
-                  roomCode: code,
-                  characterName: `Pokajan · ${step.hydrated.bonusCharacter.name}`,
-                  characterOrigin: `${h.coins} Koin Akhir`,
-                  characterImageUrl: step.hydrated.bonusCharacter.imageUrl,
-                  rank: idx + 1,
-                  points: 0,
-                  outcome: idx === 0 ? "won" : "eliminated",
-                }),
-              ]);
-            }),
+          const [rRows] = await Promise.all([
             sql`
               UPDATE rooms
               SET status = 'FINISHED',
@@ -2427,20 +2686,67 @@ export async function POST(
                   state_version = state_version + 1,
                   updated_at = NOW()
               WHERE code = ${code}
-            `,
+              RETURNING state_version
+            ` as unknown as Promise<Array<{ state_version: number }>>,
+            ...rankedHumans.map(
+              (h, idx) =>
+                sql`
+                  UPDATE room_players
+                  SET finished_rank = ${idx + 1}
+                  WHERE id = ${h.seatId}
+                `
+            ),
           ]);
+          stateVersion = rRows[0]?.state_version ?? null;
+          scheduleAfter(async () => {
+            await Promise.allSettled(
+              rankedHumans.map((h, idx) => {
+                const pRow = players.find((p) => p.id === h.seatId);
+                return recordUserMatchHistory(pRow?.user_id ?? null, {
+                  roomCode: code,
+                  characterName: `Pokajan · ${step.hydrated.bonusCharacter.name}`,
+                  characterOrigin: `${h.coins} Koin Akhir`,
+                  characterImageUrl: step.hydrated.bonusCharacter.imageUrl,
+                  rank: idx + 1,
+                  points: 0,
+                  outcome: idx === 0 ? "won" : "eliminated",
+                });
+              })
+            );
+          });
         } else {
-          await sql`
+          const rRows = (await sql`
             UPDATE rooms
-            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+            SET settings = jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{pokajan}',
+                  ${JSON.stringify(step.nextStored)}::jsonb,
+                  true
+                ),
                 active_turn_player_id = ${step.nextActiveTurnPlayerId},
                 turn_started_at = NOW(),
                 state_version = state_version + 1,
                 updated_at = NOW()
             WHERE code = ${code}
-          `;
+            RETURNING state_version, turn_started_at
+          `) as Array<{ state_version: number; turn_started_at: unknown }>;
+          stateVersion = rRows[0]?.state_version ?? null;
+          turnStartedAt = toIsoSafe(rRows[0]?.turn_started_at);
         }
-        return NextResponse.json({ ok: true });
+
+        return NextResponse.json({
+          ok: true,
+          status: step.finished ? "FINISHED" : "PLAYING",
+          stateVersion,
+          activeTurnPlayerId: step.finished ? null : step.nextActiveTurnPlayerId,
+          turnStartedAt: step.finished ? null : turnStartedAt,
+          serverNow: new Date().toISOString(),
+          pokajan: buildSanitizedPokajanDTO(
+            step.hydrated,
+            me.id,
+            step.finished
+          ),
+        });
       }
 
       case "impostor_clue":
@@ -2469,45 +2775,63 @@ export async function POST(
           );
         }
 
-        const impWinnerIds = step.finished
-          ? step.nextState.seats
-              .filter((s) => !s.isBot)
-              .filter((hs) => {
-                const impWon = step.nextState.winner === "IMPOSTORS";
-                const isImp = step.nextState.impostorIds.includes(hs.seatId);
-                return (impWon && isImp) || (!impWon && !isImp);
-              })
-              .map((hs) => hs.seatId)
-          : [];
-        const nextSettings: RoomSettings = {
-          ...settings,
-          impostor: step.nextState,
-          ...(impWinnerIds.length > 0
-            ? {
-                lobbyWins: awardLobbyWinners(settings.lobbyWins, impWinnerIds),
-              }
-            : {}),
-        };
-
+        let stateVersion: number | null = null;
         if (step.finished) {
           const impWon = step.nextState.winner === "IMPOSTORS";
           const humanSeats = step.nextState.seats.filter((s) => !s.isBot);
-          await Promise.all([
+          const impWinnerIds = humanSeats
+            .filter((hs) => {
+              const isImp = step.nextState.impostorIds.includes(hs.seatId);
+              return (impWon && isImp) || (!impWon && !isImp);
+            })
+            .map((hs) => hs.seatId);
+          const nextSettings: RoomSettings = {
+            ...settings,
+            impostor: step.nextState,
+            ...(impWinnerIds.length > 0
+              ? {
+                  lobbyWins: awardLobbyWinners(
+                    settings.lobbyWins,
+                    impWinnerIds
+                  ),
+                }
+              : {}),
+          };
+          const [rRows] = await Promise.all([
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  turn_started_at = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+              RETURNING state_version
+            ` as unknown as Promise<Array<{ state_version: number }>>,
             ...humanSeats.map((hs) => {
               const isImp = step.nextState.impostorIds.includes(hs.seatId);
               const didWin = (impWon && isImp) || (!impWon && !isImp);
               const rank = didWin ? 1 : 2;
-              const myCard = isImp
-                ? step.nextState.impostor
-                : step.nextState.civilian;
-              const pRow = players.find((p) => p.id === hs.seatId);
-              return Promise.all([
-                sql`
-                  UPDATE room_players
-                  SET finished_rank = ${rank}
-                  WHERE id = ${hs.seatId}
-                `,
-                recordUserMatchHistory(pRow?.user_id ?? null, {
+              return sql`
+                UPDATE room_players
+                SET finished_rank = ${rank}
+                WHERE id = ${hs.seatId}
+              `;
+            }),
+          ]);
+          stateVersion = rRows[0]?.state_version ?? null;
+          scheduleAfter(async () => {
+            await Promise.allSettled(
+              humanSeats.map((hs) => {
+                const isImp = step.nextState.impostorIds.includes(hs.seatId);
+                const didWin = (impWon && isImp) || (!impWon && !isImp);
+                const rank = didWin ? 1 : 2;
+                const myCard = isImp
+                  ? step.nextState.impostor
+                  : step.nextState.civilian;
+                const pRow = players.find((p) => p.id === hs.seatId);
+                return recordUserMatchHistory(pRow?.user_id ?? null, {
                   roomCode: code,
                   characterName: `${myCard.name} · ${isImp ? "Undercover" : "Civilian"}`,
                   characterOrigin: myCard.origin,
@@ -2515,29 +2839,38 @@ export async function POST(
                   rank,
                   points: 0,
                   outcome: didWin ? "won" : "eliminated",
-                }),
-              ]);
-            }),
-            sql`
-              UPDATE rooms
-              SET status = 'FINISHED',
-                  settings = ${JSON.stringify(nextSettings)}::jsonb,
-                  active_turn_player_id = NULL,
-                  state_version = state_version + 1,
-                  updated_at = NOW()
-              WHERE code = ${code}
-            `,
-          ]);
+                });
+              })
+            );
+          });
         } else {
-          await sql`
+          const rRows = (await sql`
             UPDATE rooms
-            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+            SET settings = jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{impostor}',
+                  ${JSON.stringify(step.nextState)}::jsonb,
+                  true
+                ),
                 state_version = state_version + 1,
                 updated_at = NOW()
             WHERE code = ${code}
-          `;
+            RETURNING state_version
+          `) as Array<{ state_version: number }>;
+          stateVersion = rRows[0]?.state_version ?? null;
         }
-        return NextResponse.json({ ok: true });
+
+        return NextResponse.json({
+          ok: true,
+          status: step.finished ? "FINISHED" : "PLAYING",
+          stateVersion,
+          serverNow: new Date().toISOString(),
+          impostor: buildSanitizedImpostorDTO(
+            step.nextState,
+            me.id,
+            step.finished
+          ),
+        });
       }
 
       case "trivia_guess":
@@ -2567,49 +2900,57 @@ export async function POST(
           );
         }
 
-        const triviaRankedWinners = step.finished
-          ? step.nextState.scores
-              .slice()
-              .sort(
-                (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
-              )
-          : [];
-        const nextSettings: RoomSettings = {
-          ...settings,
-          trivia: step.nextState,
-          ...(triviaRankedWinners[0]
-            ? {
-                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
-                  triviaRankedWinners[0].playerId,
-                ]),
-              }
-            : {}),
-        };
-
-        if (step.solvedCharacter) {
-          recordCharacterOutcome(step.solvedCharacter.id, "solved", 15).catch(
-            () => {}
-          );
-        }
-
+        const nowMs = Date.now();
+        let rawStateVersion: number | null = null;
         if (step.finished) {
           const ranked = step.nextState.scores
             .slice()
             .sort(
               (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
             );
+          const nextSettings: RoomSettings = {
+            ...settings,
+            trivia: step.nextState,
+            ...(ranked[0]
+              ? {
+                  lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                    ranked[0].playerId,
+                  ]),
+                }
+              : {}),
+          };
           const lastQ =
             step.nextState.questions[step.nextState.questions.length - 1];
-          await Promise.all([
-            ...ranked.map((sc, idx) => {
-              const pRow = players.find((p) => p.id === sc.playerId);
-              return Promise.all([
+          const [rRows] = await Promise.all([
+            sql`
+              UPDATE rooms
+              SET status = 'FINISHED',
+                  settings = ${JSON.stringify(nextSettings)}::jsonb,
+                  active_turn_player_id = NULL,
+                  turn_started_at = NULL,
+                  state_version = state_version + 1,
+                  updated_at = NOW()
+              WHERE code = ${code}
+              RETURNING state_version
+            ` as unknown as Promise<Array<{ state_version: number }>>,
+            ...ranked.map(
+              (sc, idx) =>
                 sql`
                   UPDATE room_players
                   SET finished_rank = ${idx + 1}
                   WHERE id = ${sc.playerId}
-                `,
-                recordUserMatchHistory(pRow?.user_id ?? null, {
+                `
+            ),
+          ]);
+          rawStateVersion = rRows[0]?.state_version ?? null;
+          scheduleAfter(async () => {
+            await Promise.allSettled([
+              step.solvedCharacter
+                ? recordCharacterOutcome(step.solvedCharacter.id, "solved", 15)
+                : Promise.resolve(),
+              ...ranked.map((sc, idx) => {
+                const pRow = players.find((p) => p.id === sc.playerId);
+                return recordUserMatchHistory(pRow?.user_id ?? null, {
                   roomCode: code,
                   characterName: `Speed Trivia · ${sc.score} Skor`,
                   characterOrigin: `${sc.solvedCount}/${step.nextState.totalQuestions} Terjawab`,
@@ -2617,32 +2958,54 @@ export async function POST(
                   rank: idx + 1,
                   points: 0,
                   outcome: idx === 0 ? "won" : "eliminated",
-                }),
-              ]);
-            }),
-            sql`
-              UPDATE rooms
-              SET status = 'FINISHED',
-                  settings = ${JSON.stringify(nextSettings)}::jsonb,
-                  active_turn_player_id = NULL,
-                  state_version = state_version + 1,
-                  updated_at = NOW()
-              WHERE code = ${code}
-            `,
-          ]);
+                });
+              }),
+            ]);
+          });
         } else {
-          await sql`
+          const rRows = (await sql`
             UPDATE rooms
-            SET settings = ${JSON.stringify(nextSettings)}::jsonb,
+            SET settings = jsonb_set(
+                  COALESCE(settings, '{}'::jsonb),
+                  '{trivia}',
+                  ${JSON.stringify(step.nextState)}::jsonb,
+                  true
+                ),
                 state_version = state_version + 1,
                 updated_at = NOW()
             WHERE code = ${code}
-          `;
+            RETURNING state_version
+          `) as Array<{ state_version: number }>;
+          rawStateVersion = rRows[0]?.state_version ?? null;
+          if (step.solvedCharacter) {
+            const solvedId = step.solvedCharacter.id;
+            scheduleAfter(async () => {
+              await recordCharacterOutcome(solvedId, "solved", 15);
+            });
+          }
         }
+
+        const triviaTimePhase =
+          !step.finished && step.nextState.questionStartedAtMs > 0
+            ? computeEffectiveTriviaStage(step.nextState, nowMs) * 2 +
+              (nowMs - step.nextState.questionStartedAtMs >=
+              TRIVIA_ROUND_SKIP_ALLOW_MS
+                ? 1
+                : 0)
+            : 0;
+        const effectiveStateVersion =
+          !step.finished && rawStateVersion !== null
+            ? rawStateVersion * 16 + triviaTimePhase
+            : rawStateVersion;
+
         return NextResponse.json({
           ok: true,
+          status: step.finished ? "FINISHED" : "PLAYING",
+          stateVersion: effectiveStateVersion,
+          serverNow: new Date(nowMs).toISOString(),
           correct: step.correct,
           pointsAwarded: step.pointsAwarded,
+          trivia: buildSanitizedTriviaDTO(step.nextState, me.id, nowMs),
         });
       }
 

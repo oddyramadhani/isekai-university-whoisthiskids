@@ -6,6 +6,7 @@ import {
   compactPokajanState,
   evaluatePokajanHand,
   findPokajanTenpaiWaits,
+  hasPokajanYaku,
   hydratePokajanState,
   type PokajanCard,
   type PokajanRoomState,
@@ -254,5 +255,139 @@ test("buildPokajanDeck fallback never duplicates already-picked characters in sm
   assert.equal(countsByChar.size, 16);
   for (const cnt of countsByChar.values()) {
     assert.equal(cnt, 4);
+  }
+});
+
+test("findPokajanTenpaiWaits deduplicates variants while preserving mono-color x2 potentialScore and baseEval parity", () => {
+  const hand: PokajanCard[] = [
+    makeCard({ uid: "h1", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "h2", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "x1", characterId: "b1", name: "Hoshino", series: "Blue Archive", color: "gold" }),
+    makeCard({ uid: "x2", characterId: "b2", name: "Shiroko", series: "Blue Archive", color: "rose" }),
+    makeCard({ uid: "x3", characterId: "h_1", name: "Suisei", series: "Hololive", color: "gold" }),
+    makeCard({ uid: "x4", characterId: "h_2", name: "Pekora", series: "Hololive", color: "rose" }),
+    makeCard({ uid: "x5", characterId: "f1", name: "Frieren", series: "Frieren", color: "gold" }),
+  ];
+
+  // Put gold FIRST and multiple duplicates before mint so variant deduplication must still inspect mint
+  const pool: PokajanCard[] = [
+    makeCard({ uid: "p1", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "p2", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "p3", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "rose" }),
+    makeCard({ uid: "p4", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "p5", characterId: "hu-tao", name: "Hu Tao", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "p6", characterId: "f2", name: "Fern", series: "Frieren", color: "gold" }),
+    makeCard({ uid: "p7", characterId: "f3", name: "Stark", series: "Frieren", color: "mint" }),
+  ];
+
+  const baseEval = evaluatePokajanHand(hand, "hu-tao");
+  assert.equal(baseEval.matched, false);
+
+  const infoWithBase = findPokajanTenpaiWaits(hand, pool, "hu-tao", baseEval);
+  const infoWithoutBase = findPokajanTenpaiWaits(hand, pool, "hu-tao");
+  assert.deepEqual(infoWithBase, infoWithoutBase);
+  assert.equal(infoWithBase.isTenpai, true);
+  assert.deepEqual(infoWithBase.waitingNames, ["Hu Tao"]);
+  // Triple Oshi (150) * mono mint (2) + 3 bonus copies (300) = 600
+  assert.equal(infoWithBase.potentialScore, 600);
+
+  // Upgrade wait: 3-card mixed Trio Series can upgrade into 4-card Mono-Color Set Series
+  const trioHand: PokajanCard[] = [
+    makeCard({ uid: "u1", characterId: "g1", name: "G1", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "u2", characterId: "g2", name: "G2", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "u3", characterId: "g3", name: "G3", series: "Genshin Impact", color: "mint" }),
+    makeCard({ uid: "u4", characterId: "x1", name: "X1", series: "Blue Archive", color: "gold" }),
+    makeCard({ uid: "u5", characterId: "x2", name: "X2", series: "Hololive", color: "rose" }),
+  ];
+  const upgradePool: PokajanCard[] = [
+    makeCard({ uid: "up1", characterId: "g4", name: "G4", series: "Genshin Impact", color: "gold" }),
+    makeCard({ uid: "up2", characterId: "g4", name: "G4", series: "Genshin Impact", color: "mint" }),
+  ];
+  const trioBase = evaluatePokajanHand(trioHand, "none");
+  assert.equal(trioBase.matched, true);
+  const upgradeInfo = findPokajanTenpaiWaits(trioHand, upgradePool, "none", trioBase);
+  assert.equal(upgradeInfo.isTenpai, false);
+  // 4-member Set Series (200) * mono mint (2) = 400
+  assert.equal(upgradeInfo.potentialScore, 400);
+});
+
+test("hasPokajanYaku matches evaluatePokajanHand().matched across edge cases and 7/8-card hands", () => {
+  const fixedHands: PokajanCard[][] = [
+    [],
+    [makeCard({ uid: "a", characterId: "c1", series: "S1" })],
+    [
+      makeCard({ uid: "a", characterId: "c1", series: "S1" }),
+      makeCard({ uid: "b", characterId: "c1", series: "S1" }),
+    ],
+    // Non-matching 7 cards: max 2 per series, max 2 per char
+    [
+      makeCard({ uid: "1", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "2", characterId: "a2", series: "S1" }),
+      makeCard({ uid: "3", characterId: "b1", series: "S2" }),
+      makeCard({ uid: "4", characterId: "b1", series: "S2" }),
+      makeCard({ uid: "5", characterId: "c1", series: "S3" }),
+      makeCard({ uid: "6", characterId: "c2", series: "S3" }),
+      makeCard({ uid: "7", characterId: "d1", series: "S4" }),
+    ],
+    // Triple Oshi
+    [
+      makeCard({ uid: "1", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "2", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "3", characterId: "a1", series: "S1" }),
+    ],
+    // Trio Series
+    [
+      makeCard({ uid: "1", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "2", characterId: "a2", series: "S1" }),
+      makeCard({ uid: "3", characterId: "a3", series: "S1" }),
+    ],
+    // Grand Series (7 cards from same series with only 2 distinct chars)
+    [
+      makeCard({ uid: "1", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "2", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "3", characterId: "a2", series: "S1" }),
+      makeCard({ uid: "4", characterId: "a2", series: "S1" }),
+      makeCard({ uid: "5", characterId: "a1", series: "S1" }),
+      makeCard({ uid: "6", characterId: "a2", series: "S1" }),
+      makeCard({ uid: "7", characterId: "a1", series: "S1" }),
+    ],
+  ];
+
+  for (const h of fixedHands) {
+    assert.equal(
+      hasPokajanYaku(h),
+      evaluatePokajanHand(h, "a1").matched,
+      `Mismatch on fixed hand of length ${h.length}`
+    );
+  }
+
+  // Deterministic pseudo-random fuzz over 120 7/8-card hands
+  let seed = 1337;
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed;
+  };
+  const colors: PokajanCard["color"][] = ["gold", "mint", "rose"];
+  for (let t = 0; t < 120; t++) {
+    const len = t % 2 === 0 ? 7 : 8;
+    const hand: PokajanCard[] = [];
+    for (let i = 0; i < len; i++) {
+      const sIdx = nextRand() % 4;
+      const cIdx = nextRand() % 4;
+      hand.push(
+        makeCard({
+          uid: `f_${t}_${i}`,
+          characterId: `s${sIdx}_c${cIdx}`,
+          name: `Char ${sIdx}-${cIdx}`,
+          series: `Series ${sIdx}`,
+          color: colors[nextRand() % 3],
+        })
+      );
+    }
+    assert.equal(
+      hasPokajanYaku(hand),
+      evaluatePokajanHand(hand, "s0_c0").matched,
+      `Mismatch on fuzz hand #${t}`
+    );
   }
 });

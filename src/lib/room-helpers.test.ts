@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildCircularAssignments,
+  computeVoteTurnAdvance,
   evaluateRankedReward,
   extractRecentMatches,
   findTabooViolation,
+  mergeAtomicVote,
   normalizeAllowedCategories,
   normalizeAllowedCharacterIds,
   pickTabooWords,
@@ -194,5 +196,62 @@ test("pickTabooWords and findTabooViolation catch case-insensitive and affixed m
   assert.equal(
     findTabooViolation("Apakah karakterku dari Blue Archive?", ["rambut", "senjata"]),
     null
+  );
+});
+
+test("atomic vote_message jsonb_set merge preserves concurrent votes and advances turn only when all others voted", async () => {
+  // Simulate a Postgres row updated atomically per statement (mirrors jsonb_set on room_messages.votes)
+  let rowVotes: Record<string, string> = {};
+  const atomicUpdateVote = async (voterId: string, vote: string) => {
+    await Promise.resolve();
+    rowVotes = mergeAtomicVote(rowVotes, voterId, vote);
+    return { ...rowVotes };
+  };
+
+  // Player B and Player C vote simultaneously on Player A's question in a 3-player room
+  const [votesAfterB, votesAfterC] = await Promise.all([
+    atomicUpdateVote("pB", "Ya"),
+    atomicUpdateVote("pC", "Mendekati"),
+  ]);
+
+  assert.deepEqual(rowVotes, { pB: "Ya", pC: "Mendekati" });
+  assert.equal(
+    computeVoteTurnAdvance({
+      rhythmMode: "turn-based",
+      gameMode: "classic",
+      totalPlayers: 3,
+      messageSenderId: "pA",
+      activeTurnPlayerId: "pA",
+      votes: votesAfterB,
+    }),
+    false
+  );
+  assert.equal(
+    computeVoteTurnAdvance({
+      rhythmMode: "turn-based",
+      gameMode: "classic",
+      totalPlayers: 3,
+      messageSenderId: "pA",
+      activeTurnPlayerId: "pA",
+      votes: votesAfterC,
+    }),
+    true
+  );
+
+  // Changing an existing vote overwrites only that voter's key
+  rowVotes = await atomicUpdateVote("pB", "Tidak");
+  assert.deepEqual(rowVotes, { pB: "Tidak", pC: "Mendekati" });
+
+  // Reverse mode advances after 1 responder vote regardless of totalPlayers
+  assert.equal(
+    computeVoteTurnAdvance({
+      rhythmMode: "turn-based",
+      gameMode: "reverse",
+      totalPlayers: 5,
+      messageSenderId: "pA",
+      activeTurnPlayerId: "pA",
+      votes: { responder: "Ya" },
+    }),
+    true
   );
 });

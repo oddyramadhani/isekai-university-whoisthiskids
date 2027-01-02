@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import cardBackImg from "@/assets/brand/card-back.webp";
 import {
   BACKGROUND_THEMES,
   CATEGORIES,
@@ -60,13 +59,7 @@ import {
   type DraftStanding,
   type RoomGameMode,
 } from "@/lib/draft-battle";
-import {
-  POKAJAN_SERIES_PRESETS,
-  type PokajanCard,
-  type PokajanCardColor,
-  type PokajanTenpaiInfo,
-  type PokajanYakuResult,
-} from "@/lib/pokajan-engine";
+import type { PokajanClientDTO } from "@/lib/modes/pokajan-mode";
 import type { ImpostorClientDTO } from "@/lib/modes/impostor-mode";
 import type { TriviaClientDTO } from "@/lib/modes/trivia-mode";
 import {
@@ -74,6 +67,8 @@ import {
   PartyFinishedSummary,
   TriviaArenaPanel,
 } from "./PartyModePanels";
+import { PokajanArenaPanel } from "./PokajanArenaPanel";
+import { TurnTimerBadge } from "./TurnTimerBadge";
 import {
   CharacterBannerTile,
   PixelHeartRow,
@@ -169,67 +164,6 @@ interface RoomMessageDTO {
   createdAt: string;
 }
 
-interface PokajanClientDTO {
-  presetId: string;
-  seriesList: string[];
-  bonusCharacter: {
-    id: string;
-    name: string;
-    series: string;
-    imageUrl?: string;
-    kanjiMark: string;
-  };
-  deckCount: number;
-  activeSeatIndex: number;
-  turnPhase: "WAIT_DRAW" | "WAIT_DISCARD" | "RON_WINDOW";
-  lastDiscard: { seatId: string; card: PokajanCard } | null;
-  ronEligibleSeatIds: string[];
-  lastCallBanner: {
-    winnerSeatId: string;
-    winnerName: string;
-    yakuName: string;
-    totalScore: number;
-    kind: "tsumo" | "ron";
-    monoColor: boolean;
-    bonusCount: number;
-    cards: PokajanCard[];
-  } | null;
-  seats: Array<{
-    seatId: string;
-    nickname: string;
-    isBot: boolean;
-    coins: number;
-    handCount: number;
-    discards: PokajanCard[];
-  }>;
-  myHand: PokajanCard[];
-  myEval: PokajanYakuResult | null;
-  myTenpai?: PokajanTenpaiInfo | null;
-  canRon: boolean;
-  myRonEval: PokajanYakuResult | null;
-}
-
-const POKAJAN_COLOR_STYLES: Record<
-  PokajanCardColor,
-  { badge: string; ring: string; label: string }
-> = {
-  gold: {
-    badge: "bg-[#F0C457] text-[#0D111C]",
-    ring: "ring-[#F0C457]/75",
-    label: "Gold",
-  },
-  mint: {
-    badge: "bg-[#41DFB3] text-[#091512]",
-    ring: "ring-[#41DFB3]/75",
-    label: "Mint",
-  },
-  rose: {
-    badge: "bg-[#F47C87] text-[#1A090D]",
-    ring: "ring-[#F47C87]/75",
-    label: "Rose",
-  },
-};
-
 interface RoomStateDTO {
   joined: boolean;
   spectating?: boolean;
@@ -272,7 +206,7 @@ interface RoomStateDTO {
     };
   };
   players?: RoomPlayerDTO[];
-  messagesMode?: "full" | "delta";
+  messagesMode?: "full" | "delta" | "skipped";
   lastMessageSyncAt?: string | null;
   messages?: RoomMessageDTO[];
 }
@@ -430,9 +364,8 @@ export default function LiveRoomClient({
   const [draftBattlePickIds, setDraftBattlePickIds] = useState<string[]>([]);
   const draftHydratedRef = useRef(false);
 
-  // Sound effects, server-synced countdown timer, random picker, Custom Pack, Taboo, and Spectator
+  // Sound effects, random picker, Custom Pack, Taboo, and Spectator
   const [sfxMuted, setSfxMutedState] = useState(false);
-  const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const [randomPicking, setRandomPicking] = useState(false);
   const [spectating, setSpectating] = useState<boolean>(() =>
     Boolean(initialSpectate)
@@ -441,8 +374,15 @@ export default function LiveRoomClient({
   const [tabooNotice, setTabooNotice] = useState("");
 
   const stateVersionRef = useRef<number | null>(null);
+  const fetchSeqRef = useRef(0);
+  const latestAppliedSeqRef = useRef(0);
   const lastMessageSyncAtRef = useRef<string | null>(null);
   const liveStatusRef = useRef<string>("LOBBY");
+  const activeGameModeRef = useRef<RoomGameMode>("classic");
+  const arenaDrawerRef = useRef<null | "qa" | "chat" | "notes">(null);
+  const prevDrawerForMsgSyncRef = useRef<null | "qa" | "chat" | "notes">(null);
+  const isWaitingOthersRef = useRef(false);
+  const pokajanDiscardInFlightRef = useRef(false);
   const isTournamentRoomRef = useRef(false);
   const finishedSinceMsRef = useRef<number | null>(null);
   const assignCatalogCacheRef = useRef<
@@ -462,7 +402,6 @@ export default function LiveRoomClient({
   const pollTickRef = useRef(0);
   const settingsSyncTimerRef = useRef<number | null>(null);
   const serverOffsetMsRef = useRef(0);
-  const expiredPollSentRef = useRef<string | null>(null);
   const prevStatusRef = useRef<string | null>(null);
   const prevTurnIdRef = useRef<string | null>(null);
   const prevQuestionIdRef = useRef<string | null>(null);
@@ -608,6 +547,7 @@ export default function LiveRoomClient({
     async (force = false, heartbeat = false) => {
       if (pollInFlightRef.current && !force) return;
       pollInFlightRef.current = true;
+      const reqId = ++fetchSeqRef.current;
       try {
         if (force) {
           lastMessageSyncAtRef.current = null;
@@ -620,7 +560,13 @@ export default function LiveRoomClient({
         ) {
           params.set("v", String(stateVersionRef.current));
         }
-        if (
+        const shouldSkipPokajanMessages =
+          liveStatusRef.current === "PLAYING" &&
+          activeGameModeRef.current === "pokajan" &&
+          arenaDrawerRef.current === null;
+        if (shouldSkipPokajanMessages) {
+          params.set("msgs", "0");
+        } else if (
           !force &&
           lastMessageSyncAtRef.current &&
           liveStatusRef.current === "PLAYING"
@@ -646,6 +592,10 @@ export default function LiveRoomClient({
           unchanged?: boolean;
           stateVersion?: number;
         };
+        // Drop stale out-of-order responses that started before an already-applied fetch or POST patch
+        if (reqId < latestAppliedSeqRef.current) {
+          return;
+        }
         if (data.serverNow) {
           const parsedNow = Date.parse(data.serverNow);
           if (Number.isFinite(parsedNow)) {
@@ -653,9 +603,17 @@ export default function LiveRoomClient({
           }
         }
         if (res.ok && data.unchanged) {
+          latestAppliedSeqRef.current = Math.max(
+            latestAppliedSeqRef.current,
+            reqId
+          );
           return;
         }
         if (!res.ok) {
+          latestAppliedSeqRef.current = Math.max(
+            latestAppliedSeqRef.current,
+            reqId
+          );
           stateVersionRef.current = null;
           lastMessageSyncAtRef.current = null;
           setRoomError(data.error ?? "Room tidak ditemukan.");
@@ -664,11 +622,30 @@ export default function LiveRoomClient({
             clearActiveRoomCode(normalizedCode);
           }
         } else {
-          stateVersionRef.current = data.room?.stateVersion ?? null;
+          const nextVersion = data.room?.stateVersion;
+          if (
+            !force &&
+            stateVersionRef.current !== null &&
+            typeof nextVersion === "number" &&
+            nextVersion < stateVersionRef.current
+          ) {
+            return;
+          }
+          latestAppliedSeqRef.current = Math.max(
+            latestAppliedSeqRef.current,
+            reqId
+          );
+          stateVersionRef.current = nextVersion ?? null;
           const prevStatus = liveStatusRef.current;
           const nextStatus = data.room?.status ?? "LOBBY";
           liveStatusRef.current = nextStatus;
-          if (nextStatus !== prevStatus || nextStatus !== "PLAYING") {
+          activeGameModeRef.current = data.room?.settings?.gameMode ?? "classic";
+          if (data.messagesMode === "skipped") {
+            // Keep existing messages & sync cursor untouched while drawer is closed
+            if (nextStatus !== "PLAYING") {
+              lastMessageSyncAtRef.current = null;
+            }
+          } else if (nextStatus !== prevStatus || nextStatus !== "PLAYING") {
             lastMessageSyncAtRef.current =
               nextStatus === "PLAYING" ? (data.lastMessageSyncAt ?? null) : null;
           } else if (data.lastMessageSyncAt !== undefined) {
@@ -720,6 +697,12 @@ export default function LiveRoomClient({
           }
           setRoomError("");
           setState((prev) => {
+            if (data.messagesMode === "skipped") {
+              return {
+                ...data,
+                messages: prev?.messages ?? [],
+              };
+            }
             if (data.messagesMode === "delta" && prev?.messages) {
               const byId = new Map<string, RoomMessageDTO>();
               for (const m of prev.messages) {
@@ -771,18 +754,24 @@ export default function LiveRoomClient({
         (finishedSinceMsRef.current !== null &&
           Date.now() - finishedSinceMsRef.current > FINISHED_POLL_IDLE_CAP_MS));
 
+    // Adaptive polling over lean ~110-byte ?v= fast-path:
+    // 1000ms while PLAYING & waiting on other players, 2000ms while active turn/idle,
+    // 4000ms in LOBBY/ASSIGNING, 10000ms in FINISHED.
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (isFinishedPollingStopped()) return;
       pollTickRef.current += 1;
       const st = liveStatusRef.current;
-      if (st === "FINISHED" && pollTickRef.current % 5 !== 0) return;
-      if ((st === "LOBBY" || st === "ASSIGNING") && pollTickRef.current % 2 !== 0) {
-        return;
+      if (st === "FINISHED") {
+        if (pollTickRef.current % 10 !== 0) return;
+      } else if (st === "LOBBY" || st === "ASSIGNING") {
+        if (pollTickRef.current % 4 !== 0) return;
+      } else if (st === "PLAYING" && !isWaitingOthersRef.current) {
+        if (pollTickRef.current % 2 !== 0) return;
       }
-      const shouldHeartbeat = pollTickRef.current % 10 === 0;
+      const shouldHeartbeat = pollTickRef.current % 20 === 0;
       fetchRoomState(false, shouldHeartbeat);
-    }, 2000);
+    }, 1000);
 
     const onVisibilityChange = () => {
       if (
@@ -1090,53 +1079,67 @@ export default function LiveRoomClient({
     return qs[qs.length - 1] ?? null;
   }, [messages]);
 
-  // Real-time countdown synced with server turn_started_at; auto-polls on 0 so server advances turn
+  // Keep refs in sync for adaptive polling and Pokajan drawer message fetching
   useEffect(() => {
-    const status = state?.room.status;
-    const turnStartedAt = state?.room.turnStartedAt;
-    const activeId = state?.room.activeTurnPlayerId;
-    const timerSec = Number(settings.turnTimer ?? 0);
+    activeGameModeRef.current = activeGameMode;
+    arenaDrawerRef.current = arenaDrawer;
 
-    if (
-      status !== "PLAYING" ||
-      settings.rhythm !== "turn-based" ||
-      timerSec <= 0 ||
-      !turnStartedAt ||
-      !activeId
-    ) {
-      setSecondsRemaining(null);
-      return;
-    }
-
-    const startMs = Date.parse(turnStartedAt);
-    if (!Number.isFinite(startMs)) {
-      setSecondsRemaining(null);
-      return;
-    }
-    const turnKey = `${activeId}_${turnStartedAt}`;
-
-    const tick = () => {
-      const approxServerNow = Date.now() + serverOffsetMsRef.current;
-      const elapsedSec = Math.floor((approxServerNow - startMs) / 1000);
-      const rem = Math.max(0, timerSec - elapsedSec);
-      setSecondsRemaining(rem);
-      if (rem === 0 && expiredPollSentRef.current !== turnKey) {
-        expiredPollSentRef.current = turnKey;
-        void fetchRoomState(true);
+    let waiting = false;
+    if (state?.room.status === "PLAYING" && me) {
+      if (activeGameMode === "pokajan" && state.pokajan) {
+        const myIdx = state.pokajan.seats.findIndex(
+          (s) => !s.isBot && s.seatId === me.id
+        );
+        waiting =
+          myIdx >= 0 &&
+          state.pokajan.activeSeatIndex !== myIdx &&
+          !state.pokajan.canRon;
+      } else if (activeGameMode === "impostor" && state.impostor) {
+        waiting =
+          (state.impostor.phase === "CLUE" && state.impostor.mySubmittedClue) ||
+          (state.impostor.phase === "VOTE" && Boolean(state.impostor.myVote));
+      } else if (activeGameMode === "trivia" && state.trivia) {
+        waiting =
+          Boolean(state.trivia.mySolved) ||
+          state.trivia.myAttemptsUsed >= state.trivia.maxAttempts;
+      } else if (settings.rhythm === "turn-based") {
+        waiting = Boolean(
+          state.room.activeTurnPlayerId &&
+            state.room.activeTurnPlayerId !== me.id
+        );
       }
-    };
-
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
+    }
+    isWaitingOthersRef.current = waiting;
   }, [
+    activeGameMode,
+    arenaDrawer,
     state?.room.status,
-    state?.room.turnStartedAt,
     state?.room.activeTurnPlayerId,
+    state?.pokajan,
+    state?.impostor,
+    state?.trivia,
     settings.rhythm,
-    settings.turnTimer,
-    fetchRoomState,
+    me,
   ]);
+
+  // Fetch Pokajan messages immediately when the user opens Tanya-Jawab or Live Chat drawer
+  useEffect(() => {
+    const prev = prevDrawerForMsgSyncRef.current;
+    prevDrawerForMsgSyncRef.current = arenaDrawer;
+    if (
+      activeGameMode === "pokajan" &&
+      state?.room.status === "PLAYING" &&
+      (arenaDrawer === "qa" || arenaDrawer === "chat") &&
+      prev !== "qa" &&
+      prev !== "chat"
+    ) {
+      void fetchRoomState(true);
+    }
+  }, [arenaDrawer, activeGameMode, state?.room.status, fetchRoomState]);
+
+  const handleTurnExpire = useCallback(() => {
+    void fetchRoomState(true);
+  }, [fetchRoomState]);
 
   // Reset stale per-round client state whenever room returns to LOBBY or starts ASSIGNING
   const prevRoomPhaseForResetRef = useRef<string | null>(null);
@@ -1402,72 +1405,416 @@ export default function LiveRoomClient({
     }
   }
 
-  async function runAction(payload: Record<string, unknown>) {
-    if (!playerToken) return null;
-    setActionError("");
-    setActionBusy(true);
+  const runAction = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!playerToken) return null;
+      const actionType = String(payload.type ?? "");
+      const isNonBlocking =
+        actionType === "vote_message" ||
+        actionType === "ask_question" ||
+        actionType === "send_chat" ||
+        actionType === "pokajan_discard";
 
-    // Instant optimistic UI feedback for frequent clicks
-    if (payload.type === "toggle_ready") {
-      setState((prev) =>
-        prev?.players
-          ? {
-              ...prev,
-              players: prev.players.map((p) =>
-                p.isMe ? { ...p, isReady: !p.isReady } : p
-              ),
-            }
-          : prev
-      );
-    } else if (
-      payload.type === "vote_message" &&
-      typeof payload.messageId === "string" &&
-      typeof payload.vote === "string"
-    ) {
-      const msgId = payload.messageId;
-      const voteVal = payload.vote as QuickAnswer;
-      setState((prev) =>
-        prev?.messages && prev.myPlayerId
-          ? {
-              ...prev,
-              messages: prev.messages.map((m) =>
-                m.id === msgId
-                  ? { ...m, votes: { ...m.votes, [prev.myPlayerId!]: voteVal } }
-                  : m
-              ),
-            }
-          : prev
-      );
-    }
+      if (actionType === "pokajan_discard") {
+        if (pokajanDiscardInFlightRef.current) return null;
+        pokajanDiscardInFlightRef.current = true;
+      }
 
-    try {
-      const res = await fetch(
-        `/api/rooms/${encodeURIComponent(normalizedCode)}/action`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-player-token": playerToken,
-          },
-          body: JSON.stringify(payload),
+      setActionError("");
+      if (!isNonBlocking) {
+        setActionBusy(true);
+      }
+
+      // Optimistic updates with rollback snapshots for instant click feedback
+      let prevVoteSnapshot: {
+        msgId: string;
+        voterId: string;
+        hadPrev: boolean;
+        prevVal?: QuickAnswer;
+      } | null = null;
+      let optTempMsgId: string | null = null;
+      let prevPokajanSnapshot: PokajanClientDTO | null = null;
+
+      if (actionType === "toggle_ready") {
+        setState((prev) =>
+          prev?.players
+            ? {
+                ...prev,
+                players: prev.players.map((p) =>
+                  p.isMe ? { ...p, isReady: !p.isReady } : p
+                ),
+              }
+            : prev
+        );
+      } else if (
+        actionType === "vote_message" &&
+        typeof payload.messageId === "string" &&
+        typeof payload.vote === "string"
+      ) {
+        const msgId = payload.messageId;
+        const voteVal = payload.vote as QuickAnswer;
+        setState((prev) => {
+          if (!prev?.messages || !prev.myPlayerId) return prev;
+          const voterId = prev.myPlayerId;
+          const targetMsg = prev.messages.find((m) => m.id === msgId);
+          if (targetMsg) {
+            prevVoteSnapshot = {
+              msgId,
+              voterId,
+              hadPrev: voterId in targetMsg.votes,
+              prevVal: targetMsg.votes[voterId],
+            };
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((m) =>
+              m.id === msgId
+                ? { ...m, votes: { ...m.votes, [voterId]: voteVal } }
+                : m
+            ),
+          };
+        });
+      } else if (
+        (actionType === "ask_question" || actionType === "send_chat") &&
+        typeof payload.text === "string" &&
+        payload.text.trim()
+      ) {
+        const tempId = `opt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        optTempMsgId = tempId;
+        const kind = actionType === "send_chat" ? "chat" : "question";
+        const bodyText = payload.text.trim();
+        setState((prev) => {
+          if (!prev?.myPlayerId) return prev;
+          const myNick =
+            prev.players?.find((p) => p.isMe)?.nickname ?? "Kamu";
+          const optimisticMsg: RoomMessageDTO = {
+            id: tempId,
+            senderPlayerId: prev.myPlayerId,
+            senderName: myNick,
+            kind,
+            body: bodyText,
+            votes: {},
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...prev,
+            messages: [...(prev.messages ?? []), optimisticMsg].slice(-60),
+          };
+        });
+      } else if (
+        actionType === "pokajan_discard" &&
+        typeof payload.cardUid === "string"
+      ) {
+        const discardUid = payload.cardUid;
+        setState((prev) => {
+          if (!prev?.pokajan || !prev.myPlayerId) return prev;
+          const pk = prev.pokajan;
+          const myIdx = pk.seats.findIndex(
+            (s) => !s.isBot && s.seatId === prev.myPlayerId
+          );
+          if (myIdx < 0) return prev;
+          const card = pk.myHand.find((c) => c.uid === discardUid);
+          if (!card) return prev;
+          prevPokajanSnapshot = pk;
+          return {
+            ...prev,
+            pokajan: {
+              ...pk,
+              turnPhase: "WAIT_DRAW",
+              lastDiscard: { seatId: prev.myPlayerId, card },
+              myHand: pk.myHand.filter((c) => c.uid !== discardUid),
+              seats: pk.seats.map((s, idx) =>
+                idx === myIdx
+                  ? {
+                      ...s,
+                      handCount: Math.max(0, s.handCount - 1),
+                      discardCount:
+                        (s.discardCount ?? s.discards.length) + 1,
+                      discards: [...s.discards, card].slice(-8),
+                    }
+                  : s
+              ),
+            },
+          };
+        });
+      }
+
+      const rollbackOptimistic = () => {
+        if (prevVoteSnapshot) {
+          const snap = prevVoteSnapshot;
+          setState((prev) =>
+            prev?.messages
+              ? {
+                  ...prev,
+                  messages: prev.messages.map((m) => {
+                    if (m.id !== snap.msgId) return m;
+                    const nextVotes = { ...m.votes };
+                    if (snap.hadPrev && snap.prevVal !== undefined) {
+                      nextVotes[snap.voterId] = snap.prevVal;
+                    } else {
+                      delete nextVotes[snap.voterId];
+                    }
+                    return { ...m, votes: nextVotes };
+                  }),
+                }
+              : prev
+          );
         }
-      );
-      const data = (await res.json()) as Record<string, unknown>;
-      if (!res.ok) {
-        setActionError(String(data.error ?? "Aksi gagal diproses."));
+        if (optTempMsgId) {
+          const dropId = optTempMsgId;
+          setState((prev) =>
+            prev?.messages
+              ? {
+                  ...prev,
+                  messages: prev.messages.filter((m) => m.id !== dropId),
+                }
+              : prev
+          );
+        }
+        if (prevPokajanSnapshot) {
+          const snap = prevPokajanSnapshot;
+          setState((prev) => (prev ? { ...prev, pokajan: snap } : prev));
+        }
+      };
+
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(normalizedCode)}/action`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-player-token": playerToken,
+            },
+            body: JSON.stringify(payload),
+          }
+        );
+        const data = (await res.json()) as Record<string, unknown>;
+        if (!res.ok) {
+          rollbackOptimistic();
+          setActionError(String(data.error ?? "Aksi gagal diproses."));
+          await fetchRoomState(true);
+          return null;
+        }
+
+        if (typeof data.serverNow === "string") {
+          const parsedNow = Date.parse(data.serverNow);
+          if (Number.isFinite(parsedNow)) {
+            serverOffsetMsRef.current = parsedNow - Date.now();
+          }
+        }
+
+        const hasStatePatch =
+          typeof data.stateVersion === "number" &&
+          ("updatedMessage" in data ||
+            "createdMessage" in data ||
+            "pokajan" in data ||
+            "impostor" in data ||
+            "trivia" in data ||
+            "matched" in data ||
+            "callout" in data ||
+            "hint" in data ||
+            actionType === "skip_turn");
+
+        if (hasStatePatch && data.status !== "FINISHED") {
+          const nextVer = data.stateVersion as number;
+          latestAppliedSeqRef.current = ++fetchSeqRef.current;
+          if (
+            stateVersionRef.current === null ||
+            nextVer >= stateVersionRef.current
+          ) {
+            stateVersionRef.current = nextVer;
+          }
+
+          const updatedMsg = data.updatedMessage as
+            | (RoomMessageDTO & { syncAt?: string | null })
+            | undefined;
+          const createdMsg = data.createdMessage as
+            | (RoomMessageDTO & { syncAt?: string | null })
+            | undefined;
+          const patchSyncAt = createdMsg?.syncAt ?? updatedMsg?.syncAt ?? null;
+          if (
+            patchSyncAt &&
+            liveStatusRef.current === "PLAYING" &&
+            lastMessageSyncAtRef.current !== null &&
+            patchSyncAt > lastMessageSyncAtRef.current
+          ) {
+            lastMessageSyncAtRef.current = patchSyncAt;
+          }
+
+          if (data.tabooViolation && optTempMsgId) {
+            // Remove optimistic question when taboo system message replaced it
+            const dropId = optTempMsgId;
+            setState((prev) =>
+              prev?.messages
+                ? {
+                    ...prev,
+                    messages: prev.messages.filter((m) => m.id !== dropId),
+                  }
+                : prev
+            );
+            optTempMsgId = null;
+          }
+
+          setState((prev) => {
+            if (!prev) return prev;
+            const nextRoom = {
+              ...prev.room,
+              stateVersion:
+                prev.room.stateVersion === undefined ||
+                nextVer >= prev.room.stateVersion
+                  ? nextVer
+                  : prev.room.stateVersion,
+              ...("activeTurnPlayerId" in data
+                ? {
+                    activeTurnPlayerId:
+                      (data.activeTurnPlayerId as string | null) ?? null,
+                  }
+                : {}),
+              ...("turnStartedAt" in data
+                ? {
+                    turnStartedAt:
+                      (data.turnStartedAt as string | null) ?? null,
+                  }
+                : {}),
+              ...(typeof data.status === "string"
+                ? {
+                    status: data.status as RoomStateDTO["room"]["status"],
+                  }
+                : {}),
+            };
+
+            let nextMessages = prev.messages;
+            if (updatedMsg && prev.messages) {
+              const { syncAt: _s, ...cleanMsg } = updatedMsg;
+              void _s;
+              const exists = prev.messages.some((m) => m.id === cleanMsg.id);
+              nextMessages = exists
+                ? prev.messages.map((m) =>
+                    m.id === cleanMsg.id ? cleanMsg : m
+                  )
+                : [...prev.messages, cleanMsg].slice(-60);
+            } else if (createdMsg) {
+              const { syncAt: _s, ...cleanMsg } = createdMsg;
+              void _s;
+              const base = (prev.messages ?? []).filter(
+                (m) => m.id !== optTempMsgId && m.id !== cleanMsg.id
+              );
+              nextMessages = [...base, cleanMsg]
+                .sort((a, b) => {
+                  const ta = Date.parse(a.createdAt);
+                  const tb = Date.parse(b.createdAt);
+                  if (ta !== tb) return ta - tb;
+                  return a.id.localeCompare(b.id);
+                })
+                .slice(-60);
+            }
+
+            let nextPlayers = prev.players;
+            if (prev.players && "matched" in data && prev.myPlayerId) {
+              if (data.matched === true) {
+                const rank =
+                  typeof data.finishedRank === "number"
+                    ? data.finishedRank
+                    : null;
+                const revChar =
+                  (data.revealedCharacter as PreviewCharacter | undefined) ??
+                  null;
+                nextPlayers = prev.players.map((p) =>
+                  p.id === prev.myPlayerId
+                    ? {
+                        ...p,
+                        finishedRank: rank ?? p.finishedRank,
+                        character: revChar ?? p.character,
+                      }
+                    : p
+                );
+              } else if (
+                data.matched === false &&
+                typeof data.livesRemaining === "number"
+              ) {
+                nextPlayers = prev.players.map((p) =>
+                  p.id === prev.myPlayerId
+                    ? { ...p, livesRemaining: data.livesRemaining as number }
+                    : p
+                );
+              }
+            }
+
+            const calloutPatch = data.callout as
+              | { playerId: string; text: string; at: number }
+              | undefined;
+
+            return {
+              ...prev,
+              room: nextRoom,
+              players: nextPlayers,
+              messages: nextMessages,
+              ...(data.pokajan
+                ? { pokajan: data.pokajan as PokajanClientDTO }
+                : {}),
+              ...(data.impostor
+                ? { impostor: data.impostor as ImpostorClientDTO }
+                : {}),
+              ...(data.trivia
+                ? { trivia: data.trivia as TriviaClientDTO }
+                : {}),
+              ...(calloutPatch
+                ? {
+                    callouts: {
+                      ...(prev.callouts ?? {}),
+                      [calloutPatch.playerId]: {
+                        text: calloutPatch.text,
+                        at: calloutPatch.at,
+                      },
+                    },
+                  }
+                : {}),
+              ...(typeof data.hint === "string"
+                ? { myHint: data.hint }
+                : {}),
+            };
+          });
+          return data;
+        }
+
+        await fetchRoomState(true);
+        return data;
+      } catch {
+        rollbackOptimistic();
+        setActionError("Gagal menghubungi server.");
         await fetchRoomState(true);
         return null;
+      } finally {
+        if (actionType === "pokajan_discard") {
+          pokajanDiscardInFlightRef.current = false;
+        }
+        if (!isNonBlocking) {
+          setActionBusy(false);
+        }
       }
-      await fetchRoomState(true);
-      return data;
-    } catch {
-      setActionError("Gagal menghubungi server.");
-      await fetchRoomState(true);
-      return null;
-    } finally {
-      setActionBusy(false);
-    }
-  }
+    },
+    [normalizedCode, playerToken, fetchRoomState]
+  );
+
+  const handlePokajanDraw = useCallback(() => {
+    void runAction({ type: "pokajan_draw" });
+  }, [runAction]);
+  const handlePokajanDiscard = useCallback(
+    (cardUid: string) => {
+      void runAction({ type: "pokajan_discard", cardUid });
+    },
+    [runAction]
+  );
+  const handlePokajanCall = useCallback(() => {
+    void runAction({ type: "pokajan_call" });
+  }, [runAction]);
+  const handlePokajanPass = useCallback(() => {
+    void runAction({ type: "pokajan_pass" });
+  }, [runAction]);
+  const handleTogglePokajanChat = useCallback(() => {
+    setArenaDrawer((prev) => (prev === "chat" ? null : "chat"));
+  }, []);
 
   async function handleJoinRoom(event: React.FormEvent) {
     event.preventDefault();
@@ -1971,12 +2318,14 @@ export default function LiveRoomClient({
                   <span className="font-display text-sm font-bold text-[#CFA861]">
                     VS
                   </span>
-                  {isTurnBased && secondsRemaining !== null ? (
-                    <span className="mt-0.5 text-xs font-bold tabular-nums text-[#ECEAE4]">
-                      {String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:
-                      {String(secondsRemaining % 60).padStart(2, "0")}
-                    </span>
-                  ) : null}
+                  <TurnTimerBadge
+                    turnStartedAt={state.room.turnStartedAt}
+                    turnTimerSec={Number(settings.turnTimer ?? 0)}
+                    activeTurnPlayerId={state.room.activeTurnPlayerId}
+                    serverOffsetMsRef={serverOffsetMsRef}
+                    enabled={isTurnBased && state.room.status === "PLAYING"}
+                    variant="plain"
+                  />
                 </div>
 
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border-r-4 border-[#D96B78] bg-[#111318] px-3.5 py-2.5">
@@ -2062,15 +2411,14 @@ export default function LiveRoomClient({
                         {activeTurnPlayer?.nickname ?? "-"}
                       </strong>
                     </span>
-                    {isTurnBased && secondsRemaining !== null ? (
-                      <>
-                        <span className="text-[#4A5366]">·</span>
-                        <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2 py-0.5 text-xs font-bold tabular-nums text-[#CFA861]">
-                          {String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}
-                          :{String(secondsRemaining % 60).padStart(2, "0")}
-                        </span>
-                      </>
-                    ) : null}
+                    <TurnTimerBadge
+                      turnStartedAt={state.room.turnStartedAt}
+                      turnTimerSec={Number(settings.turnTimer ?? 0)}
+                      activeTurnPlayerId={state.room.activeTurnPlayerId}
+                      serverOffsetMsRef={serverOffsetMsRef}
+                      enabled={isTurnBased && state.room.status === "PLAYING"}
+                      variant="chip"
+                    />
                   </p>
                   {settings.tabooMode && roomTabooWords.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -3085,29 +3433,20 @@ export default function LiveRoomClient({
                           </span>
                         </>
                       ) : null}
-                      {isTurnBased &&
-                      activeGameMode !== "impostor" &&
-                      activeGameMode !== "trivia" &&
-                      secondsRemaining !== null ? (
-                        <>
-                          <span className="text-[#4A5366]">·</span>
-                          <span
-                            className={`rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                              secondsRemaining <= 10
-                                ? "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
-                                : secondsRemaining <= 25
-                                  ? "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
-                                  : "border-[#2B303C] bg-[#111318] text-[#ECEAE4]"
-                            }`}
-                          >
-                            {String(Math.floor(secondsRemaining / 60)).padStart(
-                              2,
-                              "0"
-                            )}
-                            :{String(secondsRemaining % 60).padStart(2, "0")}
-                          </span>
-                        </>
-                      ) : null}
+                      <TurnTimerBadge
+                        turnStartedAt={state.room.turnStartedAt}
+                        turnTimerSec={Number(settings.turnTimer ?? 0)}
+                        activeTurnPlayerId={state.room.activeTurnPlayerId}
+                        serverOffsetMsRef={serverOffsetMsRef}
+                        enabled={
+                          isTurnBased &&
+                          activeGameMode !== "impostor" &&
+                          activeGameMode !== "trivia" &&
+                          state.room.status === "PLAYING"
+                        }
+                        variant="severity"
+                        onExpire={handleTurnExpire}
+                      />
                     </p>
                   </div>
 
@@ -3211,7 +3550,8 @@ export default function LiveRoomClient({
                       : "table-felt-night"
                   }`}
                 >
-                  {/* Matte Broadcast Arch, Center Hexagon & Focus Arrow */}
+                  {/* Matte Broadcast Arch, Center Hexagon & Focus Arrow (hidden during Pokajan) */}
+                  {activeGameMode !== "pokajan" ? (
                   <svg
                     viewBox="0 0 1280 720"
                     preserveAspectRatio="none"
@@ -3297,16 +3637,11 @@ export default function LiveRoomClient({
                       y1="296"
                       x2="924"
                       y2="448"
-                      stroke={
-                        isTurnBased && secondsRemaining !== null && secondsRemaining <= 10
-                          ? "#D96B78"
-                          : "#5682D4"
-                      }
+                      stroke="#5682D4"
                       strokeWidth="4"
                       strokeLinecap="round"
                     />
-                    {activeGameMode !== "pokajan" &&
-                    activeGameMode !== "impostor" &&
+                    {activeGameMode !== "impostor" &&
                     activeGameMode !== "trivia" ? (
                       <CenterTurnArrowSvg
                         targetX={activeTurnCoord.x}
@@ -3314,6 +3649,7 @@ export default function LiveRoomClient({
                       />
                     ) : null}
                   </svg>
+                  ) : null}
 
                   {/* Top-Left & Top-Right Compact Table HUD */}
                   <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 tabletop:absolute tabletop:inset-x-4 tabletop:top-2.5">
@@ -3372,9 +3708,16 @@ export default function LiveRoomClient({
                       {activeTurnPlayer ? (
                         <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#8EB0EC]">
                           Giliran: {activeTurnPlayer.nickname}
-                          {isTurnBased && secondsRemaining !== null
-                            ? ` · ${String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:${String(secondsRemaining % 60).padStart(2, "0")}`
-                            : ""}
+                          <TurnTimerBadge
+                            turnStartedAt={state.room.turnStartedAt}
+                            turnTimerSec={Number(settings.turnTimer ?? 0)}
+                            activeTurnPlayerId={state.room.activeTurnPlayerId}
+                            serverOffsetMsRef={serverOffsetMsRef}
+                            enabled={
+                              isTurnBased && state.room.status === "PLAYING"
+                            }
+                            variant="inline"
+                          />
                         </span>
                       ) : null}
                     </div>
@@ -3383,411 +3726,18 @@ export default function LiveRoomClient({
                   {/* Pokajan Mode 4-Seat Tabletop vs Party Modes vs Classic/Reverse/Draft Tabletop */}
 
                   {activeGameMode === "pokajan" && state.pokajan ? (
-                    (() => {
-                      const pk = state.pokajan;
-                      const myIdx = Math.max(
-                        0,
-                        pk.seats.findIndex((s) => !s.isBot && s.seatId === me.id)
-                      );
-                      const bottomSeat = pk.seats[myIdx];
-                      const leftSeat = pk.seats[(myIdx + 1) % 4];
-                      const topSeat = pk.seats[(myIdx + 2) % 4];
-                      const rightSeat = pk.seats[(myIdx + 3) % 4];
-                      const isMyPokajanTurn = pk.activeSeatIndex === myIdx;
-                      const canTsumo = Boolean(
-                        isMyPokajanTurn &&
-                          pk.turnPhase === "WAIT_DISCARD" &&
-                          pk.myEval?.matched
-                      );
-                      const canCallPokajan = canTsumo || pk.canRon;
-                      const activeYaku = pk.canRon ? pk.myRonEval : pk.myEval;
-                      const glowUidSet = new Set(activeYaku?.yakuCardUids ?? []);
-                      const sortedRanks = pk.seats
-                        .map((s) => ({ seatId: s.seatId, coins: s.coins }))
-                        .sort((a, b) => b.coins - a.coins);
-                      const getRankLabel = (seatId: string) => {
-                        const r = sortedRanks.findIndex((x) => x.seatId === seatId);
-                        return r === 0 ? "1st" : r === 1 ? "2nd" : r === 2 ? "3rd" : "4th";
-                      };
-
-                      const renderFloatingBadge = (
-                        seat: PokajanClientDTO["seats"][number],
-                        seatIndex: number,
-                        alignRight = false,
-                        showDiscards = true
-                      ) => {
-                        const isSeatActive = pk.activeSeatIndex === seatIndex;
-                        const rankLbl = getRankLabel(seat.seatId);
-                        return (
-                          <div
-                            className={`flex flex-col gap-0.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
-                              alignRight ? "items-end text-right" : "items-start"
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`flex h-9 w-9 items-center justify-center rounded-full border-2 bg-[#161f36] text-xs font-black ${
-                                  isSeatActive
-                                    ? "border-[#F0C457] text-[#F0C457] shadow-[0_0_12px_rgba(240,196,87,0.65)]"
-                                    : "border-white text-[#F6F3EC]"
-                                }`}
-                              >
-                                {seat.nickname.slice(0, 2).toUpperCase()}
-                              </span>
-                              <span
-                                className={`font-display text-lg font-black italic leading-none ${
-                                  rankLbl === "1st"
-                                    ? "text-[#ffe052]"
-                                    : "text-[#a6e3ff]"
-                                }`}
-                              >
-                                {rankLbl}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-black text-[#F6F3EC]">
-                              {seat.nickname}
-                              {seat.isBot ? " · Bot" : ""}
-                            </span>
-                            <span className="flex items-center gap-1 text-sm font-black tabular-nums text-[#F6F3EC]">
-                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#fff3b0] bg-[#f0c457] text-[9px] font-black text-[#5c3200]">
-                                P
-                              </span>
-                              {seat.coins}
-                            </span>
-                            {showDiscards && seat.discards.length > 0 ? (
-                              <div className="mt-0.5 flex flex-wrap gap-1">
-                                {seat.discards.slice(-5).map((d) => (
-                                  <span
-                                    key={d.uid}
-                                    title={`${d.name} · ${d.series}`}
-                                    className={`inline-flex h-6 w-5 items-center justify-center overflow-hidden rounded border border-white/85 bg-[#161f36] text-[8px] font-black ring-1 ${POKAJAN_COLOR_STYLES[d.color].ring}`}
-                                  >
-                                    {d.imageUrl ? (
-                                      <img
-                                        src={d.imageUrl}
-                                        alt={d.name}
-                                        className="h-full w-full object-cover object-top"
-                                      />
-                                    ) : (
-                                      d.kanjiMark
-                                    )}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      };
-
-                      const renderCardBacks = (
-                        count: number,
-                        variant: "top" | "left" | "right"
-                      ) => {
-                        const cls =
-                          variant === "left"
-                            ? "[transform:perspective(460px)_rotateY(48deg)_skewY(-28deg)]"
-                            : variant === "right"
-                              ? "[transform:perspective(460px)_rotateY(-48deg)_skewY(28deg)]"
-                              : "";
-                        const sizeCls = "aspect-[734/1024] w-8";
-                        return (
-                          <div className={`flex items-center gap-0.5 ${cls}`}>
-                            {Array.from({
-                              length: Math.min(8, Math.max(0, count)),
-                            }).map((_, idx) => (
-                              <span
-                                key={idx}
-                                className={`relative ${sizeCls} shrink-0 overflow-hidden rounded-md border border-[#2B303C] bg-black shadow-md`}
-                              >
-                                <img
-                                  src={cardBackImg.src}
-                                  alt=""
-                                  width={734}
-                                  height={1024}
-                                  draggable={false}
-                                  className="absolute inset-0 h-full w-full object-cover"
-                                />
-                              </span>
-                            ))}
-                          </div>
-                        );
-                      };
-
-                      return (
-                        <div className="relative z-10 flex flex-col justify-between gap-3 tabletop:absolute tabletop:inset-0 tabletop:h-full tabletop:p-5">
-                          {/* Floating Watermark on Felt */}
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 top-[20%] hidden text-center font-display text-5xl font-black italic tracking-widest text-black/15 tabletop:block [transform:rotate(180deg)]"
-                          >
-                            POKAJAN!
-                          </div>
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 bottom-[26%] hidden text-center font-display text-5xl font-black italic tracking-widest text-black/15 tabletop:block"
-                          >
-                            POKAJAN!
-                          </div>
-
-                          {/* Top Opponent Hand + Floating Badge */}
-                          <div className="relative z-10 flex flex-wrap items-start justify-center gap-3 pt-1 tabletop:gap-4 tabletop:pt-3">
-                            {topSeat
-                              ? renderCardBacks(topSeat.handCount, "top")
-                              : null}
-                            {topSeat
-                              ? renderFloatingBadge(
-                                  topSeat,
-                                  (myIdx + 2) % 4,
-                                  false,
-                                  false
-                                )
-                              : null}
-                          </div>
-
-                          {/* Middle Row: Left Badge + Cards | Center Oval Pit | Right Cards + Badge */}
-                          <div className="relative z-10 flex flex-col items-stretch gap-3 tabletop:flex-row tabletop:items-center tabletop:justify-between">
-                            <div className="flex flex-wrap items-center justify-between gap-2 tabletop:w-[190px] tabletop:shrink-0 tabletop:justify-start">
-                              {leftSeat
-                                ? renderFloatingBadge(leftSeat, (myIdx + 1) % 4)
-                                : null}
-                              {leftSeat
-                                ? renderCardBacks(leftSeat.handCount, "left")
-                                : null}
-                            </div>
-
-                            <div className="mx-auto flex w-full min-w-0 max-w-[460px] flex-1 flex-col items-center gap-2">
-                              {pk.lastCallBanner ? (
-                                <div className="w-full rounded-2xl border-2 border-[#F0C457] bg-[#0a111e]/92 px-3 py-2 text-center shadow-2xl">
-                                  <p className="font-display text-sm font-black italic text-[#F0C457]">
-                                    POKAJAN! · {pk.lastCallBanner.winnerName}
-                                  </p>
-                                  <p className="text-[11px] font-bold text-[#41DFB3]">
-                                    {pk.lastCallBanner.yakuName} · +{pk.lastCallBanner.totalScore} Koin
-                                  </p>
-                                </div>
-                              ) : null}
-
-                              <div className="flex w-full flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[#b9e060]/55 bg-black/30 px-3.5 py-3 shadow-inner sm:flex-nowrap sm:gap-3 sm:rounded-full sm:px-5">
-                                <div className="flex shrink-0 flex-col items-center gap-1">
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      actionBusy ||
-                                      !isMyPokajanTurn ||
-                                      pk.turnPhase !== "WAIT_DRAW"
-                                    }
-                                    onClick={() =>
-                                      runAction({ type: "pokajan_draw" })
-                                    }
-                                    aria-label={`Tarik kartu dari dek Pokajan (sisa ${pk.deckCount})`}
-                                    className={`relative aspect-[734/1024] w-14 overflow-hidden rounded-lg border-2 bg-black transition-all ${
-                                      isMyPokajanTurn &&
-                                      pk.turnPhase === "WAIT_DRAW"
-                                        ? "animate-bounce border-[#F0C457] shadow-[0_0_20px_rgba(240,196,87,0.85)]"
-                                        : "border-[#2B303C] opacity-90"
-                                    }`}
-                                  >
-                                    <img
-                                      src={cardBackImg.src}
-                                      alt="Dek Pokajan"
-                                      width={734}
-                                      height={1024}
-                                      draggable={false}
-                                      className="absolute inset-0 h-full w-full object-cover"
-                                    />
-                                  </button>
-                                  <span className="text-[11px] font-black text-[#F6F3EC] drop-shadow">
-                                    Sisa {pk.deckCount}
-                                  </span>
-                                </div>
-
-                                <div className="min-w-[130px] flex-1 space-y-1">
-                                  {pk.seriesList.map((sr, i) => (
-                                    <div
-                                      key={sr}
-                                      className="flex items-center justify-between gap-2 rounded bg-black/35 px-2.5 py-0.5 text-[10px] font-extrabold text-[#F6F3EC]"
-                                    >
-                                      <span className="truncate">{sr}</span>
-                                      <span className="shrink-0 text-[#F0C457]">
-                                        S{i + 1}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-
-                                <div className="flex shrink-0 flex-col items-center gap-1">
-                                  <div
-                                    title={`Bonus Card: ${pk.bonusCharacter.name} (+100)`}
-                                    className="relative aspect-[734/1024] w-14 overflow-hidden rounded-lg border-2 border-white bg-white shadow-lg"
-                                  >
-                                    {pk.bonusCharacter.imageUrl ? (
-                                      <img
-                                        src={pk.bonusCharacter.imageUrl}
-                                        alt={pk.bonusCharacter.name}
-                                        className="absolute inset-0 h-full w-full object-cover object-top"
-                                      />
-                                    ) : (
-                                      <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-[#161f36] font-display text-lg font-black text-[#41DFB3]">
-                                        {pk.bonusCharacter.kanjiMark}
-                                      </div>
-                                    )}
-                                    <span className="absolute left-0.5 top-0.5 rounded bg-white/90 px-1 text-[8px] font-black text-[#161f36]">
-                                      +100
-                                    </span>
-                                  </div>
-                                  <span className="text-[9px] font-black tracking-widest text-[#a8d994]">
-                                    BONUS
-                                  </span>
-                                </div>
-                              </div>
-
-                              {pk.lastDiscard ? (
-                                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#0a101c]/85 px-3 py-1 text-[11px] font-bold text-[#F6F3EC]">
-                                  <span>
-                                    Buangan: {pk.lastDiscard.card.name}
-                                  </span>
-                                </div>
-                              ) : null}
-                              <p className="rounded-md border border-[#2B303C] bg-[#111318]/90 px-3 py-1 text-[11px] font-semibold text-[#CFA861]">
-                                {pk.canRon
-                                  ? "Peluang Ron! Klik POKAJAN! atau Lewati"
-                                  : pk.turnPhase === "RON_WINDOW"
-                                    ? "Menunggu pemain lain merespons Ron..."
-                                    : isMyPokajanTurn &&
-                                        pk.turnPhase === "WAIT_DRAW"
-                                      ? "Giliranmu · Klik Dek untuk tarik kartu"
-                                      : isMyPokajanTurn &&
-                                          pk.turnPhase === "WAIT_DISCARD"
-                                        ? canTsumo
-                                          ? "Tsumo siap! Klik POKAJAN! atau buang 1 kartu"
-                                          : "Giliranmu · Klik 1 kartu di tangan untuk dibuang"
-                                        : `Menunggu giliran ${pk.seats[pk.activeSeatIndex]?.nickname ?? "pemain lain"}...`}
-                              </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-2 tabletop:w-[190px] tabletop:shrink-0 tabletop:justify-end">
-                              {rightSeat
-                                ? renderCardBacks(rightSeat.handCount, "right")
-                                : null}
-                              {rightSeat
-                                ? renderFloatingBadge(
-                                    rightSeat,
-                                    (myIdx + 3) % 4,
-                                    true
-                                  )
-                                : null}
-                            </div>
-                          </div>
-
-                          {/* Bottom: Floating My Badge + Full-Art Hand Directly on Felt + Call Buttons */}
-                          <div className="relative z-10 flex flex-wrap items-end justify-between gap-3 pb-1">
-                            {bottomSeat
-                              ? renderFloatingBadge(
-                                  bottomSeat,
-                                  myIdx,
-                                  false,
-                                  false
-                                )
-                              : null}
-
-                            <div className="justify-safe-center flex w-full min-w-0 flex-1 items-end gap-1 overflow-x-auto px-2 py-2">
-                              {pk.myHand.map((card) => {
-                                const cStyle = POKAJAN_COLOR_STYLES[card.color];
-                                const canDiscard =
-                                  isMyPokajanTurn &&
-                                  pk.turnPhase === "WAIT_DISCARD" &&
-                                  !actionBusy;
-                                const isBonus =
-                                  card.characterId === pk.bonusCharacter.id;
-                                const isGlow = glowUidSet.has(card.uid);
-                                return (
-                                  <button
-                                    key={card.uid}
-                                    type="button"
-                                    disabled={!canDiscard}
-                                    onClick={() =>
-                                      runAction({
-                                        type: "pokajan_discard",
-                                        cardUid: card.uid,
-                                      })
-                                    }
-                                    className={`group relative aspect-[734/1024] w-[82px] shrink-0 overflow-hidden rounded-lg border-[3px] bg-white text-left shadow-xl transition-all sm:w-[90px] ${
-                                      isGlow
-                                        ? "border-[#ffe866] shadow-[0_0_18px_rgba(255,232,102,0.9)]"
-                                        : canDiscard
-                                          ? "cursor-pointer border-white hover:-translate-y-2.5 hover:border-[#F0C457]"
-                                          : "cursor-default border-white"
-                                    }`}
-                                  >
-                                    {card.imageUrl ? (
-                                      <img
-                                        src={card.imageUrl}
-                                        alt={card.name}
-                                        className="absolute inset-0 h-full w-full object-cover object-top"
-                                      />
-                                    ) : (
-                                      <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-[#161f36] font-display text-2xl font-black text-[#F0C457]">
-                                        {card.kanjiMark}
-                                      </div>
-                                    )}
-                                    <span
-                                      className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[8px] font-black uppercase ${cStyle.badge}`}
-                                    >
-                                      {cStyle.label}
-                                    </span>
-                                    {isBonus ? (
-                                      <span className="absolute right-1 top-1 rounded bg-[#0D111C]/90 px-1 py-0.5 text-[8px] font-black text-[#41DFB3] ring-1 ring-[#41DFB3]/70">
-                                        +100
-                                      </span>
-                                    ) : null}
-                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-white/95 via-white/85 to-transparent px-1.5 pb-1 pt-3">
-                                      <p className="truncate text-[9px] font-black text-[#16243d]">
-                                        {card.name}
-                                      </p>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            <div className="flex flex-col items-end gap-1.5">
-                              {pk.myTenpai?.isTenpai && !canCallPokajan ? (
-                                <span
-                                  title={`Menunggu: ${pk.myTenpai.waitingNames.join(", ")}`}
-                                  className="rounded-lg border border-[#F0C457]/60 bg-[#0d111c]/90 px-2.5 py-1 text-[10px] font-black text-[#F0C457]"
-                                >
-                                  TENPAI · Tunggu {pk.myTenpai.waitingNames.slice(0, 2).join(" / ")}
-                                </span>
-                              ) : null}
-                              {canCallPokajan ? (
-                                <button
-                                  type="button"
-                                  disabled={actionBusy}
-                                  onClick={() =>
-                                    runAction({ type: "pokajan_call" })
-                                  }
-                                  className="min-h-[40px] animate-pulse rounded-xl border-2 border-white bg-gradient-to-r from-[#ffe259] to-[#ffa726] px-4 text-sm font-black italic text-[#261200] shadow-[0_0_24px_rgba(255,214,70,0.85)]"
-                                >
-                                  POKAJAN! · {activeYaku?.totalScore ?? 0}
-                                </button>
-                              ) : null}
-                              {pk.canRon ? (
-                                <button
-                                  type="button"
-                                  disabled={actionBusy}
-                                  onClick={() =>
-                                    runAction({ type: "pokajan_pass" })
-                                  }
-                                  className="min-h-[34px] rounded-full border border-white/40 bg-[#0d111c]/85 px-3 text-xs font-bold text-white hover:bg-white/20"
-                                >
-                                  Lewati
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()
+                    <PokajanArenaPanel
+                      data={state.pokajan}
+                      myPlayerId={me.id}
+                      actionBusy={actionBusy}
+                      chatCount={liveChatMessages.length}
+                      isChatOpen={arenaDrawer === "chat"}
+                      onDraw={handlePokajanDraw}
+                      onDiscard={handlePokajanDiscard}
+                      onCall={handlePokajanCall}
+                      onPass={handlePokajanPass}
+                      onToggleChat={handleTogglePokajanChat}
+                    />
                   ) : activeGameMode === "impostor" && state.impostor ? (
                     <ImpostorArenaPanel
                       data={state.impostor}

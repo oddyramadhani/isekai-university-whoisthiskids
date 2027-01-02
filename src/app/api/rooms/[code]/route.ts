@@ -180,6 +180,9 @@ export async function GET(
     const isHeartbeatPoll = request.nextUrl.searchParams.get("hb") === "1";
     const isSpectateRequested =
       request.nextUrl.searchParams.get("spectate") === "1";
+    const skipMessages = request.nextUrl.searchParams.get("msgs") === "0";
+    const isPokajanPlaying =
+      roomMeta.status === "PLAYING" && roomMeta.game_mode_hint === "pokajan";
     const tokenHash = playerToken ? hashSessionToken(playerToken) : "";
 
     const isTriviaActive =
@@ -284,6 +287,38 @@ export async function GET(
 
     let hasLastSeenCol = true;
     const fetchPlayers = async (): Promise<DbPlayerRow[]> => {
+      if (isPokajanPlaying) {
+        try {
+          return (await sql`
+            SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
+                   rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+                   rp.last_seen_at,
+                   NULL::text AS username_slug, NULL::text AS granted_title,
+                   NULL::text AS granted_title_color, 0::int AS wins,
+                   NULL::text AS banner_id, NULL::text AS banner_image_url,
+                   NULL::text AS avatar_image_url, NULL::text AS accent_color
+            FROM room_players rp
+            WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
+            ORDER BY rp.joined_at ASC
+          `) as DbPlayerRow[];
+        } catch (err) {
+          if (isPgUndefinedColumn(err)) {
+            hasLastSeenCol = false;
+            return (await sql`
+              SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
+                     rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
+                     NULL::text AS username_slug, NULL::text AS granted_title,
+                     NULL::text AS granted_title_color, 0::int AS wins,
+                     NULL::text AS banner_id, NULL::text AS banner_image_url,
+                     NULL::text AS avatar_image_url, NULL::text AS accent_color
+              FROM room_players rp
+              WHERE rp.room_code = ${code} AND rp.kicked_at IS NULL
+              ORDER BY rp.joined_at ASC
+            `) as DbPlayerRow[];
+          }
+          throw err;
+        }
+      }
       try {
         return (await sql`
           SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
@@ -324,9 +359,14 @@ export async function GET(
       }
     };
 
-    let messagesMode: "full" | "delta" = canUseDelta ? "delta" : "full";
+    let messagesMode: "full" | "delta" | "skipped" = skipMessages
+      ? "skipped"
+      : canUseDelta
+        ? "delta"
+        : "full";
     let hasMessageUpdatedAtCol = true;
     const fetchMessages = async (): Promise<DbMessageRow[]> => {
+      if (skipMessages) return [];
       if (canUseDelta && validAfterIso) {
         try {
           return (await sql`
@@ -797,8 +837,12 @@ export async function GET(
       : messages;
 
     let lastMessageSyncAt: string | null =
-      hasMessageUpdatedAtCol && messagesMode === "delta" ? validAfterIso : null;
-    if (hasMessageUpdatedAtCol && room.status === "PLAYING") {
+      skipMessages
+        ? validAfterIso
+        : hasMessageUpdatedAtCol && messagesMode === "delta"
+          ? validAfterIso
+          : null;
+    if (!skipMessages && hasMessageUpdatedAtCol && room.status === "PLAYING") {
       for (const m of allMessages) {
         if (m.sync_at && (!lastMessageSyncAt || m.sync_at > lastMessageSyncAt)) {
           lastMessageSyncAt = m.sync_at;
@@ -843,7 +887,11 @@ export async function GET(
 
     const sanitizedPokajan =
       gameMode === "pokajan"
-        ? buildSanitizedPokajanDTO(settings.pokajan, me?.id)
+        ? buildSanitizedPokajanDTO(
+            settings.pokajan,
+            me?.id,
+            room.status === "FINISHED"
+          )
         : null;
     const sanitizedImpostor =
       gameMode === "impostor"

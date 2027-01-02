@@ -5,13 +5,41 @@ import {
   compactPokajanState,
   evaluatePokajanHand,
   findPokajanTenpaiWaits,
+  hasPokajanYaku,
   hydratePokajanState,
   type CompactPokajanRoomState,
+  type PokajanCard,
   type PokajanRoomState,
   type PokajanTenpaiInfo,
   type PokajanYakuResult,
   type StoredPokajanState,
 } from "../pokajan-engine.ts";
+
+export interface PokajanClientDTO {
+  presetId: string;
+  seriesList: string[];
+  bonusCharacter: PokajanRoomState["bonusCharacter"];
+  deckCount: number;
+  activeSeatIndex: number;
+  turnPhase: PokajanRoomState["turnPhase"];
+  lastDiscard: PokajanRoomState["lastDiscard"];
+  ronEligibleSeatIds: string[];
+  lastCallBanner: PokajanRoomState["lastCallBanner"];
+  seats: Array<{
+    seatId: string;
+    nickname: string;
+    isBot: boolean;
+    coins: number;
+    handCount: number;
+    discardCount: number;
+    discards: PokajanCard[];
+  }>;
+  myHand: PokajanCard[];
+  myEval: PokajanYakuResult | null;
+  myTenpai: PokajanTenpaiInfo | null;
+  canRon: boolean;
+  myRonEval: PokajanYakuResult | null;
+}
 
 export function applyPokajanWin(
   pk: PokajanRoomState,
@@ -164,11 +192,7 @@ export function advancePokajanBots(pk: PokajanRoomState): boolean {
 
     const eligible = pk.seats
       .filter((_, idx) => idx !== pk.activeSeatIndex)
-      .filter(
-        (s) =>
-          evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
-            .matched
-      )
+      .filter((s) => hasPokajanYaku([...s.hand, discard]))
       .map((s) => s.seatId);
 
     if (eligible.length > 0) {
@@ -260,11 +284,10 @@ export function stepPokajanAction(
       nextActiveTurnPlayerId: string | null;
     }
   | { ok: false; status: number; error: string } {
-  const hydrated = hydratePokajanState(stored);
-  if (!hydrated) {
+  const pk = hydratePokajanState(stored);
+  if (!pk) {
     return { ok: false, status: 409, error: "State Pokajan tidak valid." };
   }
-  const pk: PokajanRoomState = structuredClone(hydrated);
   const mySeatIdx = pk.seats.findIndex(
     (s) => !s.isBot && s.seatId === actorId
   );
@@ -312,10 +335,7 @@ export function stepPokajanAction(
 
     const eligible = pk.seats
       .filter((_, idx) => idx !== mySeatIdx)
-      .filter(
-        (s) =>
-          evaluatePokajanHand([...s.hand, card], pk.bonusCharacter.id).matched
-      )
+      .filter((s) => hasPokajanYaku([...s.hand, card]))
       .map((s) => s.seatId);
 
     if (eligible.length > 0) {
@@ -420,9 +440,8 @@ export function advancePokajanOnTimeout(stored: StoredPokajanState): {
   nextActiveTurnPlayerId: string | null;
   timedOutNickname: string;
 } | null {
-  const hydrated = hydratePokajanState(stored);
-  if (!hydrated) return null;
-  const pk: PokajanRoomState = structuredClone(hydrated);
+  const pk = hydratePokajanState(stored);
+  if (!pk) return null;
 
   let timedOutNickname = "Pemain AFK";
   let finished = false;
@@ -470,11 +489,7 @@ export function advancePokajanOnTimeout(stored: StoredPokajanState): {
 
       const eligible = pk.seats
         .filter((_, idx) => idx !== pk.activeSeatIndex)
-        .filter(
-          (s) =>
-            evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
-              .matched
-        )
+        .filter((s) => hasPokajanYaku([...s.hand, discard]))
         .map((s) => s.seatId);
 
       if (eligible.length > 0) {
@@ -512,9 +527,8 @@ export function convertPokajanPlayerToBot(
   finished: boolean;
   nextActiveTurnPlayerId: string | null;
 } | null {
-  const hydrated = hydratePokajanState(stored);
-  if (!hydrated) return null;
-  const pk: PokajanRoomState = structuredClone(hydrated);
+  const pk = hydratePokajanState(stored);
+  if (!pk) return null;
   const seatIdx = pk.seats.findIndex((s) => !s.isBot && s.seatId === playerId);
   if (seatIdx < 0) return null;
 
@@ -533,11 +547,7 @@ export function convertPokajanPlayerToBot(
       pk.lastDiscard = { seatId: seat.seatId, card: discard };
       const eligible = pk.seats
         .filter((_, idx) => idx !== seatIdx)
-        .filter(
-          (s) =>
-            evaluatePokajanHand([...s.hand, discard], pk.bonusCharacter.id)
-              .matched
-        )
+        .filter((s) => hasPokajanYaku([...s.hand, discard]))
         .map((s) => s.seatId);
       if (eligible.length > 0) {
         pk.ronEligibleSeatIds = eligible;
@@ -566,32 +576,47 @@ export function convertPokajanPlayerToBot(
 
 export function buildSanitizedPokajanDTO(
   stored: StoredPokajanState | null | undefined,
-  myPlayerId: string | undefined
-) {
-  const pk = hydratePokajanState(stored);
+  myPlayerId: string | undefined,
+  isFinished = false
+): PokajanClientDTO | null {
+  const pk =
+    !stored || typeof stored !== "object"
+      ? null
+      : "v" in stored && stored.v === 2
+        ? hydratePokajanState(stored)
+        : (stored as PokajanRoomState);
   if (!pk) return null;
 
   const myPokajanSeat = myPlayerId
     ? pk.seats.find((s) => !s.isBot && s.seatId === myPlayerId) ?? null
     : null;
   const canRon = Boolean(
-    myPlayerId &&
+    !isFinished &&
+      myPlayerId &&
       pk.turnPhase === "RON_WINDOW" &&
       pk.ronEligibleSeatIds.includes(myPlayerId) &&
       pk.lastDiscard
   );
-  const allTableCards = [
-    ...pk.deck,
-    ...pk.seats.flatMap((s) => [...s.hand, ...s.discards]),
-  ];
-  const myTenpai: PokajanTenpaiInfo | null =
-    myPokajanSeat && myPokajanSeat.hand.length <= 7
-      ? findPokajanTenpaiWaits(
-          myPokajanSeat.hand,
-          allTableCards,
-          pk.bonusCharacter.id
-        )
-      : null;
+  const myEval = myPokajanSeat
+    ? evaluatePokajanHand(myPokajanSeat.hand, pk.bonusCharacter.id)
+    : null;
+  const shouldComputeTenpai = Boolean(
+    !isFinished &&
+      myPokajanSeat &&
+      myPokajanSeat.hand.length > 0 &&
+      myPokajanSeat.hand.length <= 7
+  );
+  const myTenpai: PokajanTenpaiInfo | null = shouldComputeTenpai
+    ? findPokajanTenpaiWaits(
+        myPokajanSeat!.hand,
+        [
+          ...pk.deck,
+          ...pk.seats.flatMap((s) => [...s.hand, ...s.discards]),
+        ],
+        pk.bonusCharacter.id,
+        myEval ?? undefined
+      )
+    : null;
 
   return {
     presetId: pk.presetId,
@@ -609,12 +634,11 @@ export function buildSanitizedPokajanDTO(
       isBot: s.isBot,
       coins: s.coins,
       handCount: s.hand.length,
-      discards: s.discards,
+      discardCount: s.discards.length,
+      discards: s.discards.slice(-8),
     })),
     myHand: myPokajanSeat ? myPokajanSeat.hand : [],
-    myEval: myPokajanSeat
-      ? evaluatePokajanHand(myPokajanSeat.hand, pk.bonusCharacter.id)
-      : null,
+    myEval,
     myTenpai,
     canRon,
     myRonEval:

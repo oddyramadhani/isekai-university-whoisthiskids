@@ -74,9 +74,14 @@ let tournamentsCache: {
   rows: CachedTournamentRow[];
   expiresAt: number;
 } | null = null;
+let pokajanEligibleOriginsCache: {
+  origins: string[];
+  expiresAt: number;
+} | null = null;
 
 // 30-minute in-memory TTL + 24-hour cross-lambda Next.js Data Cache (invalidated on admin edits)
 const CHARACTER_CACHE_TTL_MS = 30 * 60_000;
+const POKAJAN_ORIGINS_CACHE_TTL_MS = 20 * 60_000;
 const HOME_SHOWCASE_TTL_MS = 30 * 60_000;
 const LEADERBOARD_CACHE_TTL_MS = 60_000;
 const TOURNAMENTS_CACHE_TTL_MS = 15_000;
@@ -267,6 +272,7 @@ export async function invalidateCharacterCache(): Promise<void> {
   topCharactersCache.clear();
   dailyTargetCache.clear();
   homeShowcaseCache = null;
+  pokajanEligibleOriginsCache = null;
   await revalidateCacheTagSafe(CHARACTERS_CACHE_TAG);
 }
 
@@ -1717,7 +1723,8 @@ export async function getPokajanPoolFromDb(
 
   const collected = new Map<string, PreviewCharacter>();
 
-  if (preset && preset.seriesHints.length > 0) {
+  const loadPresetRows = async (): Promise<DbCharacterRow[]> => {
+    if (!preset || preset.seriesHints.length === 0) return [];
     const hintPatterns = new Set<string>();
     for (const hint of preset.seriesHints) {
       const expanded = expandSqlSearchPatterns(hint);
@@ -1725,57 +1732,89 @@ export async function getPokajanPoolFromDb(
         for (const pat of group) hintPatterns.add(pat);
       }
     }
-    if (hintPatterns.size > 0) {
-      const patternArr = Array.from(hintPatterns);
-      const presetRows = (await sql`
-        WITH ranked AS (
-          SELECT id, name, aliases, origin, media_type, category, category_label,
-                 kanji_mark, traits, LEFT(fact_sheet, 180) AS fact_sheet,
-                 crest_tone, rating, image_url,
-                 ROW_NUMBER() OVER (PARTITION BY LOWER(origin) ORDER BY rating DESC, id ASC) AS rn
-          FROM characters
-          WHERE origin ILIKE ANY(${patternArr}::text[])
-        )
+    if (hintPatterns.size === 0) return [];
+    const patternArr = Array.from(hintPatterns);
+    return (await sql`
+      WITH ranked AS (
         SELECT id, name, aliases, origin, media_type, category, category_label,
-               kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-        FROM ranked
-        WHERE rn <= 16
-        ORDER BY rating DESC
-        LIMIT 160
-      `) as DbCharacterRow[];
-      for (const r of presetRows) {
-        collected.set(r.id, mapDbCharacter(r));
-      }
+               kanji_mark, traits, LEFT(fact_sheet, 180) AS fact_sheet,
+               crest_tone, rating, image_url,
+               ROW_NUMBER() OVER (PARTITION BY LOWER(origin) ORDER BY rating DESC, id ASC) AS rn
+        FROM characters
+        WHERE origin ILIKE ANY(${patternArr}::text[])
+      )
+      SELECT id, name, aliases, origin, media_type, category, category_label,
+             kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+      FROM ranked
+      WHERE rn <= 16
+      ORDER BY rating DESC
+      LIMIT 160
+    `) as DbCharacterRow[];
+  };
+
+  const loadRandomSeriesRows = async (): Promise<DbCharacterRow[]> => {
+    const now = Date.now();
+    let origins: string[];
+    if (
+      pokajanEligibleOriginsCache &&
+      now < pokajanEligibleOriginsCache.expiresAt
+    ) {
+      origins = pokajanEligibleOriginsCache.origins;
+    } else {
+      const originRows = (await sql`
+        SELECT origin
+        FROM characters
+        WHERE image_url IS NOT NULL
+        GROUP BY origin
+        HAVING COUNT(*) >= 4
+      `) as Array<{ origin: string }>;
+      origins = originRows.map((r) => r.origin).filter(Boolean);
+      pokajanEligibleOriginsCache = {
+        origins,
+        expiresAt: now + POKAJAN_ORIGINS_CACHE_TTL_MS,
+      };
     }
+
+    if (origins.length === 0) return [];
+
+    // Pick 10 distinct random origins in JS (Fisher-Yates partial shuffle, avoids ORDER BY RANDOM() full-table scan)
+    const poolCopy = origins.slice();
+    const takeCount = Math.min(10, poolCopy.length);
+    for (let i = 0; i < takeCount; i++) {
+      const j = i + Math.floor(Math.random() * (poolCopy.length - i));
+      const tmp = poolCopy[i];
+      poolCopy[i] = poolCopy[j];
+      poolCopy[j] = tmp;
+    }
+    const pickedOrigins = poolCopy.slice(0, takeCount);
+
+    return (await sql`
+      WITH ranked AS (
+        SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
+               c.kanji_mark, c.traits, LEFT(c.fact_sheet, 180) AS fact_sheet,
+               c.crest_tone, c.rating, c.image_url,
+               ROW_NUMBER() OVER (PARTITION BY c.origin ORDER BY c.rating DESC, c.id ASC) AS rn
+        FROM characters c
+        WHERE c.origin = ANY(${pickedOrigins}::text[])
+          AND c.image_url IS NOT NULL
+      )
+      SELECT id, name, aliases, origin, media_type, category, category_label,
+             kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
+      FROM ranked
+      WHERE rn <= 10
+      LIMIT 100
+    `) as DbCharacterRow[];
+  };
+
+  // Run preset fetch and cached-origin narrow random fetch in parallel
+  const [presetRows, randomSeriesRows] = await Promise.all([
+    loadPresetRows(),
+    loadRandomSeriesRows(),
+  ]);
+
+  for (const r of presetRows) {
+    collected.set(r.id, mapDbCharacter(r));
   }
-
-  // Always include 10 random 4+-member series (up to 100 rows) so "random" preset & partial presets never run dry
-  const randomSeriesRows = (await sql`
-    WITH eligible_origins AS (
-      SELECT origin
-      FROM characters
-      WHERE image_url IS NOT NULL
-      GROUP BY origin
-      HAVING COUNT(*) >= 4
-      ORDER BY RANDOM()
-      LIMIT 10
-    ),
-    ranked AS (
-      SELECT c.id, c.name, c.aliases, c.origin, c.media_type, c.category, c.category_label,
-             c.kanji_mark, c.traits, LEFT(c.fact_sheet, 180) AS fact_sheet,
-             c.crest_tone, c.rating, c.image_url,
-             ROW_NUMBER() OVER (PARTITION BY c.origin ORDER BY c.rating DESC, c.id ASC) AS rn
-      FROM characters c
-      JOIN eligible_origins e ON e.origin = c.origin
-      WHERE c.image_url IS NOT NULL
-    )
-    SELECT id, name, aliases, origin, media_type, category, category_label,
-           kanji_mark, traits, fact_sheet, crest_tone, rating, image_url
-    FROM ranked
-    WHERE rn <= 10
-    LIMIT 100
-  `) as DbCharacterRow[];
-
   for (const r of randomSeriesRows) {
     if (!collected.has(r.id)) {
       collected.set(r.id, mapDbCharacter(r));
