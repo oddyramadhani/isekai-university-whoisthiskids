@@ -41,10 +41,8 @@ import {
   CheckSealIcon,
   ChevronLeftIcon,
   CopyDocIcon,
-  CrossSealIcon,
   FilterSlidersIcon,
   HelpGuideIcon,
-  PlusInviteIcon,
   QuillNoteIcon,
   SealedCardIcon,
   SearchGlassIcon,
@@ -78,6 +76,7 @@ import {
   RevealedIdentityCard,
   SealedIdentityCard,
 } from "./StudentTarotCard";
+import { StrongholdLobby } from "./StrongholdLobby";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 import LandingEditorialSections, {
   type CodLeaderboardRowView,
@@ -439,6 +438,9 @@ export default function PreviewApp({
   const [partyFinish, setPartyFinish] =
     useState<PartyFinishMode>("full-ranking");
   const [myReady, setMyReady] = useState<boolean>(true);
+  const [demoLobbyWins, setDemoLobbyWins] = useState<Record<string, number>>(
+    {}
+  );
 
   // Assign stage state (100% DB / API character catalog)
   const [searchQuery, setSearchQuery] = useState("");
@@ -1048,6 +1050,7 @@ export default function PreviewApp({
         text: `Tebakan cocok dengan "${mySecretTarget.name}". Membuka segel kartu...`,
       });
       setMatchOutcome("won");
+      setDemoLobbyWins((prev) => ({ ...prev, me: (prev.me ?? 0) + 1 }));
       if (discordConnected) {
         setUserWins((prev) => prev + 1);
         setUserPoints((prev) => prev + 100);
@@ -1346,8 +1349,8 @@ export default function PreviewApp({
           ? "min-h-screen bg-[#111318] text-[#ECEAE4]"
           : stage === "play"
             ? isDemoRoute
-              ? "min-h-[calc(100dvh-var(--demo-nav-h,0px))] bg-[#111318] text-[#ECEAE4] lg:h-[calc(100dvh-var(--demo-nav-h,0px))] lg:overflow-hidden"
-              : "min-h-screen bg-[#111318] text-[#ECEAE4] lg:h-dvh lg:overflow-hidden"
+              ? "min-h-[calc(100dvh-var(--demo-nav-h,0px))] bg-[#111318] text-[#ECEAE4]"
+              : "min-h-dvh bg-[#111318] text-[#ECEAE4]"
             : "min-h-screen bg-[#111318] text-[#ECEAE4]"
       }`}
     >
@@ -1376,7 +1379,7 @@ export default function PreviewApp({
           <button
             type="button"
             onClick={() => setStage("landing")}
-            className="flex min-h-[44px] shrink-0 items-center gap-2.5 pr-1 text-left transition-transform hover:scale-[1.01]"
+            className="flex min-h-[44px] min-w-0 shrink items-center gap-2.5 pr-1 text-left transition-transform hover:scale-[1.01]"
           >
             <img
               src={iuLogo.src}
@@ -1385,11 +1388,11 @@ export default function PreviewApp({
               height={40}
               className="h-10 w-10 shrink-0 object-contain"
             />
-            <span>
-              <span className="block font-display text-sm font-bold uppercase tracking-tight text-[#ECEAE4] sm:text-base">
+            <span className="min-w-0">
+              <span className="block truncate font-display text-sm font-bold uppercase tracking-tight text-[#ECEAE4] sm:text-base">
                 Isekai University
               </span>
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#949BA8]">
+              <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-[#949BA8]">
                 {isDemoRoute ? "Demo Arena" : "Who is this kids??"}
               </span>
             </span>
@@ -1399,7 +1402,7 @@ export default function PreviewApp({
           {backendMode === "preview" ? (
             <nav
               aria-label="Navigasi layar preview"
-              className="order-3 flex w-full items-center gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:order-2 lg:w-auto lg:gap-5"
+              className="order-3 flex w-full flex-wrap items-center gap-x-3.5 gap-y-0.5 lg:order-2 lg:w-auto lg:flex-nowrap lg:gap-5"
             >
               {STAGE_NAV.map((item) => {
                 const isActive = stage === item.id;
@@ -1489,7 +1492,7 @@ export default function PreviewApp({
                 <div
                   role="menu"
                   aria-label="Menu akun"
-                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22] p-1.5 text-[#ECEAE4]"
+                  className="absolute right-0 mt-2 w-56 max-w-[calc(100dvw-1.5rem)] overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22] p-1.5 text-[#ECEAE4]"
                 >
                   <div className="border-b border-[#2B303C] px-3 py-2">
                     <p className="truncate font-display text-sm font-bold text-[#ECEAE4]">
@@ -1584,9 +1587,9 @@ export default function PreviewApp({
 
       <main
         id="main-content"
-        className={`relative z-10 mx-auto w-full flex-1 ${
+        className={`relative mx-auto w-full min-w-0 flex-1 ${
           stage === "play"
-            ? "max-w-none px-3 py-2 sm:px-4 lg:flex lg:min-h-0 lg:flex-col"
+            ? "max-w-none px-3 py-2 sm:px-4 tabletop:flex tabletop:min-h-0 tabletop:flex-col"
             : isCodLanding
               ? "max-w-none px-0 py-0"
               : "max-w-6xl px-4 py-8 sm:px-6 sm:py-10"
@@ -1745,9 +1748,9 @@ export default function PreviewApp({
           ) : (
             <div className="space-y-8">
               {/* Hero Stage */}
-              <section className="relative grid items-center gap-8 lg:grid-cols-12">
+              <section className="relative flex flex-col items-center gap-8 lg:flex-row">
                 {/* Left 7 Cols: Tactical Headline + Split Play Command Console */}
-                <div className="relative z-10 space-y-5 lg:col-span-7">
+                <div className="relative z-10 w-full min-w-0 flex-1 space-y-5">
                   <div>
                     <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#ECEAE4] sm:text-5xl">
                       Isekai <span className="text-[#8EB0EC]">University</span>
@@ -1778,7 +1781,7 @@ export default function PreviewApp({
 
                       <form
                         onSubmit={handleJoinRoom}
-                        className="flex flex-1 items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] p-1 focus-within:border-[#5682D4]"
+                        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] p-1 focus-within:border-[#5682D4]"
                       >
                         <label htmlFor="room-code-input" className="sr-only">
                           Kode Room
@@ -1792,7 +1795,7 @@ export default function PreviewApp({
                             if (entryError) setEntryError("");
                           }}
                           placeholder="Kode room: ISU-742"
-                          className="min-h-[40px] w-full bg-transparent px-3 text-xs font-bold uppercase tracking-wider text-[#ECEAE4] placeholder:font-normal placeholder:tracking-normal placeholder:text-[#949BA8] focus:outline-none sm:text-sm"
+                          className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-xs font-bold uppercase tracking-wider text-[#ECEAE4] placeholder:font-normal placeholder:tracking-normal placeholder:text-[#949BA8] focus:outline-none sm:text-sm"
                         />
                         <button
                           type="submit"
@@ -1842,7 +1845,7 @@ export default function PreviewApp({
                 </div>
 
                 {/* Right 5 Cols: Dual-Card Display */}
-                <div className="hover-zone relative z-10 flex items-center justify-center gap-3.5 lg:col-span-5">
+                <div className="hover-zone relative z-10 flex w-full flex-wrap items-center justify-center gap-3 sm:gap-3.5 lg:w-[42%] lg:shrink-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -1855,7 +1858,7 @@ export default function PreviewApp({
                     <ShuffleThemeIcon className="h-4 w-4" />
                   </button>
 
-                  <div className="transition-transform duration-300 sm:-rotate-2 sm:hover:rotate-0">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[128px] max-w-[190px] transition-transform duration-300 sm:-rotate-2 sm:hover:rotate-0 [&>div]:w-full">
                     <SealedIdentityCard
                       ownerName={activePlayerName}
                       livesRemaining={3}
@@ -1863,7 +1866,7 @@ export default function PreviewApp({
                       size="sm"
                     />
                   </div>
-                  <div className="transition-transform duration-300 sm:translate-y-2.5 sm:rotate-2 sm:hover:rotate-0">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[128px] max-w-[190px] transition-transform duration-300 sm:translate-y-2.5 sm:rotate-2 sm:hover:rotate-0 [&>div]:w-full">
                     <RevealedIdentityCard
                       ownerName="TARGET // LAWAN"
                       character={showcaseCard}
@@ -1875,8 +1878,8 @@ export default function PreviewApp({
               </section>
 
               {/* Second Band: Player Telemetry Card (4 cols) + Championship Standings (8 cols) */}
-              <section className="grid items-stretch gap-5 lg:grid-cols-12">
-                <div className="lg:col-span-4">
+              <section className="flex flex-col items-stretch gap-5 lg:flex-row">
+                <div className="w-full min-w-0 lg:w-[340px] lg:shrink-0 xl:w-[380px]">
                   <UserProfileCard
                     id="profile-card"
                     nickname={nickname}
@@ -1897,7 +1900,7 @@ export default function PreviewApp({
                 </div>
 
                 {/* Season Leaderboard */}
-                <div className="flex flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6 lg:col-span-8">
+                <div className="flex min-w-0 flex-1 flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:p-6">
                   {(() => {
                     const top1 = landingLeaderboardRows[0] ?? null;
                     const top2 = landingLeaderboardRows[1] ?? null;
@@ -1933,12 +1936,8 @@ export default function PreviewApp({
                           <>
                             {/* Top 3 Podium */}
                             <div
-                              className={`grid items-end gap-2.5 sm:gap-3 ${
-                                podiumSlots.length === 1
-                                  ? "mx-auto max-w-xs grid-cols-1"
-                                  : podiumSlots.length === 2
-                                    ? "grid-cols-2"
-                                    : "grid-cols-3"
+                              className={`flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-end sm:gap-3 ${
+                                podiumSlots.length === 1 ? "mx-auto max-w-xs" : ""
                               }`}
                             >
                               {podiumSlots.map((slot) => {
@@ -1957,7 +1956,7 @@ export default function PreviewApp({
                                     style={{
                                       background: presetBanner.background,
                                     }}
-                                    className={`group relative flex flex-col items-center overflow-hidden rounded-xl border px-3 text-center transition-transform hover:-translate-y-0.5 ${
+                                    className={`group relative flex min-w-0 flex-1 flex-col items-center overflow-hidden rounded-xl border px-3 text-center transition-transform hover:-translate-y-0.5 ${
                                       isFirst
                                         ? "border-[#CFA861] py-5"
                                         : "border-[#2B303C] py-4 hover:border-[#5682D4]"
@@ -2040,33 +2039,33 @@ export default function PreviewApp({
                             {/* Mobile-Friendly Column-Aligned Ranks #4+ */}
                             {restRows.length > 0 ? (
                               <div className="mt-5">
-                                <div className="grid grid-cols-[40px_minmax(0,1fr)_60px_76px] sm:grid-cols-[48px_minmax(0,1fr)_84px_92px] items-center border-b border-[#2B303C] pb-2 text-[10.5px] font-semibold text-[#949BA8]">
-                                  <span>Rank</span>
-                                  <span>Pemain</span>
-                                  <span className="text-right">Menang</span>
-                                  <span className="text-right">Poin</span>
+                                <div className="flex items-center gap-2 border-b border-[#2B303C] pb-2 text-[10.5px] font-semibold text-[#949BA8] sm:gap-3">
+                                  <span className="w-8 shrink-0 sm:w-10">Rank</span>
+                                  <span className="min-w-0 flex-1">Pemain</span>
+                                  <span className="w-12 shrink-0 text-right sm:w-16">Menang</span>
+                                  <span className="w-16 shrink-0 text-right sm:w-20">Poin</span>
                                 </div>
                                 <div className="divide-y divide-[#2B303C] text-xs">
                                   {restRows.map((row) => (
                                     <div
                                       key={row.key}
-                                      className={`grid grid-cols-[40px_minmax(0,1fr)_60px_76px] sm:grid-cols-[48px_minmax(0,1fr)_84px_92px] items-center py-2.5 ${
+                                      className={`flex items-center gap-2 py-2.5 sm:gap-3 ${
                                         row.isMe ? "text-[#8EB0EC]" : ""
                                       }`}
                                     >
-                                      <span className="font-bold tabular-nums text-[#949BA8]">
+                                      <span className="w-8 shrink-0 font-bold tabular-nums text-[#949BA8] sm:w-10">
                                         #{row.rank}
                                       </span>
                                       <Link
                                         href={`/u/${row.slug}`}
-                                        className="truncate pr-2 font-bold text-[#ECEAE4] transition-colors hover:text-[#8EB0EC]"
+                                        className="min-w-0 flex-1 truncate pr-1 font-bold text-[#ECEAE4] transition-colors hover:text-[#8EB0EC]"
                                       >
                                         {row.name}
                                       </Link>
-                                      <span className="text-right tabular-nums text-[#949BA8]">
+                                      <span className="w-12 shrink-0 text-right tabular-nums text-[#949BA8] sm:w-16">
                                         {row.wins}
                                       </span>
-                                      <span className="text-right font-bold tabular-nums text-[#ECEAE4]">
+                                      <span className="w-16 shrink-0 text-right font-bold tabular-nums text-[#ECEAE4] sm:w-20">
                                         {row.points.toLocaleString("id-ID")}
                                       </span>
                                     </div>
@@ -2113,17 +2112,17 @@ export default function PreviewApp({
           <section className="space-y-5">
             {/* Slim Room Phase Header */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setStage("landing")}
                   aria-label="Kembali ke Beranda"
                   title="Kembali ke Beranda"
-                  className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#ECEAE4] transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
                 >
                   <ChevronLeftIcon className="h-4 w-4" />
                 </button>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="font-display text-lg font-bold tracking-tight text-[#ECEAE4]">
                       Room {roomCode}
@@ -2135,7 +2134,7 @@ export default function PreviewApp({
                         copiedCode ? "Kode room tersalin" : "Salin kode room"
                       }
                       title={copiedCode ? "Kode tersalin" : "Salin kode room"}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#2B303C] bg-[#181B22] text-[#8EB0EC] transition-colors hover:border-[#3D67B5] hover:bg-[#1F232C]"
                     >
                       {copiedCode ? (
                         <CheckSealIcon className="h-3.5 w-3.5" />
@@ -2143,7 +2142,7 @@ export default function PreviewApp({
                         <CopyDocIcon className="h-3.5 w-3.5" />
                       )}
                     </button>
-                    <div className="ml-1 inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-0.5">
+                    <div className="inline-flex max-w-full flex-wrap rounded-lg border border-[#2B303C] bg-[#111318] p-0.5">
                       {[
                         { id: "duel" as const, label: "1v1" },
                         { id: "party4" as const, label: "4 Pemain" },
@@ -2154,7 +2153,7 @@ export default function PreviewApp({
                           type="button"
                           onClick={() => setPlayerMode(opt.id)}
                           aria-pressed={playerMode === opt.id}
-                          className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-semibold transition-colors ${
+                          className={`min-h-[36px] min-w-[44px] rounded-md px-3 text-[11px] font-semibold transition-colors ${
                             playerMode === opt.id
                               ? "bg-[#3D67B5] text-white"
                               : "text-[#949BA8] hover:text-[#ECEAE4]"
@@ -2171,7 +2170,7 @@ export default function PreviewApp({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 text-xs font-semibold">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <span className="rounded-md bg-[#3D67B5] px-3 py-1 text-white">
                   1. Lobby
                 </span>
@@ -2202,22 +2201,21 @@ export default function PreviewApp({
               </div>
             ) : null}
 
-            {/* Matte Slate Roster Cards Grid (Centered 1–4 cols) */}
-            <div className="flex flex-wrap justify-center gap-3.5 sm:gap-4">
-              {[
+            <StrongholdLobby
+              players={[
                 {
                   id: "me",
-                  rawName: activePlayerName,
                   nickname: activePlayerName,
                   isMe: true,
                   isHost: true,
                   isReady: myReady,
                   sigilId: selectedSigil,
                   bannerId: effectiveProfileConfig.bannerId,
-                  bannerImageUrl: sanitizeBannerUrl(
-                    effectiveProfileConfig.bannerImageUrl
-                  ),
-                  avatarImageUrl: safeNavAvatarUrl,
+                  bannerImageUrl:
+                    sanitizeBannerUrl(
+                      effectiveProfileConfig.bannerImageUrl
+                    ) ?? undefined,
+                  avatarImageUrl: safeNavAvatarUrl ?? undefined,
                   accentColor: effectiveProfileConfig.accentColor || "#5682D4",
                   grantedTitle:
                     liveUser?.grantedTitle ??
@@ -2227,6 +2225,7 @@ export default function PreviewApp({
                     liveUser?.grantedTitleColor ??
                     grantedTitleColorsBySlug[currentUserSlug] ??
                     "",
+                  lobbyWins: demoLobbyWins["me"] ?? 0,
                   wins: userWins,
                   hasDiscord: discordConnected,
                 },
@@ -2234,7 +2233,6 @@ export default function PreviewApp({
                   const sig = HOUSE_SIGILS[(idx + 1) % HOUSE_SIGILS.length];
                   return {
                     id: opp.name,
-                    rawName: opp.name,
                     nickname: opp.name,
                     isMe: false,
                     isHost: false,
@@ -2247,319 +2245,47 @@ export default function PreviewApp({
                     accentColor: "#5682D4",
                     grantedTitle: "",
                     grantedTitleColor: "",
+                    lobbyWins: demoLobbyWins[opp.name] ?? (idx === 0 ? 1 : 0),
                     wins: Math.max(0, 4 - idx),
                     hasDiscord: true,
                   };
                 }),
-              ].map((p) => {
-                const sig =
-                  HOUSE_SIGILS.find((s) => s.id === p.sigilId) ??
-                  HOUSE_SIGILS[0];
-                const presetBanner =
-                  PROFILE_BANNERS.find((b) => b.id === p.bannerId) ??
-                  PROFILE_BANNERS[
-                    HOUSE_SIGILS.findIndex((s) => s.id === sig.id) %
-                      PROFILE_BANNERS.length
-                  ];
-                const accent = p.accentColor || "#5682D4";
-                const frameBorder = p.isHost
-                  ? "border-[#CFA861]/85 shadow-[0_0_0_1px_rgba(207,168,97,0.2)]"
-                  : p.isReady
-                    ? "border-[#3D67B5] shadow-[0_0_0_1px_rgba(61,103,181,0.2)]"
-                    : "border-[#2B303C]";
-
-                return (
-                  <div
-                    key={p.id}
-                    className="party-card-shell hover-zone w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]"
-                  >
-                    <article
-                      style={{ background: presetBanner.background }}
-                      className={`relative flex h-[264px] w-full flex-col overflow-hidden rounded-xl border bg-[#181B22] transition-colors sm:h-[300px] ${frameBorder}`}
-                    >
-                      {p.bannerImageUrl ? (
-                        <img
-                          src={p.bannerImageUrl}
-                          alt=""
-                          width={260}
-                          height={340}
-                          referrerPolicy="no-referrer"
-                          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75"
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 flex items-center justify-center select-none font-display text-[104px] text-white/[0.06]"
-                        >
-                          {sig.kanji}
-                        </span>
-                      )}
-                      <div
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute inset-0 ${
-                          p.bannerImageUrl
-                            ? "bg-gradient-to-b from-[#111318]/80 via-[#111318]/35 to-[#111318]/95"
-                            : "bg-gradient-to-b from-[#111318]/30 via-transparent to-[#111318]/90"
-                        }`}
-                      />
-
-                      {/* Top Row */}
-                      <div className="relative z-10 flex shrink-0 items-center justify-between px-3 pt-3 sm:px-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            title="Online"
-                            className="h-2 w-2 shrink-0 rounded-full bg-[#3D67B5]"
-                          />
-                          {p.isHost ? (
-                            <span className="rounded-md bg-[#CFA861] px-2 py-0.5 text-[10px] font-bold text-[#121318]">
-                              Host
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-semibold tabular-nums text-[#ECEAE4]/85">
-                              {p.hasDiscord ? `${p.wins} menang` : "Tamu"}
-                            </span>
-                          )}
-                        </div>
-
-                        {!p.isMe ? (
-                          <button
-                            type="button"
-                            onClick={() => handleKickPlayer(p.rawName)}
-                            title={`Kick ${p.nickname}`}
-                            aria-label={`Kick ${p.nickname}`}
-                            className="hover-reveal flex h-7 w-7 items-center justify-center rounded-md border border-[#6E3843] bg-[#331F25] text-[#E68A95] transition-colors hover:bg-[#D96B78] hover:text-[#121318]"
-                          >
-                            <CrossSealIcon className="h-3.5 w-3.5" />
-                          </button>
-                        ) : (
-                          <span className="h-7" />
-                        )}
-                      </div>
-
-                      {/* Center: Avatar + Name + Sigil/Title */}
-                      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-3 py-2 text-center">
-                        <span
-                          style={{ color: accent }}
-                          className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-[#2B303C] bg-[#111318] font-display text-2xl font-bold shadow-lg sm:h-[72px] sm:w-[72px]"
-                        >
-                          {p.avatarImageUrl ? (
-                            <img
-                              src={p.avatarImageUrl}
-                              alt={p.nickname}
-                              width={72}
-                              height={72}
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            sig.kanji
-                          )}
-                        </span>
-
-                        <h2 className="mt-2.5 w-full truncate font-display text-sm font-bold text-[#ECEAE4] drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-base">
-                          {p.nickname}
-                        </h2>
-                        {p.grantedTitle ? (
-                          <span
-                            style={getGrantedTitleStyle(p.grantedTitleColor)}
-                            className={`mt-1 max-w-full truncate rounded-md border px-2.5 py-0.5 text-[10px] font-semibold ${
-                              getGrantedTitleStyle(p.grantedTitleColor)
-                                ? ""
-                                : "border-[#5E4E2E] bg-[#2B2418]/95 text-[#CFA861]"
-                            }`}
-                          >
-                            {p.grantedTitle}
-                          </span>
-                        ) : (
-                          <span className="mt-1 max-w-full truncate rounded-md border border-[#2B303C] bg-[#111318]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#B8BDC8]">
-                            {sig.shortLabel}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Bottom READY Button / Status */}
-                      <div className="relative z-10 shrink-0 px-2.5 pb-2.5 sm:px-3 sm:pb-3">
-                        {p.isMe ? (
-                          <button
-                            type="button"
-                            onClick={() => setMyReady((prev) => !prev)}
-                            className={`flex h-9 w-full items-center justify-center rounded-lg border text-xs font-bold uppercase tracking-wider transition-colors sm:h-10 ${
-                              p.isReady
-                                ? "border-[#5682D4] bg-[#3D67B5] text-white hover:bg-[#4974C4]"
-                                : "border-[#2B303C] bg-[#181B22]/95 text-[#ECEAE4] hover:border-[#5682D4] hover:bg-[#1F232C]"
-                            }`}
-                          >
-                            {p.isReady ? "SIAP" : "BELUM SIAP"}
-                          </button>
-                        ) : (
-                          <div
-                            className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border text-[11px] font-bold uppercase tracking-wider sm:h-10 ${
-                              p.isReady
-                                ? "border-[#3D67B5]/65 bg-[#1F232C]/95 text-[#8EB0EC]"
-                                : "border-[#2B303C] bg-[#111318]/90 text-[#949BA8]"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                p.isReady ? "bg-[#5682D4]" : "bg-[#4A5366]"
-                              }`}
-                            />
-                            <span>{p.isReady ? "SIAP" : "BELUM SIAP"}</span>
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  </div>
-                );
-              })}
-
-              {/* Empty Matte Invite Slot */}
-              {1 + partyOpponents.length < 8 ? (
-                <div className="party-card-shell w-[calc(50%-7.5px)] sm:w-[calc(33.333%-11px)] lg:w-[calc(25%-12.5px)]">
-                  <button
-                    type="button"
-                    onClick={handleCopyCode}
-                    className="group flex h-[264px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#2B303C] bg-[#181B22]/75 p-4 text-center transition-colors hover:border-[#5682D4] hover:bg-[#1F232C] sm:h-[300px]"
-                  >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] text-[#949BA8] transition-colors group-hover:border-[#5682D4] group-hover:bg-[#3D67B5] group-hover:text-white">
-                      <PlusInviteIcon className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="font-display text-sm font-bold text-[#ECEAE4]">
-                        {copiedCode ? "Kode Tersalin" : "Undang Teman"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[#949BA8]">
-                        Klik untuk salin kode
-                      </p>
-                    </div>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-
-            {/* Horizontal Bottom Command Dock */}
-            <div className="flex flex-col gap-4 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#949BA8]">
-                    Ritme
-                  </span>
-                  <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                    {(["turn-based", "free-flow"] as const).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        aria-pressed={rhythm === r}
-                        onClick={() => setRhythm(r)}
-                        className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
-                          rhythm === r
-                            ? "bg-[#3D67B5] text-white"
-                            : "text-[#949BA8] hover:text-[#ECEAE4]"
-                        }`}
-                      >
-                        {r === "turn-based" ? "Turn-Based" : "Free-Flow"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#949BA8]">
-                    Nyawa
-                  </span>
-                  <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                    {[
-                      { val: 1, label: "1" },
-                      { val: 3, label: "3" },
-                      { val: 5, label: "5" },
-                      { val: 0, label: "Bebas" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        aria-pressed={maxLives === opt.val}
-                        onClick={() => setMaxLives(opt.val)}
-                        className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold tabular-nums transition-colors ${
-                          maxLives === opt.val
-                            ? "bg-[#3D67B5] text-white"
-                            : "text-[#949BA8] hover:text-[#ECEAE4]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {playerMode !== "duel" ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#949BA8]">
-                        Waktu
-                      </span>
-                      <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                        {[
-                          { val: 0, label: "Bebas" },
-                          { val: 30, label: "30 dtk" },
-                          { val: 45, label: "45 dtk" },
-                        ].map((opt) => (
-                          <button
-                            key={opt.val}
-                            type="button"
-                            aria-pressed={turnTimer === opt.val}
-                            onClick={() => setTurnTimer(opt.val)}
-                            className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold tabular-nums transition-colors ${
-                              turnTimer === opt.val
-                                ? "bg-[#3D67B5] text-white"
-                                : "text-[#949BA8] hover:text-[#ECEAE4]"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#949BA8]">
-                        Selesai
-                      </span>
-                      <div className="inline-flex rounded-lg border border-[#2B303C] bg-[#111318] p-1">
-                        {[
-                          { id: "first-winner" as const, label: "Juara 1" },
-                          {
-                            id: "full-ranking" as const,
-                            label: "Full Ranking",
-                          },
-                        ].map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            aria-pressed={partyFinish === opt.id}
-                            onClick={() => setPartyFinish(opt.id)}
-                            className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors ${
-                              partyFinish === opt.id
-                                ? "bg-[#3D67B5] text-white"
-                                : "text-[#949BA8] hover:text-[#ECEAE4]"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                ) : null}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setStage("assign")}
-                className="min-h-[46px] shrink-0 rounded-lg bg-[#CFA861] px-7 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D]"
-              >
-                Mulai Pilih Kartu
-              </button>
-            </div>
+              ]}
+              isHost={true}
+              myIsReady={myReady}
+              copiedLink={copiedCode}
+              onCopyInvite={handleCopyCode}
+              onToggleReady={() => setMyReady((prev) => !prev)}
+              onKickPlayer={(_playerId, nickname) => handleKickPlayer(nickname)}
+              onStartGame={() => setStage("assign")}
+              settings={{
+                gameMode: "classic",
+                pokajanPresetId: "all",
+                rhythm,
+                maxLives,
+                turnTimer,
+                partyFinish,
+                allowedCategories: [],
+                allowedCharacterIds: [],
+                tabooMode: false,
+              }}
+              onUpdateSettings={(patch) => {
+                if (patch.rhythm !== undefined) setRhythm(patch.rhythm);
+                if (patch.maxLives !== undefined) setMaxLives(patch.maxLives);
+                if (patch.turnTimer !== undefined) setTurnTimer(patch.turnTimer);
+                if (patch.partyFinish !== undefined) {
+                  setPartyFinish(patch.partyFinish);
+                }
+              }}
+              showModeControls={false}
+              showExtendedControls={false}
+              showPartyRules={playerMode !== "duel"}
+              timerOptions={[
+                { val: 0, label: "Bebas" },
+                { val: 30, label: "30 dtk" },
+                { val: 45, label: "45 dtk" },
+              ]}
+            />
           </section>
         ) : null}
 
@@ -2602,12 +2328,12 @@ export default function PreviewApp({
               </div>
 
               {/* Attached 8/4 Body */}
-              <div className="grid lg:grid-cols-12">
+              <div className="flex flex-col lg:flex-row">
                 {/* Left 8 Cols: Search + Acak Kartu + Filter + Mappool Grid */}
-                <div className="space-y-3.5 p-5 sm:p-6 lg:col-span-8">
+                <div className="min-w-0 flex-1 space-y-3.5 p-4 sm:p-6">
                   <div className="relative">
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 focus-within:border-[#5682D4]">
+                      <div className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 focus-within:border-[#5682D4] sm:w-auto sm:flex-1">
                         <SearchGlassIcon className="h-4 w-4 shrink-0 text-[#949BA8]" />
                         <label htmlFor="catalog-search" className="sr-only">
                           Cari nama karakter atau series
@@ -2833,21 +2559,22 @@ export default function PreviewApp({
                       </button>
                     </div>
                   ) : (
-                    <div className="grid max-h-[520px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                    <div className="flex max-h-[520px] flex-wrap content-start gap-2.5 overflow-y-auto pr-1">
                       {filteredCatalog.map((item) => (
-                        <CharacterBannerTile
-                          key={item.id}
-                          character={item}
-                          selected={selectedOpponentCard.id === item.id}
-                          onSelect={() => setSelectedOpponentCard(item)}
-                        />
+                        <div key={item.id} className="w-full min-w-0 sm:w-[calc(50%-0.3125rem)]">
+                          <CharacterBannerTile
+                            character={item}
+                            selected={selectedOpponentCard.id === item.id}
+                            onSelect={() => setSelectedOpponentCard(item)}
+                          />
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
 
                 {/* Right 4 Cols: Attached Preview Pedestal (with 3D FLIP Inspect!) */}
-                <aside className="flex flex-col items-center justify-between gap-4 border-t border-[#252B3B] bg-[#111318] p-5 sm:p-6 lg:col-span-4 lg:border-l lg:border-t-0">
+                <aside className="flex w-full flex-col items-center justify-between gap-4 border-t border-[#252B3B] bg-[#111318] p-4 sm:p-6 lg:w-[340px] lg:shrink-0 lg:border-l lg:border-t-0 xl:w-[380px]">
                   <div className="flex w-full flex-col items-center">
                     <RevealedIdentityCard
                       ownerName="Raka (Target)"
@@ -2883,7 +2610,7 @@ export default function PreviewApp({
 
         {/* ==================== STAGE 4: 16:9 PERSPECTIVE TABLETOP + TEMA 1 V2 TACTICAL ARENA ==================== */}
         {stage === "play" ? (
-          <section className="space-y-3 pb-20 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2 lg:space-y-0 lg:overflow-hidden lg:pb-0">
+          <section className="space-y-3 pb-24 tabletop:flex tabletop:min-h-0 tabletop:flex-1 tabletop:flex-col tabletop:gap-2 tabletop:space-y-0 tabletop:overflow-hidden tabletop:pb-0">
             {/* Compact Single-Row Demo Controls Toolbar */}
             <div className="mx-auto flex w-full max-w-[1240px] shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#181B22] px-3 py-1.5">
               <div className="flex items-center gap-2 text-xs">
@@ -2956,45 +2683,45 @@ export default function PreviewApp({
                 number,
                 { x: number; y: number; tiltClass: string; cardWidthClass: string }[]
               > = {
-                1: [{ x: 50, y: 21, tiltClass: "", cardWidthClass: "w-[92px] sm:w-[106px]" }],
+                1: [{ x: 50, y: 21, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[106px] tabletop:max-w-none" }],
                 2: [
-                  { x: 24, y: 23, tiltClass: "[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-[88px] sm:w-[102px]" },
-                  { x: 76, y: 23, tiltClass: "[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-[88px] sm:w-[102px]" },
+                  { x: 24, y: 23, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(12deg)_rotateZ(-2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[102px] tabletop:max-w-none" },
+                  { x: 76, y: 23, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-12deg)_rotateZ(2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[102px] tabletop:max-w-none" },
                 ],
                 3: [
-                  { x: 14, y: 49, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[86px] sm:w-[98px]" },
-                  { x: 50, y: 20, tiltClass: "", cardWidthClass: "w-[86px] sm:w-[98px]" },
-                  { x: 86, y: 49, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[86px] sm:w-[98px]" },
+                  { x: 14, y: 49, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[98px] tabletop:max-w-none" },
+                  { x: 50, y: 20, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[98px] tabletop:max-w-none" },
+                  { x: 86, y: 49, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[98px] tabletop:max-w-none" },
                 ],
                 4: [
-                  { x: 13, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[80px] sm:w-[92px]" },
-                  { x: 33, y: 20, tiltClass: "", cardWidthClass: "w-[80px] sm:w-[92px]" },
-                  { x: 67, y: 20, tiltClass: "", cardWidthClass: "w-[80px] sm:w-[92px]" },
-                  { x: 87, y: 51, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[80px] sm:w-[92px]" },
+                  { x: 13, y: 51, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[92px] tabletop:max-w-none" },
+                  { x: 33, y: 20, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[92px] tabletop:max-w-none" },
+                  { x: 67, y: 20, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[92px] tabletop:max-w-none" },
+                  { x: 87, y: 51, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[92px] tabletop:max-w-none" },
                 ],
                 5: [
-                  { x: 12, y: 53, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
-                  { x: 24, y: 22, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
-                  { x: 50, y: 19, tiltClass: "", cardWidthClass: "w-[76px] sm:w-[88px]" },
-                  { x: 76, y: 22, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
-                  { x: 88, y: 53, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[76px] sm:w-[88px]" },
+                  { x: 12, y: 53, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[88px] tabletop:max-w-none" },
+                  { x: 24, y: 22, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[88px] tabletop:max-w-none" },
+                  { x: 50, y: 19, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[88px] tabletop:max-w-none" },
+                  { x: 76, y: 22, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[88px] tabletop:max-w-none" },
+                  { x: 88, y: 53, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[88px] tabletop:max-w-none" },
                 ],
                 6: [
-                  { x: 11, y: 58, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
-                  { x: 15, y: 26, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
-                  { x: 37, y: 19, tiltClass: "", cardWidthClass: "w-[72px] sm:w-[84px]" },
-                  { x: 63, y: 19, tiltClass: "", cardWidthClass: "w-[72px] sm:w-[84px]" },
-                  { x: 85, y: 26, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
-                  { x: 89, y: 58, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[72px] sm:w-[84px]" },
+                  { x: 11, y: 58, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
+                  { x: 15, y: 26, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
+                  { x: 37, y: 19, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
+                  { x: 63, y: 19, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
+                  { x: 85, y: 26, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
+                  { x: 89, y: 58, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[84px] tabletop:max-w-none" },
                 ],
                 7: [
-                  { x: 11, y: 59, tiltClass: "[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 15, y: 27, tiltClass: "[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 32, y: 19, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 50, y: 18, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 68, y: 19, tiltClass: "", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 85, y: 27, tiltClass: "[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
-                  { x: 89, y: 59, tiltClass: "[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-[70px] sm:w-[82px]" },
+                  { x: 11, y: 59, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(14deg)_rotateZ(-3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 15, y: 27, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(10deg)_rotateZ(-2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 32, y: 19, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 50, y: 18, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 68, y: 19, tiltClass: "", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 85, y: 27, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-10deg)_rotateZ(2deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
+                  { x: 89, y: 59, tiltClass: "tabletop:[transform:perspective(640px)_rotateY(-14deg)_rotateZ(3deg)]", cardWidthClass: "w-full max-w-[120px] tabletop:w-[82px] tabletop:max-w-none" },
                 ],
               };
               const visibleOpps = partyOpponents.slice(0, 7);
@@ -3010,13 +2737,13 @@ export default function PreviewApp({
                   : { x: 50, y: 86 };
               const isMyTurnDemo = activeOppIdx < 0;
               const maxTableWidthClass = isDemoRoute
-                ? "min-[600px]:w-[min(100%,calc((100dvh-108px)*16/9))]"
-                : "min-[600px]:w-[min(100%,calc((100dvh-165px)*16/9))]";
+                ? "tabletop:w-[min(100%,max(900px,calc((100dvh-108px)*16/9)))]"
+                : "tabletop:w-[min(100%,max(900px,calc((100dvh-165px)*16/9)))]";
 
               return (
                 <div className="relative flex min-h-0 flex-1 items-center justify-center">
                   <div
-                    className={`relative mx-auto w-full max-w-[1240px] overflow-hidden rounded-xl border border-[#2B303C] min-[600px]:aspect-[16/9] ${maxTableWidthClass} ${
+                    className={`relative mx-auto flex w-full max-w-[1240px] flex-col gap-3 rounded-xl border border-[#2B303C] p-3 sm:p-4 tabletop:block tabletop:aspect-[16/9] tabletop:overflow-hidden tabletop:p-0 ${maxTableWidthClass} ${
                       tableFeltTheme === "emerald"
                         ? "table-felt-emerald"
                         : "table-felt-night"
@@ -3027,7 +2754,7 @@ export default function PreviewApp({
                       viewBox="0 0 1280 720"
                       preserveAspectRatio="none"
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 hidden h-full w-full min-[600px]:block"
+                      className="pointer-events-none absolute inset-0 hidden h-full w-full tabletop:block"
                     >
                       <defs>
                         <linearGradient id="demoWoodGrad" x1="0" y1="0" x2="0" y2="1">
@@ -3123,7 +2850,7 @@ export default function PreviewApp({
                     </svg>
 
                     {/* Top-Left & Top-Right Compact Table HUD */}
-                    <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:top-2.5 min-[600px]:p-0">
+                    <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 tabletop:absolute tabletop:inset-x-4 tabletop:top-2.5">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -3175,7 +2902,7 @@ export default function PreviewApp({
 
                     {/* Non-Shifting Floating Toast for Timer / Dev Peek */}
                     {hostActionNotice || showDevPeek ? (
-                      <div className="relative z-30 mx-3 mt-2 flex flex-col items-center gap-1.5 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-x-0 min-[600px]:top-11 min-[600px]:m-0">
+                      <div className="relative z-30 flex flex-col items-center gap-1.5 tabletop:pointer-events-none tabletop:absolute tabletop:inset-x-0 tabletop:top-11">
                         {hostActionNotice ? (
                           <p
                             role="status"
@@ -3194,7 +2921,7 @@ export default function PreviewApp({
                     ) : null}
 
                     {/* Opponent Seats Around Horseshoe */}
-                    <div className="relative z-10 grid grid-cols-2 gap-2 p-3 min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:inset-0 min-[600px]:block min-[600px]:p-0">
+                    <div className="relative z-10 flex flex-wrap items-start justify-center gap-2.5 pt-2 sm:gap-3.5 tabletop:pointer-events-none tabletop:absolute tabletop:inset-0 tabletop:block tabletop:p-0">
                       {visibleOpps.map((opp, idx) => {
                         const coord = formation[idx] ?? formation[0];
                         const isActive = Boolean(opp.isActiveTurn);
@@ -3212,13 +2939,18 @@ export default function PreviewApp({
                         return (
                           <div
                             key={opp.name}
-                            style={{ left: `${coord.x}%`, top: `${coord.y}%` }}
-                            className={`relative flex flex-col items-center gap-1 transition-all duration-300 min-[600px]:pointer-events-auto min-[600px]:absolute min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 ${
+                            style={
+                              {
+                                "--seat-x": `${coord.x}%`,
+                                "--seat-y": `${coord.y}%`,
+                              } as React.CSSProperties
+                            }
+                            className={`relative flex w-[calc(50%-0.3125rem)] min-w-[120px] max-w-[156px] flex-col items-center gap-1 pt-5 transition-all duration-300 sm:w-[140px] tabletop:pointer-events-auto tabletop:absolute tabletop:w-auto tabletop:max-w-none tabletop:pt-0 tabletop:[left:var(--seat-x)] tabletop:[top:var(--seat-y)] tabletop:-translate-x-1/2 tabletop:-translate-y-1/2 ${
                               isActive ? "z-20" : "z-10"
                             }`}
                           >
                             {isActive ? (
-                              <TurnFocusArrow className="-top-[32px]" />
+                              <TurnFocusArrow className="-top-1 tabletop:-top-[32px]" />
                             ) : null}
                             <div
                               className={`flex items-center gap-1.5 rounded-md border bg-[#111318] py-0.5 pl-1 pr-2 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${badgeBorder} ${
@@ -3282,7 +3014,7 @@ export default function PreviewApp({
                     </div>
 
                     {/* Center Interrogator Question & Votes */}
-                    <div className="relative z-20 mx-3 my-2 rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center min-[600px]:absolute min-[600px]:left-1/2 min-[600px]:top-[51.5%] min-[600px]:m-0 min-[600px]:w-[41%] min-[600px]:-translate-x-1/2 min-[600px]:-translate-y-1/2 min-[600px]:border-0 min-[600px]:bg-transparent min-[600px]:p-0">
+                    <div className="relative z-20 w-full rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center tabletop:absolute tabletop:left-1/2 tabletop:top-[51.5%] tabletop:w-[41%] tabletop:-translate-x-1/2 tabletop:-translate-y-1/2 tabletop:border-0 tabletop:bg-transparent tabletop:p-0">
                       <div className="flex items-center justify-center gap-2 text-[11px] font-semibold">
                         <span className="text-[#CFA861]">
                           Pertanyaan Meja
@@ -3344,14 +3076,14 @@ export default function PreviewApp({
                     </div>
 
                     {/* Bottom Local Player HUD */}
-                    <div className="relative z-20 flex flex-col gap-2.5 p-3.5 min-[600px]:absolute min-[600px]:inset-x-4 min-[600px]:bottom-3 min-[600px]:flex-row min-[600px]:items-end min-[600px]:justify-between min-[600px]:p-0">
+                    <div className="relative z-20 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between tabletop:absolute tabletop:inset-x-4 tabletop:bottom-3 tabletop:flex-nowrap">
                       {/* Bottom-Left: Profile + Lives + Drawer Buttons */}
                       <div className="space-y-2">
                         <div className="relative flex items-center gap-2.5">
                           {isMyTurnDemo ? (
                             <TurnFocusArrow
                               alignClass="left-5 -translate-x-1/2"
-                              className="-top-[26px] min-[600px]:hidden"
+                              className="-top-[26px] tabletop:hidden"
                             />
                           ) : null}
                           <div
@@ -3361,11 +3093,11 @@ export default function PreviewApp({
                           >
                             {activePlayerName.charAt(0).toUpperCase()}
                           </div>
-                          <div>
-                            <p className="font-display text-sm font-bold leading-tight text-[#ECEAE4]">
+                          <div className="min-w-0">
+                            <p className="truncate font-display text-sm font-bold leading-tight text-[#ECEAE4]">
                               {activePlayerName}
                             </p>
-                            <div className="mt-0.5 flex items-center gap-1.5">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                               <PixelHeartRow
                                 lives={livesLeft}
                                 maxLives={maxLives}
@@ -3378,7 +3110,7 @@ export default function PreviewApp({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             data-drawer-toggle="true"
@@ -3415,37 +3147,38 @@ export default function PreviewApp({
                         </div>
                       </div>
 
-                      {/* Bottom-Center: Your Sealed Card with TurnFocusArrow + TurnCardAura */}
-                      <div className="hidden min-[600px]:pointer-events-none min-[600px]:absolute min-[600px]:bottom-0 min-[600px]:left-1/2 min-[600px]:flex min-[600px]:-translate-x-1/2 min-[600px]:flex-col min-[600px]:items-center">
-                        <div className="pointer-events-auto relative w-[76px] sm:w-[84px]">
-                          {isMyTurnDemo ? (
-                            <TurnFocusArrow
-                              label="Giliranmu"
-                              className="-top-[48px]"
-                            />
-                          ) : null}
-                          <div
-                            className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                              isMyTurnDemo
-                                ? "-translate-y-1.5 scale-[1.08]"
-                                : "translate-y-0 scale-100"
-                            }`}
-                          >
-                            {isMyTurnDemo ? <TurnCardAura /> : null}
-                            <SealedIdentityCard
-                              ownerName={activePlayerName}
-                              size="xs"
-                              hideHeader
-                            />
+                      {/* Bottom-Center (desktop) / Inline (mobile & tablet): Your Sealed Card + Tebak Identitasmu Box */}
+                      <div className="flex min-w-0 flex-1 items-end gap-2.5 md:max-w-[440px] tabletop:contents">
+                        <div className="w-[68px] shrink-0 min-[400px]:w-[76px] tabletop:pointer-events-none tabletop:absolute tabletop:bottom-0 tabletop:left-1/2 tabletop:flex tabletop:w-auto tabletop:-translate-x-1/2 tabletop:flex-col tabletop:items-center">
+                          <div className="pointer-events-auto relative w-full tabletop:w-[82px]">
+                            {isMyTurnDemo ? (
+                              <TurnFocusArrow
+                                label="Giliranmu"
+                                className="-top-[48px] hidden tabletop:flex"
+                              />
+                            ) : null}
+                            <div
+                              className={`relative transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                isMyTurnDemo
+                                  ? "-translate-y-1.5 scale-[1.06] tabletop:scale-[1.08]"
+                                  : "translate-y-0 scale-100"
+                              }`}
+                            >
+                              {isMyTurnDemo ? <TurnCardAura /> : null}
+                              <SealedIdentityCard
+                                ownerName={activePlayerName}
+                                size="xs"
+                                hideHeader
+                              />
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Bottom-Right: Tebak Identitasmu Box */}
-                      <form
-                        onSubmit={handleSubmitGuess}
-                        className="w-full rounded-xl border border-[#2B303C] bg-[#111318] p-2.5 min-[600px]:w-[304px]"
-                      >
+                        {/* Bottom-Right: Tebak Identitasmu Box */}
+                        <form
+                          onSubmit={handleSubmitGuess}
+                          className="min-w-0 flex-1 rounded-xl border border-[#2B303C] bg-[#111318] p-2.5 tabletop:w-[290px] tabletop:flex-none xl:w-[304px]"
+                        >
                         <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
                           <span className="text-[#ECEAE4]">Tebak Identitasmu</span>
                           <span className="tabular-nums text-[#CFA861]">
@@ -3484,6 +3217,7 @@ export default function PreviewApp({
                           </p>
                         ) : null}
                       </form>
+                      </div>
                     </div>
 
                     {/* Animated Slide-Up Drawer for Tanya-Jawab & Catatan */}
@@ -3493,7 +3227,7 @@ export default function PreviewApp({
                       getTitle={(key) =>
                         key === "qa" ? "Log Tanya-Jawab Meja" : "Catatan Pribadi"
                       }
-                      className="absolute bottom-20 left-3 z-30 flex max-h-[calc(100%-108px)] w-[340px] max-w-[calc(100%-24px)] flex-col rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5"
+                      className="fixed inset-x-3 bottom-[72px] z-40 flex max-h-[65dvh] flex-col rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5 shadow-2xl tabletop:inset-x-auto tabletop:absolute tabletop:bottom-20 tabletop:left-3 tabletop:z-30 tabletop:max-h-[calc(100%-108px)] tabletop:w-[340px]"
                       renderContent={(key) =>
                         key === "qa" ? (
                           <>
@@ -3559,10 +3293,10 @@ export default function PreviewApp({
               );
             })()}
 
-            {/* Mobile Bottom Tab Bar */}
+            {/* Mobile & Tablet Bottom Tab Bar */}
             <nav
               aria-label="Tab layar permainan mobile"
-              className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-[#2B303C] bg-[#0D1019] lg:hidden"
+              className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-[#2B303C] bg-[#0D1019] pb-[env(safe-area-inset-bottom,0px)] tabletop:hidden"
             >
               {[
                 {
@@ -3595,7 +3329,7 @@ export default function PreviewApp({
                       setDemoDrawer(tab.id === "table" ? "none" : tab.id);
                     }}
                     aria-pressed={active}
-                    className={`flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                    className={`flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-2 text-xs font-semibold ${
                       active
                         ? "border-t-2 border-[#5682D4] bg-[#181B22] text-[#8EB0EC]"
                         : "text-[#949BA8]"
@@ -3726,8 +3460,8 @@ export default function PreviewApp({
                 Ringkasan Semua Kartu di Meja ({partyOpponents.length + 1}{" "}
                 Pemain)
               </h2>
-              <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
-                <div className="rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-4">
+              <div className="mt-4 flex flex-wrap gap-3.5">
+                <div className="w-full min-w-0 rounded-lg border border-[#5E4E2E] bg-[#2B2418] p-4 sm:w-[calc(50%-0.4375rem)]">
                   <p className="text-xs font-semibold text-[#CFA861]">
                     {activePlayerName} · dipilih oleh Raka
                   </p>
@@ -3741,7 +3475,7 @@ export default function PreviewApp({
                 {partyOpponents.map((opp) => (
                   <div
                     key={opp.name}
-                    className="rounded-lg border border-[#2B303C] bg-[#111318] p-4"
+                    className="w-full min-w-0 rounded-lg border border-[#2B303C] bg-[#111318] p-4 sm:w-[calc(50%-0.4375rem)]"
                   >
                     <p className="text-xs text-[#949BA8]">
                       {opp.name} · dipilih oleh {opp.assignedBy}
@@ -3863,7 +3597,7 @@ export default function PreviewApp({
           stage === "play" || isCodLanding ? "hidden" : ""
         }`}
       >
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-[#949BA8] sm:flex-row sm:items-center sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 pt-5 pb-[calc(1.25rem+var(--demo-nav-footer-pad,0px))] text-xs text-[#949BA8] sm:flex-row sm:items-center sm:px-6">
           <p className="font-display font-bold text-[#ECEAE4]">
             Isekai University · Who is this kids??
           </p>

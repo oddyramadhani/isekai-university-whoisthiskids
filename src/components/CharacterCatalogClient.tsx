@@ -360,8 +360,8 @@ export default function CharacterCatalogClient({
       <ThemeBackdrop themeId="matte" />
 
       <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
             <Link
               href="/"
               className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
@@ -574,14 +574,18 @@ export default function CharacterCatalogClient({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap gap-3">
               {characters.map((char) => (
-                <CharacterBannerTile
+                <div
                   key={char.id}
-                  character={char}
-                  selected={inspected?.id === char.id}
-                  onSelect={() => setInspected(char)}
-                />
+                  className="w-full min-w-0 sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]"
+                >
+                  <CharacterBannerTile
+                    character={char}
+                    selected={inspected?.id === char.id}
+                    onSelect={() => setInspected(char)}
+                  />
+                </div>
               ))}
             </div>
           )}
@@ -612,7 +616,7 @@ export default function CharacterCatalogClient({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6"
+            className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6"
           >
             <button
               type="button"

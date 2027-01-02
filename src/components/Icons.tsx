@@ -355,6 +355,19 @@ export function HelpGuideIcon({ className = "w-4 h-4" }: IconProps) {
   );
 }
 
+export function CrownIcon({ className = "h-3.5 w-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 16"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M2 13.5L1 4.5l4.8 3.6L10 2l4.2 6.1L19 4.5l-1 9H2zm1 2h14v-1.2H3v1.2z" />
+    </svg>
+  );
+}
+
 export function SoundToggleIcon({
   className = "w-4 h-4",
   muted = false,

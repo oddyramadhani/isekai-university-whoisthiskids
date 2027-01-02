@@ -292,7 +292,7 @@ export default function DailyChallengeClient() {
 
       <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <Link
               href="/"
               className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
@@ -307,17 +307,17 @@ export default function DailyChallengeClient() {
                 </p>
               </div>
             </Link>
-            <div className="border-l border-[#252B3B] pl-4">
-              <h1 className="font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
+            <div className="min-w-0 border-l border-[#252B3B] pl-3 sm:pl-4">
+              <h1 className="truncate font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
                 Daily Challenge
               </h1>
-              <p className="text-[11px] tabular-nums text-[#949BA8]">
+              <p className="truncate text-[11px] tabular-nums text-[#949BA8]">
                 {data ? `WIB ${data.dateKey}` : "Target harian akademi"}
               </p>
             </div>
           </div>
 
-          <nav className="flex items-center gap-5" aria-label="Navigasi fitur">
+          <nav className="flex flex-wrap items-center gap-3 sm:gap-5" aria-label="Navigasi fitur">
             <Link href="/" className="ui-nav-link inline-flex items-center gap-1">
               <ChevronLeftIcon className="h-3.5 w-3.5" />
               Beranda
@@ -355,8 +355,8 @@ export default function DailyChallengeClient() {
         ) : (
           <>
             {/* Top Summary + Counters */}
-            <section className="grid gap-5 rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:grid-cols-12">
-              <div className="space-y-2 sm:col-span-7">
+            <section className="flex flex-col gap-5 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:p-5 lg:flex-row lg:items-center">
+              <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-xs font-semibold text-[#8EB0EC]">
                   Daily Deduction · Reset 00:00 WIB
                 </p>
@@ -381,8 +381,8 @@ export default function DailyChallengeClient() {
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:col-span-5">
-                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+              <div className="flex flex-wrap gap-2.5 lg:w-[340px] lg:shrink-0">
+                <div className="flex min-w-[84px] flex-1 flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
                   <div className="text-[11px] font-semibold text-[#949BA8]">
                     Langkah
                   </div>
@@ -393,7 +393,7 @@ export default function DailyChallengeClient() {
                     </span>
                   </div>
                 </div>
-                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+                <div className="flex min-w-[84px] flex-1 flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
                   <div className="text-[11px] font-semibold text-[#949BA8]">
                     Streak
                   </div>
@@ -401,7 +401,7 @@ export default function DailyChallengeClient() {
                     {data.streak.currentStreak}
                   </div>
                 </div>
-                <div className="flex flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
+                <div className="flex min-w-[84px] flex-1 flex-col justify-between rounded-lg border border-[#2B303C] bg-[#111318] p-3 text-center">
                   <div className="text-[11px] font-semibold text-[#949BA8]">
                     Rekor
                   </div>
@@ -422,7 +422,7 @@ export default function DailyChallengeClient() {
                   Terbuka di tebakan #2, #4, dan #6
                 </span>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 {[
                   {
                     stage: "Tahap 1",
@@ -442,7 +442,7 @@ export default function DailyChallengeClient() {
                 ].map((clue) => (
                   <div
                     key={clue.stage}
-                    className={`rounded-lg border p-3 text-xs ${
+                    className={`min-w-0 flex-1 rounded-lg border p-3 text-xs ${
                       clue.val
                         ? "border-[#3D67B5] bg-[#181B22]"
                         : "border-[#2B303C] bg-[#111318]"
@@ -560,11 +560,11 @@ export default function DailyChallengeClient() {
               </section>
             ) : (
               <section
-                className={`grid gap-5 rounded-xl border bg-[#181B22] p-5 sm:grid-cols-12 ${
+                className={`flex flex-col gap-5 rounded-xl border bg-[#181B22] p-5 md:flex-row md:items-center ${
                   data.solved ? "border-[#3D67B5]" : "border-[#6E3843]"
                 }`}
               >
-                <div className="flex flex-col justify-between space-y-4 sm:col-span-7">
+                <div className="flex min-w-0 flex-1 flex-col justify-between space-y-4">
                   <div className="space-y-2.5">
                     <span
                       className={`inline-flex rounded-md border px-3 py-1 text-xs font-semibold ${
@@ -592,7 +592,7 @@ export default function DailyChallengeClient() {
                   </div>
                   {shareSpec ? <ShareResultButton spec={shareSpec} /> : null}
                 </div>
-                <div className="flex justify-center sm:col-span-5">
+                <div className="flex shrink-0 justify-center">
                   {data.revealedAnswer ? (
                     <RevealedIdentityCard
                       ownerName="DAILY TARGET"
@@ -625,9 +625,9 @@ export default function DailyChallengeClient() {
                   {[...data.comparisons].reverse().map((cmp, idx) => (
                     <div
                       key={`${cmp.guessId}-${idx}`}
-                      className="grid gap-2.5 rounded-xl border border-[#2B303C] bg-[#181B22] p-3 sm:grid-cols-12 sm:items-center"
+                      className="flex flex-col gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] p-3 lg:flex-row lg:items-center"
                     >
-                      <div className="flex items-center gap-3 sm:col-span-4">
+                      <div className="flex min-w-0 items-center gap-3 lg:w-[250px] lg:shrink-0">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#2B303C] bg-[#111318] font-display text-xs font-bold text-[#8EB0EC]">
                           {cmp.guessImageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -652,9 +652,9 @@ export default function DailyChallengeClient() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 sm:col-span-8 sm:grid-cols-4">
+                      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
                         <div
-                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
+                          className={`flex w-[calc(50%-0.25rem)] min-w-[110px] flex-col justify-center rounded-lg border px-2.5 py-2 text-center text-xs font-semibold sm:flex-1 ${
                             cmp.categoryMatch
                               ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                               : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
@@ -672,7 +672,7 @@ export default function DailyChallengeClient() {
                         </div>
 
                         <div
-                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
+                          className={`flex w-[calc(50%-0.25rem)] min-w-[110px] flex-col justify-center rounded-lg border px-2.5 py-2 text-center text-xs font-semibold sm:flex-1 ${
                             cmp.seriesMatch
                               ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                               : "border-[#6E3843] bg-[#331F25] text-[#E68A95]"
@@ -685,7 +685,7 @@ export default function DailyChallengeClient() {
                         </div>
 
                         <div
-                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold tabular-nums ${
+                          className={`flex w-[calc(50%-0.25rem)] min-w-[110px] flex-col justify-center rounded-lg border px-2.5 py-2 text-center text-xs font-semibold tabular-nums sm:flex-1 ${
                             cmp.ratingRelation === "equal"
                               ? "border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                               : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
@@ -704,7 +704,7 @@ export default function DailyChallengeClient() {
                         </div>
 
                         <div
-                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold ${
+                          className={`flex w-[calc(50%-0.25rem)] min-w-[110px] flex-col justify-center rounded-lg border px-2.5 py-2 text-center text-xs font-semibold sm:flex-1 ${
                             cmp.sharedTraits.length > 0
                               ? "border-[#3D67B5] bg-[#181B22] text-[#8EB0EC]"
                               : "border-[#2B303C] bg-[#111318] text-[#949BA8]"
@@ -739,11 +739,11 @@ export default function DailyChallengeClient() {
                   </p>
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="flex flex-wrap gap-3">
                 {data.streakBanners.map((banner) => (
                   <div
                     key={banner.id}
-                    className="overflow-hidden rounded-lg border border-[#2B303C] bg-[#111318]"
+                    className="w-full min-w-0 overflow-hidden rounded-lg border border-[#2B303C] bg-[#111318] sm:w-[calc(33.333%-0.5rem)]"
                   >
                     <div
                       className="h-16 w-full border-b border-[#2B303C]"

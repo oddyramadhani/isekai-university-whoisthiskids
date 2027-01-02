@@ -29,9 +29,9 @@ export function ImpostorArenaPanel({
   }
 
   return (
-    <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:overflow-y-auto min-[600px]:p-6">
+    <div className="relative z-10 flex flex-col justify-between gap-3 p-3.5 sm:p-4 tabletop:absolute tabletop:inset-0 tabletop:h-full tabletop:overflow-y-auto tabletop:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#111318] px-4 py-2.5">
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="font-display text-sm font-bold text-[#8EB0EC]">
             Undercover Impostor · Ronde {data.round}/{data.maxRounds}
           </p>
@@ -64,8 +64,8 @@ export function ImpostorArenaPanel({
         </div>
       ) : null}
 
-      <div className="grid gap-3 min-[600px]:grid-cols-[204px_1fr]">
-        <div className="rounded-xl border border-[#2B303C] bg-[#111318] p-3">
+      <div className="flex min-w-0 flex-col gap-3 md:flex-row">
+        <div className="w-full min-w-0 rounded-xl border border-[#2B303C] bg-[#111318] p-3 md:w-[204px] md:shrink-0">
           <p className="mb-2 text-[11px] font-semibold text-[#8EB0EC]">
             Identitas Rahasiamu
           </p>
@@ -110,8 +110,8 @@ export function ImpostorArenaPanel({
           )}
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
+          <div className="flex flex-wrap gap-2">
             {data.seats.map((seat) => {
               const clue = currentClues.find((c) => c.seatId === seat.seatId);
               const hasVoted = data.votedSeatIds.includes(seat.seatId);
@@ -126,7 +126,7 @@ export function ImpostorArenaPanel({
               return (
                 <div
                   key={seat.seatId}
-                  className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 ${
+                  className={`flex w-full min-w-0 flex-col justify-between gap-2 rounded-lg border p-2.5 sm:w-[calc(50%-0.25rem)] ${
                     !seat.alive
                       ? "border-[#252B3B] bg-[#0D1019] opacity-55"
                       : isMyVote
@@ -188,7 +188,7 @@ export function ImpostorArenaPanel({
                 Petunjuk terkirim. Menunggu pemain lain...
               </p>
             ) : (
-              <form onSubmit={handleSubmitClue} className="flex gap-2">
+              <form onSubmit={handleSubmitClue} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <input
                   type="text"
                   aria-label="Tulis petunjuk singkat kartumu"
@@ -196,12 +196,12 @@ export function ImpostorArenaPanel({
                   maxLength={60}
                   onChange={(e) => setClueInput(e.target.value)}
                   placeholder="Tulis 1 petunjuk singkat..."
-                  className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={actionBusy || clueInput.trim().length < 2}
-                  className="min-h-[44px] rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
+                  className="min-h-[44px] shrink-0 rounded-lg bg-[#3D67B5] px-4 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
                 >
                   Kirim
                 </button>
@@ -253,9 +253,9 @@ export function TriviaArenaPanel({
   }
 
   return (
-    <div className="relative z-10 flex h-full flex-col justify-between gap-3 p-4 min-[600px]:absolute min-[600px]:inset-0 min-[600px]:overflow-y-auto min-[600px]:p-6">
+    <div className="relative z-10 flex flex-col justify-between gap-3 p-3.5 sm:p-4 tabletop:absolute tabletop:inset-0 tabletop:h-full tabletop:overflow-y-auto tabletop:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#111318] px-4 py-2.5">
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="font-display text-sm font-bold text-[#8EB0EC]">
             Speed Trivia · Soal {data.roundNumber}/{data.totalQuestions}
           </p>
@@ -263,7 +263,7 @@ export function TriviaArenaPanel({
             Tahap Petunjuk {data.effectiveStage}/4 · Semakin cepat menebak semakin tinggi poin
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data.effectiveStage < 4 ? (
             <button
               type="button"
@@ -311,8 +311,8 @@ export function TriviaArenaPanel({
         </div>
       ) : null}
 
-      <div className="grid gap-3 min-[600px]:grid-cols-[1fr_248px]">
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-4">
+      <div className="flex min-w-0 flex-col gap-3 md:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 rounded-xl border border-[#2B303C] bg-[#111318] p-4">
           <div className="space-y-2">
             <p className="text-[11px] font-semibold text-[#8EB0EC]">
               Petunjuk Terbuka
@@ -340,7 +340,7 @@ export function TriviaArenaPanel({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <form onSubmit={handleGuess} className="flex gap-2">
+              <form onSubmit={handleGuess} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <input
                   type="text"
                   aria-label="Ketik tebakan karakter Speed Trivia"
@@ -350,12 +350,12 @@ export function TriviaArenaPanel({
                     if (wrongNotice) setWrongNotice("");
                   }}
                   placeholder={`Ketik nama karakter · Sisa ${attemptsLeft} percobaan`}
-                  className="min-h-[44px] flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#181B22] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!canGuess || guessText.trim().length < 2}
-                  className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
+                  className="min-h-[44px] shrink-0 rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white hover:bg-[#4974C4] disabled:opacity-45"
                 >
                   Tebak
                 </button>
@@ -372,7 +372,7 @@ export function TriviaArenaPanel({
           )}
         </div>
 
-        <div className="rounded-xl border border-[#2B303C] bg-[#111318] p-3.5">
+        <div className="w-full min-w-0 rounded-xl border border-[#2B303C] bg-[#111318] p-3.5 md:w-[248px] md:shrink-0">
           <p className="mb-2 text-[11px] font-semibold text-[#CFA861]">
             Papan Skor Live
           </p>
@@ -424,8 +424,8 @@ export function PartyFinishedSummary({
             ? "Undercover Menang"
             : "Warga Menang"}
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#3D67B5] bg-[#181B22] p-4">
+        <div className="flex flex-wrap gap-3">
+          <div className="w-full min-w-0 rounded-xl border border-[#3D67B5] bg-[#181B22] p-4 sm:w-[calc(50%-0.375rem)]">
             <p className="text-xs font-semibold text-[#8EB0EC]">
               Kartu Warga Mayoritas
             </p>
@@ -436,7 +436,7 @@ export function PartyFinishedSummary({
               {impostor.reveal.civilian.origin}
             </p>
           </div>
-          <div className="rounded-xl border border-[#6E3843] bg-[#181B22] p-4">
+          <div className="w-full min-w-0 rounded-xl border border-[#6E3843] bg-[#181B22] p-4 sm:w-[calc(50%-0.375rem)]">
             <p className="text-xs font-semibold text-[#E68A95]">
               Kartu Undercover Impostor
             </p>
@@ -464,11 +464,11 @@ export function PartyFinishedSummary({
         <h2 className="font-display text-xl font-bold tracking-tight text-[#CFA861]">
           Klasemen Akhir Speed Trivia
         </h2>
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-2.5">
           {trivia.scores.map((sc, idx) => (
             <div
               key={sc.playerId}
-              className="flex items-center justify-between rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-3"
+              className="flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-[#2B303C] bg-[#181B22] px-4 py-3 sm:w-[calc(50%-0.3125rem)]"
             >
               <span className="text-sm font-bold text-[#ECEAE4]">
                 <span className="mr-1.5 tabular-nums text-[#8EB0EC]">

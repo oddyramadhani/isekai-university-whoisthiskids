@@ -981,8 +981,8 @@ export default function AdminPanel({
                     {statsLoading ? "Memuat..." : "Muat Ulang Telemetri"}
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                <div className="flex flex-wrap gap-3">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[132px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:w-[calc(25%-0.5625rem)]">
                     <p className="text-xs font-semibold text-[#949BA8]">Room Aktif</p>
                     <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#8EB0EC]">
                       {adminStats.overview.activeRooms}
@@ -991,7 +991,7 @@ export default function AdminPanel({
                       Selesai: {adminStats.overview.finishedRooms}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[132px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:w-[calc(25%-0.5625rem)]">
                     <p className="text-xs font-semibold text-[#949BA8]">Total Pemain</p>
                     <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#ECEAE4]">
                       {adminStats.overview.totalUsers}
@@ -1000,7 +1000,7 @@ export default function AdminPanel({
                       Turnamen Aktif: {adminStats.overview.openTournaments}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[132px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:w-[calc(25%-0.5625rem)]">
                     <p className="text-xs font-semibold text-[#949BA8]">Katalog Karakter</p>
                     <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#CFA861]">
                       {adminStats.overview.totalCharacters}
@@ -1009,7 +1009,7 @@ export default function AdminPanel({
                       Siap dimainkan
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-4">
+                  <div className="w-[calc(50%-0.375rem)] min-w-[132px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 sm:w-[calc(25%-0.5625rem)]">
                     <p className="text-xs font-semibold text-[#949BA8]">Rekor Tebakan</p>
                     <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#8EB0EC]">
                       {adminStats.overview.totalSolves}/{adminStats.overview.totalAttempts}
@@ -1020,8 +1020,8 @@ export default function AdminPanel({
                   </div>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-2">
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
+                <div className="flex flex-col gap-6 lg:flex-row">
+                  <div className="min-w-0 flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
                     <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
                       Karakter Paling Sering Terpecahkan
                     </h2>
@@ -1053,7 +1053,7 @@ export default function AdminPanel({
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
+                  <div className="min-w-0 flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-5">
                     <h2 className="font-display text-lg font-bold text-[#ECEAE4]">
                       Kartu Tersulit · Minimal 3 Percobaan
                     </h2>
@@ -1089,9 +1089,9 @@ export default function AdminPanel({
             ) : null}
           </section>
         ) : activeTab === "titles" ? (
-          <section className="grid gap-6 lg:grid-cols-12">
+          <section className="flex flex-col gap-6 lg:flex-row">
             {/* User Directory */}
-            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-5">
+            <div className="w-full min-w-0 rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6 lg:w-[40%] lg:shrink-0">
               <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                 Pilih Pemain
               </h2>
@@ -1183,7 +1183,7 @@ export default function AdminPanel({
             </div>
 
             {/* Right 7 Cols: Title Color Manager + osu!-style Image Badge Manager */}
-            <div className="space-y-6 lg:col-span-7">
+            <div className="min-w-0 flex-1 space-y-6">
               {/* Section A: Grant / Revoke Custom Title & Color */}
               <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
                 <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
@@ -1196,8 +1196,8 @@ export default function AdminPanel({
                 </p>
 
                 <form onSubmit={handleSaveTitle} className="mt-5 space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-12">
-                    <div className="sm:col-span-7">
+                  <div className="flex flex-col gap-4 sm:flex-row">
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-grant-title"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1215,7 +1215,7 @@ export default function AdminPanel({
                       />
                     </div>
 
-                    <div className="sm:col-span-5">
+                    <div className="w-full min-w-0 sm:w-[210px] sm:shrink-0">
                       <label
                         htmlFor="admin-title-color-hex"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1378,7 +1378,7 @@ export default function AdminPanel({
                       {selectedManagedUser.profileBadges.map((b) => (
                         <li
                           key={b.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5"
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <ProfileImageBadgesRow badges={[b]} size="sm" />
@@ -1443,7 +1443,7 @@ export default function AdminPanel({
                   </div>
 
                   {badgeSourceMode === "preset" ? (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className="flex flex-wrap gap-2">
                       {TOURNAMENT_BADGE_PRESETS.map((preset) => {
                         const active = badgePresetId === preset.id;
                         return (
@@ -1455,7 +1455,7 @@ export default function AdminPanel({
                               setBadgeDescInput(preset.defaultDescription);
                             }}
                             aria-pressed={active}
-                            className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-colors ${
+                            className={`flex w-[calc(50%-0.25rem)] min-w-0 flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-colors sm:w-[calc(25%-0.375rem)] ${
                               active
                                 ? "border-[#CFA861] bg-[#2B2418]"
                                 : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366]"
@@ -1494,8 +1494,8 @@ export default function AdminPanel({
                     </div>
                   )}
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-badge-desc"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1512,7 +1512,7 @@ export default function AdminPanel({
                         className="mt-1 min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-badge-link"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1663,13 +1663,13 @@ export default function AdminPanel({
               ) : null}
 
               {aniResults.length > 0 ? (
-                <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-5 flex flex-wrap gap-5">
                   {aniResults.map((char) => {
                     const alreadyAdded = combinedCatalog.some(
                       (c) => c.id === char.id
                     );
                     return (
-                      <div key={char.id} className="flex flex-col items-center gap-2">
+                      <div key={char.id} className="flex w-full min-w-0 flex-col items-center gap-2 sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
                         <RevealedIdentityCard character={char} size="sm" />
                         <button
                           type="button"
@@ -1689,8 +1689,8 @@ export default function AdminPanel({
             </div>
 
             {/* Manual Add (for Game Anime Style / VTuber / Meme) */}
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-7">
+            <div className="flex flex-col gap-6 lg:flex-row">
+              <div className="min-w-0 flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6">
                 <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                   Tambah Karakter Manual (Game / VTuber / Meme)
                 </h2>
@@ -1698,8 +1698,8 @@ export default function AdminPanel({
                   onSubmit={handleCreateManualCharacter}
                   className="mt-4 space-y-3.5"
                 >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-name"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1715,7 +1715,7 @@ export default function AdminPanel({
                         className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-origin"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1733,8 +1733,8 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-media"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1754,7 +1754,7 @@ export default function AdminPanel({
                         <option value="Anime">Anime &amp; Kultur Jepang</option>
                       </select>
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-rating"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1790,8 +1790,8 @@ export default function AdminPanel({
                     />
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-aliases"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1807,7 +1807,7 @@ export default function AdminPanel({
                         className="mt-1 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <label
                         htmlFor="admin-char-traits"
                         className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1858,7 +1858,7 @@ export default function AdminPanel({
               </div>
 
               {/* Live Database Catalog Browser & Delete */}
-              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-5">
+              <div className="w-full min-w-0 rounded-xl border border-[#2B303C] bg-[#181B22] p-5 sm:p-6 lg:w-[40%] lg:shrink-0">
                 <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                   {isLiveMode
                     ? `Katalog Database (${liveTotalCharacters})`

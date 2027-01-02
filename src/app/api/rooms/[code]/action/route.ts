@@ -39,6 +39,7 @@ import {
 import { applyCharacterSolveToProfileConfig } from "@/lib/progression";
 import { syncTournamentRoomFinished } from "@/lib/tournament-engine";
 import {
+  awardLobbyWinners,
   buildCircularAssignments,
   DEFAULT_TURN_TIMER,
   evaluateRankedReward,
@@ -82,6 +83,7 @@ interface RoomSettings {
   playingStartedAt?: string | null;
   playerIpHashes?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
+  lobbyWins?: Record<string, number>;
   rankedAwardTimes?: number[];
   callouts?: Record<string, { text: string; at: number }>;
   playerHints?: Record<string, string>;
@@ -288,9 +290,19 @@ export async function POST(
           removedPlayerId
         );
         if (!pkStep) return false;
+        const pkTopSeat = pkStep.finished
+          ? pkStep.hydrated.seats.slice().sort((a, b) => b.coins - a.coins)[0]
+          : null;
         const nextSettings: RoomSettings = {
           ...settings,
           pokajan: pkStep.nextStored,
+          ...(pkStep.finished && pkTopSeat && !pkTopSeat.isBot
+            ? {
+                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                  pkTopSeat.seatId,
+                ]),
+              }
+            : {}),
         };
         if (pkStep.finished) {
           const rankedHumans = pkStep.hydrated.seats
@@ -335,15 +347,27 @@ export async function POST(
           removedPlayerId
         );
         if (!impStep) return false;
+        const impWon = impStep.nextState.winner === "IMPOSTORS";
+        const remainingHumansForWins = impStep.nextState.seats.filter(
+          (s) => !s.isBot && s.seatId !== removedPlayerId
+        );
+        const impWinnerIds = impStep.finished
+          ? remainingHumansForWins
+              .filter((hs) => {
+                const isImp = impStep.nextState.impostorIds.includes(hs.seatId);
+                return (impWon && isImp) || (!impWon && !isImp);
+              })
+              .map((hs) => hs.seatId)
+          : [];
         const nextSettings: RoomSettings = {
           ...settings,
           impostor: impStep.nextState,
+          ...(impWinnerIds.length > 0
+            ? { lobbyWins: awardLobbyWinners(settings.lobbyWins, impWinnerIds) }
+            : {}),
         };
         if (impStep.finished) {
-          const impWon = impStep.nextState.winner === "IMPOSTORS";
-          const remainingHumans = impStep.nextState.seats.filter(
-            (s) => !s.isBot && s.seatId !== removedPlayerId
-          );
+          const remainingHumans = remainingHumansForWins;
           await Promise.all([
             ...remainingHumans.map((hs) => {
               const isImp = impStep.nextState.impostorIds.includes(hs.seatId);
@@ -381,16 +405,24 @@ export async function POST(
           removedPlayerId
         );
         if (!trvStep) return false;
+        const trvRanked = trvStep.finished
+          ? trvStep.nextState.scores
+              .slice()
+              .sort((a, b) => b.score - a.score || b.solvedCount - a.solvedCount)
+          : [];
         const nextSettings: RoomSettings = {
           ...settings,
           trivia: trvStep.nextState,
+          ...(trvRanked[0]
+            ? {
+                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                  trvRanked[0].playerId,
+                ]),
+              }
+            : {}),
         };
         if (trvStep.finished) {
-          const ranked = trvStep.nextState.scores
-            .slice()
-            .sort(
-              (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
-            );
+          const ranked = trvRanked;
           await Promise.all([
             ...ranked.map(
               (sc, idx) =>
@@ -1023,10 +1055,14 @@ export async function POST(
           }
         }
 
+        const draftWinnerIds = standings
+          .filter((s) => s.rank === 1)
+          .map((s) => s.playerId);
         const finishedSettings: RoomSettings = {
           ...settings,
           draftPicks: nextDraftPicks,
           draftStandings: standings,
+          lobbyWins: awardLobbyWinners(settings.lobbyWins, draftWinnerIds),
         };
         await sql`
           UPDATE rooms
@@ -1097,10 +1133,14 @@ export async function POST(
               UPDATE room_players SET has_assigned = TRUE, finished_rank = ${st.rank} WHERE id = ${st.playerId}
             `;
           }
+          const autoDraftWinnerIds = standings
+            .filter((s) => s.rank === 1)
+            .map((s) => s.playerId);
           const finSettings: RoomSettings = {
             ...settings,
             draftPicks: nextDraftPicks,
             draftStandings: standings,
+            lobbyWins: awardLobbyWinners(settings.lobbyWins, autoDraftWinnerIds),
           };
           await sql`
             UPDATE rooms
@@ -1597,6 +1637,19 @@ export async function POST(
             remainingPlayable.length === 0;
 
           if (shouldFinish) {
+            const roundWinnerIds =
+              nextRank === 1
+                ? [me.id]
+                : players
+                    .filter((p) => p.finished_rank === 1)
+                    .map((p) => p.id);
+            updatedSettings = {
+              ...updatedSettings,
+              lobbyWins: awardLobbyWinners(
+                updatedSettings.lobbyWins,
+                roundWinnerIds
+              ),
+            };
             await sql`
               UPDATE rooms
               SET status = 'FINISHED',
@@ -1704,18 +1757,29 @@ export async function POST(
         });
 
         if (stillPlayable.length === 0) {
-          if (
+          const reverseResponderWon =
             settings.gameMode === "reverse" &&
             settings.responderPlayerId &&
-            !players.some((p) => p.finished_rank === 1)
-          ) {
+            !players.some((p) => p.finished_rank === 1);
+          if (reverseResponderWon && settings.responderPlayerId) {
             await sql`
               UPDATE room_players SET finished_rank = 1 WHERE id = ${settings.responderPlayerId}
             `;
           }
+          const roundWinnerIds =
+            reverseResponderWon && settings.responderPlayerId
+              ? [settings.responderPlayerId]
+              : players.filter((p) => p.finished_rank === 1).map((p) => p.id);
+          const finSettings: RoomSettings = {
+            ...settings,
+            lobbyWins: awardLobbyWinners(settings.lobbyWins, roundWinnerIds),
+          };
           await sql`
             UPDATE rooms
-            SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
+            SET status = 'FINISHED',
+                settings = ${JSON.stringify(finSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
             WHERE code = ${code}
           `;
           await syncTournamentAndInvalidate();
@@ -1836,9 +1900,17 @@ export async function POST(
               targetId === settings.responderPlayerId) ||
             remaining.length < 2;
           if (mustFinish) {
+            const kickWinnerIds = remaining
+              .filter((p) => p.finished_rank === 1)
+              .map((p) => p.id);
+            const finSettings: RoomSettings = {
+              ...settings,
+              lobbyWins: awardLobbyWinners(settings.lobbyWins, kickWinnerIds),
+            };
             await sql`
               UPDATE rooms
               SET status = 'FINISHED',
+                  settings = ${JSON.stringify(finSettings)}::jsonb,
                   active_turn_player_id = NULL,
                   turn_started_at = NULL,
                   state_version = state_version + 1,
@@ -1913,18 +1985,29 @@ export async function POST(
         });
 
         if (stillPlayable.length === 0) {
-          if (
+          const reverseResponderWon =
             settings.gameMode === "reverse" &&
             settings.responderPlayerId &&
-            !players.some((p) => p.finished_rank === 1)
-          ) {
+            !players.some((p) => p.finished_rank === 1);
+          if (reverseResponderWon && settings.responderPlayerId) {
             await sql`
               UPDATE room_players SET finished_rank = 1 WHERE id = ${settings.responderPlayerId}
             `;
           }
+          const forfeitWinnerIds =
+            reverseResponderWon && settings.responderPlayerId
+              ? [settings.responderPlayerId]
+              : players.filter((p) => p.finished_rank === 1).map((p) => p.id);
+          const finSettings: RoomSettings = {
+            ...settings,
+            lobbyWins: awardLobbyWinners(settings.lobbyWins, forfeitWinnerIds),
+          };
           await sql`
             UPDATE rooms
-            SET status = 'FINISHED', state_version = state_version + 1, updated_at = NOW()
+            SET status = 'FINISHED',
+                settings = ${JSON.stringify(finSettings)}::jsonb,
+                state_version = state_version + 1,
+                updated_at = NOW()
             WHERE code = ${code}
           `;
           await syncTournamentAndInvalidate();
@@ -1988,7 +2071,7 @@ export async function POST(
           sql`DELETE FROM room_messages WHERE room_code = ${code}`,
           sql`
             UPDATE room_players
-            SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+            SET has_assigned = FALSE, finished_rank = NULL, is_ready = FALSE, lives_remaining = ${maxLives}
             WHERE room_code = ${code} AND kicked_at IS NULL
           `,
           sql`
@@ -2053,19 +2136,31 @@ export async function POST(
             remainingPlayable.length === 0;
 
           if (mustFinish) {
-            if (
+            const tournamentWalkoverWinner =
               settings.tournamentId &&
               remaining.length === 1 &&
               !remaining.some((p) => p.finished_rank === 1)
-            ) {
+                ? remaining[0].id
+                : null;
+            if (tournamentWalkoverWinner) {
               await sql`
-                UPDATE room_players SET finished_rank = 1 WHERE id = ${remaining[0].id}
+                UPDATE room_players SET finished_rank = 1 WHERE id = ${tournamentWalkoverWinner}
               `;
             }
+            const leaveWinnerIds = tournamentWalkoverWinner
+              ? [tournamentWalkoverWinner]
+              : remaining
+                  .filter((p) => p.finished_rank === 1)
+                  .map((p) => p.id);
+            const finSettings: RoomSettings = {
+              ...settings,
+              lobbyWins: awardLobbyWinners(settings.lobbyWins, leaveWinnerIds),
+            };
             await sql`
               UPDATE rooms
               SET status = 'FINISHED',
                   host_player_id = ${nextHostId},
+                  settings = ${JSON.stringify(finSettings)}::jsonb,
                   active_turn_player_id = NULL,
                   turn_started_at = NULL,
                   state_version = state_version + 1,
@@ -2283,9 +2378,19 @@ export async function POST(
           );
         }
 
+        const pkTopSeat = step.finished
+          ? step.hydrated.seats.slice().sort((a, b) => b.coins - a.coins)[0]
+          : null;
         const nextSettings: RoomSettings = {
           ...settings,
           pokajan: step.nextStored,
+          ...(step.finished && pkTopSeat && !pkTopSeat.isBot
+            ? {
+                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                  pkTopSeat.seatId,
+                ]),
+              }
+            : {}),
         };
 
         if (step.finished) {
@@ -2364,9 +2469,24 @@ export async function POST(
           );
         }
 
+        const impWinnerIds = step.finished
+          ? step.nextState.seats
+              .filter((s) => !s.isBot)
+              .filter((hs) => {
+                const impWon = step.nextState.winner === "IMPOSTORS";
+                const isImp = step.nextState.impostorIds.includes(hs.seatId);
+                return (impWon && isImp) || (!impWon && !isImp);
+              })
+              .map((hs) => hs.seatId)
+          : [];
         const nextSettings: RoomSettings = {
           ...settings,
           impostor: step.nextState,
+          ...(impWinnerIds.length > 0
+            ? {
+                lobbyWins: awardLobbyWinners(settings.lobbyWins, impWinnerIds),
+              }
+            : {}),
         };
 
         if (step.finished) {
@@ -2447,9 +2567,23 @@ export async function POST(
           );
         }
 
+        const triviaRankedWinners = step.finished
+          ? step.nextState.scores
+              .slice()
+              .sort(
+                (a, b) => b.score - a.score || b.solvedCount - a.solvedCount
+              )
+          : [];
         const nextSettings: RoomSettings = {
           ...settings,
           trivia: step.nextState,
+          ...(triviaRankedWinners[0]
+            ? {
+                lobbyWins: awardLobbyWinners(settings.lobbyWins, [
+                  triviaRankedWinners[0].playerId,
+                ]),
+              }
+            : {}),
         };
 
         if (step.solvedCharacter) {
@@ -2526,7 +2660,7 @@ export async function POST(
           sql`DELETE FROM room_messages WHERE room_code = ${code}`,
           sql`
             UPDATE room_players
-            SET has_assigned = FALSE, finished_rank = NULL, lives_remaining = ${maxLives}
+            SET has_assigned = FALSE, finished_rank = NULL, is_ready = FALSE, lives_remaining = ${maxLives}
             WHERE room_code = ${code} AND kicked_at IS NULL
           `,
           sql`

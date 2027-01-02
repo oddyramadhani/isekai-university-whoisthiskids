@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserLight } from "@/lib/auth";
 import { getCharactersByIds, getSql } from "@/lib/db";
 import {
+  awardLobbyWinners,
   DEFAULT_TURN_TIMER,
   hashSessionToken,
   normalizeAllowedCategories,
@@ -72,6 +73,7 @@ interface RoomSettings {
   tournamentThemeLabel?: string | null;
   assignmentMap?: Record<string, string>;
   playerLastSeen?: Record<string, number>;
+  lobbyWins?: Record<string, number>;
   callouts?: Record<string, { text: string; at: number }>;
   playerHints?: Record<string, string>;
 }
@@ -462,14 +464,23 @@ export async function GET(
       const pkStep = advancePokajanOnTimeout(settings.pokajan);
       if (pkStep) {
         const newTurnStartedIso = new Date(nowMs).toISOString();
+        const pkTopSeat = pkStep.finished
+          ? pkStep.hydrated.seats.slice().sort((a, b) => b.coins - a.coins)[0]
+          : null;
+        const pkLobbyWins =
+          pkStep.finished && pkTopSeat && !pkTopSeat.isBot
+            ? awardLobbyWinners(settings.lobbyWins, [pkTopSeat.seatId])
+            : settings.lobbyWins;
         const nextSettings: RoomSettings = hasLastSeenCol
           ? {
               ...settings,
               pokajan: pkStep.nextStored,
+              ...(pkLobbyWins ? { lobbyWins: pkLobbyWins } : {}),
             }
           : {
               ...settings,
               pokajan: pkStep.nextStored,
+              ...(pkLobbyWins ? { lobbyWins: pkLobbyWins } : {}),
               playerLastSeen: lastSeenMap,
             };
         const nextStatus = pkStep.finished ? "FINISHED" : "PLAYING";
@@ -744,6 +755,7 @@ export async function GET(
         grantedTitleColor:
           sanitizeGrantedTitleColor(p.granted_title_color) ?? "",
         wins: Number(p.wins) || 0,
+        lobbyWins: Number(settings.lobbyWins?.[p.id] ?? 0),
         bannerId: typeof p.banner_id === "string" ? p.banner_id : "",
         bannerImageUrl: sanitizeBannerUrl(rawBannerUrl),
         avatarImageUrl: sanitizeBannerUrl(rawAvatarUrl),

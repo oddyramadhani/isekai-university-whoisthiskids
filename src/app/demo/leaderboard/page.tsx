@@ -93,7 +93,7 @@ export default function DemoLeaderboardPage() {
         </div>
 
         {/* Top 3 Podium (Matte Slate, single Champagne accent for Rank #1) */}
-        <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row">
           {top3.map((entry) => {
             const isFirst = entry.rank === 1;
             const isSecond = entry.rank === 2;
@@ -114,9 +114,9 @@ export default function DemoLeaderboardPage() {
             return (
               <div
                 key={entry.name}
-                className={`rounded-xl border ${cardStyle} p-5 text-[#ECEAE4]`}
+                className={`flex min-w-0 flex-1 flex-col rounded-xl border ${cardStyle} p-5 text-[#ECEAE4]`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span
                     className={`inline-flex rounded-md px-2.5 py-1 text-xs font-bold tabular-nums ${badge}`}
                   >
@@ -126,13 +126,13 @@ export default function DemoLeaderboardPage() {
                     {entry.kanji}
                   </span>
                 </div>
-                <h2 className="mt-4 font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
+                <h2 className="mt-4 truncate font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
                   {entry.name}
                 </h2>
                 <p className="text-xs font-normal text-[#949BA8]">
                   Divisi {entry.faculty}
                 </p>
-                <div className="mt-4 flex items-center justify-between border-t border-[#252B3B] pt-3 text-xs">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#252B3B] pt-3 text-xs">
                   <span className="text-[#949BA8]">
                     <strong className="font-bold tabular-nums text-[#ECEAE4]">
                       {entry.wins}
@@ -150,51 +150,54 @@ export default function DemoLeaderboardPage() {
           })}
         </div>
 
-        {/* Full Table */}
-        <div className="overflow-x-auto rounded-xl border border-[#2B303C] bg-[#181B22]">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="border-b border-[#252B3B] bg-[#111318] text-xs font-semibold text-[#949BA8]">
-              <tr>
-                <th className="px-4 py-3">Rank</th>
-                <th className="px-4 py-3">Pemain</th>
-                <th className="px-4 py-3">Divisi</th>
-                <th className="px-4 py-3 text-right">Menang</th>
-                <th className="px-4 py-3 text-right">Poin</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#252B3B]">
-              {(rest.length > 0 ? rest : PREVIEW_LEADERBOARD).map((entry) => (
-                <tr
-                  key={entry.name}
-                  className="transition-colors hover:bg-[#1F232C]"
-                >
-                  <td className="px-4 py-3 font-bold tabular-nums text-[#8EB0EC]">
+        {/* Full Responsive Flex Standings (Zero Cutoffs on Mobile/Tablet/Desktop) */}
+        <div className="overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]">
+          <div className="hidden items-center gap-4 border-b border-[#252B3B] bg-[#111318] px-4 py-3 text-xs font-semibold text-[#949BA8] sm:flex">
+            <span className="w-14 shrink-0">Rank</span>
+            <span className="min-w-0 flex-1">Pemain</span>
+            <span className="w-36 shrink-0">Divisi</span>
+            <span className="w-20 shrink-0 text-right">Menang</span>
+            <span className="w-24 shrink-0 text-right">Poin</span>
+          </div>
+          <div className="divide-y divide-[#252B3B]">
+            {(rest.length > 0 ? rest : PREVIEW_LEADERBOARD).map((entry) => (
+              <div
+                key={entry.name}
+                className="flex flex-col gap-2 px-4 py-3 text-sm transition-colors hover:bg-[#1F232C] sm:flex-row sm:items-center sm:gap-4"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+                  <span className="w-10 shrink-0 font-bold tabular-nums text-[#8EB0EC] sm:w-14">
                     #{entry.rank}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/u/${slugifyUsername(entry.name)}`}
-                      className="inline-flex items-center gap-2.5 font-semibold text-[#ECEAE4] transition-colors hover:text-[#8EB0EC]"
-                    >
-                      <span className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2B303C] bg-[#111318] text-xs font-bold text-[#CFA861]">
-                        {entry.kanji}
-                      </span>
-                      {entry.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-[#949BA8]">
+                  </span>
+                  <Link
+                    href={`/u/${slugifyUsername(entry.name)}`}
+                    className="inline-flex min-w-0 flex-1 items-center gap-2.5 font-semibold text-[#ECEAE4] transition-colors hover:text-[#8EB0EC]"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2B303C] bg-[#111318] text-xs font-bold text-[#CFA861]">
+                      {entry.kanji}
+                    </span>
+                    <span className="truncate">{entry.name}</span>
+                  </Link>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pl-[52px] text-xs sm:pl-0 sm:text-sm">
+                  <span className="text-xs text-[#949BA8] sm:w-36 sm:shrink-0">
                     {entry.faculty}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-[#B8BDC8]">
-                    {entry.wins}
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold tabular-nums text-[#CFA861]">
-                    {entry.points.toLocaleString("id-ID")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                  <div className="flex items-center gap-4">
+                    <span className="tabular-nums text-[#B8BDC8] sm:w-20 sm:shrink-0 sm:text-right">
+                      {entry.wins}
+                      <span className="sm:hidden"> menang</span>
+                    </span>
+                    <span className="font-bold tabular-nums text-[#CFA861] sm:w-24 sm:shrink-0 sm:text-right">
+                      {entry.points.toLocaleString("id-ID")}
+                      <span className="sm:hidden"> pt</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </main>
     </div>

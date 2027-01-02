@@ -517,7 +517,7 @@ export default function LandingEditorialSections({
       : `${totalCatalogCount}+`;
 
   return (
-    <div className="w-full bg-[#111318] text-[#ECEAE4]">
+    <div className="flex w-full min-w-0 flex-col bg-[#111318] text-[#ECEAE4]">
       {/* ==================== BAND 1: FULL-VIEWPORT NIGHT-SKY CENTERED HERO ==================== */}
       <section
         id="hero"
@@ -549,9 +549,9 @@ export default function LandingEditorialSections({
           <path d="M1355 560l2.2 6.5 6.5 2.2-6.5 2.2-2.2 6.5-2.2-6.5-6.5-2.2 6.5-2.2 2.2-6.5z" fill="#CFA861" fillOpacity="0.5" />
         </svg>
 
-        <div className="relative z-10 mx-auto my-auto grid w-full max-w-[1440px] items-center gap-8 px-4 pb-6 pt-8 sm:px-8 lg:grid-cols-[204px_minmax(0,1fr)_204px] lg:gap-12 lg:px-12 lg:py-8 xl:grid-cols-[224px_minmax(0,1fr)_224px] xl:gap-16">
+        <div className="relative z-10 mx-auto my-auto flex w-full max-w-[1440px] flex-col items-center gap-8 px-4 pb-6 pt-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-12 lg:py-8 xl:gap-14">
           {/* Center Focal Column: IU Crest, Headline, Subcopy, Room Command Bar & Quick Links */}
-          <div className="order-1 space-y-5 text-center lg:order-2">
+          <div className="order-1 w-full min-w-0 flex-1 space-y-5 text-center lg:order-2">
             <div className="flex flex-col items-center gap-2">
               <img
                 src={iuLogo.src}
@@ -566,7 +566,7 @@ export default function LandingEditorialSections({
             </div>
 
             <div>
-              <h1 className="mx-auto max-w-[18ch] font-display text-4xl font-bold uppercase leading-[1.03] tracking-tight text-[#ECEAE4] sm:text-5xl lg:text-[54px] xl:text-6xl">
+              <h1 className="mx-auto max-w-[18ch] break-words font-display text-[clamp(1.75rem,6.5vw,3.75rem)] font-bold uppercase leading-[1.05] tracking-tight text-[#ECEAE4]">
                 Siapa di Balik{" "}
                 <span className="text-[#8EB0EC]">Kartu Rahasiamu?</span>
               </h1>
@@ -578,7 +578,7 @@ export default function LandingEditorialSections({
             </div>
 
             {/* Matte Room Command Bar */}
-            <div className="mx-auto max-w-[580px] rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5 text-left sm:p-4">
+            <div className="mx-auto w-full max-w-[580px] rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5 text-left sm:p-4">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
                 <form onSubmit={onCreateRoom} className="shrink-0">
                   <button
@@ -592,7 +592,7 @@ export default function LandingEditorialSections({
 
                 <form
                   onSubmit={onJoinRoom}
-                  className="flex flex-1 items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] p-1 focus-within:border-[#5682D4]"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] p-1 focus-within:border-[#5682D4]"
                 >
                   <label htmlFor="cod-room-code-input" className="sr-only">
                     Kode Room
@@ -603,7 +603,7 @@ export default function LandingEditorialSections({
                     value={joinCode}
                     onChange={(e) => onChangeJoinCode(e.target.value.toUpperCase())}
                     placeholder="Kode: ISU-742"
-                    className="min-h-[40px] w-full bg-transparent px-3 text-xs font-semibold uppercase tracking-widest text-[#ECEAE4] placeholder:font-normal placeholder:tracking-normal placeholder:text-[#949BA8] focus:outline-none sm:text-sm"
+                    className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-xs font-semibold uppercase tracking-widest text-[#ECEAE4] placeholder:font-normal placeholder:tracking-normal placeholder:text-[#949BA8] focus:outline-none sm:text-sm"
                   />
                   <button
                     type="submit"
@@ -650,10 +650,10 @@ export default function LandingEditorialSections({
             </div>
           </div>
 
-          {/* Flanking Tilted Cards (Desktop: spaced wide left/right columns via lg:contents; Mobile: centered pair below) */}
-          <div className="order-2 flex items-start justify-center gap-5 pt-2 lg:contents">
+          {/* Flanking Tilted Cards (Desktop: spaced wide left/right columns via lg:contents; Mobile: centered flex pair below) */}
+          <div className="order-2 flex w-full flex-wrap items-start justify-center gap-3 pt-2 sm:gap-5 lg:contents">
             {/* Left Flank: Classified Card gently tilted left */}
-            <div className="w-[144px] shrink-0 -rotate-3 transition-transform duration-300 hover:rotate-0 motion-reduce:transition-none sm:w-[190px] lg:order-1 lg:w-full [&>div]:w-full">
+            <div className="w-[calc(50%-0.375rem)] min-w-[124px] max-w-[180px] -rotate-2 transition-transform duration-300 hover:rotate-0 motion-reduce:transition-none sm:w-[190px] sm:max-w-none sm:-rotate-3 lg:order-1 lg:w-[204px] lg:shrink-0 xl:w-[224px] [&>div]:w-full">
               <SealedIdentityCard
                 ownerName={activePlayerName}
                 livesRemaining={3}
@@ -664,8 +664,8 @@ export default function LandingEditorialSections({
             </div>
 
             {/* Right Flank: Target // Lawan Card gently tilted right */}
-            <div className="flex w-[144px] shrink-0 flex-col items-center sm:w-[190px] lg:order-3 lg:w-full">
-              <div className="w-full rotate-3 transition-transform duration-300 hover:rotate-0 motion-reduce:transition-none [&>div]:w-full">
+            <div className="flex w-[calc(50%-0.375rem)] min-w-[124px] max-w-[180px] flex-col items-center sm:w-[190px] sm:max-w-none lg:order-3 lg:w-[204px] lg:shrink-0 xl:w-[224px]">
+              <div className="w-full rotate-2 transition-transform duration-300 hover:rotate-0 motion-reduce:transition-none sm:rotate-3 [&>div]:w-full">
                 <RevealedIdentityCard
                   ownerName="Target // Lawan"
                   character={showcaseCard}
@@ -681,19 +681,19 @@ export default function LandingEditorialSections({
                 />
               </div>
 
-              <div className="mt-3 flex items-center justify-center gap-2 text-xs">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-xs sm:gap-2">
                 <button
                   type="button"
                   onClick={onShuffleShowcase}
                   title="Acak contoh karakter"
                   aria-label="Ganti sampel kartu karakter"
-                  className="flex h-8 w-8 items-center justify-center rounded-md text-[#CFA861] transition-colors hover:bg-[#1F232C] hover:text-[#ECEAE4]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#CFA861] transition-colors hover:bg-[#1F232C] hover:text-[#ECEAE4]"
                 >
                   <ShuffleThemeIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
                 <Link
                   href="/demo/playing"
-                  className="ui-text-link ui-text-link-accent min-h-[32px] whitespace-nowrap text-xs"
+                  className="ui-text-link ui-text-link-accent min-h-[32px] text-center text-xs leading-tight"
                 >
                   Buka Meja Demo
                 </Link>
@@ -729,11 +729,11 @@ export default function LandingEditorialSections({
       >
         <div className="w-full">
           <div className="mx-auto mb-4 flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:px-8 lg:px-12">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[#ECEAE4] sm:text-base">
                 Galeri Kartu Aktif ({slideshowCards.length} Sampel Mappool)
               </h2>
-              <p className="truncate text-xs font-normal text-[#949BA8]">
+              <p className="mt-0.5 break-words text-xs font-normal text-[#949BA8]">
                 Klik kartu mana saja untuk inspeksi 3D · Target hero:{" "}
                 <strong className="font-semibold text-[#CFA861]">
                   {showcaseCard.name}
@@ -833,8 +833,8 @@ export default function LandingEditorialSections({
             ) : null}
           </div>
 
-          <div className="grid items-stretch gap-6 lg:grid-cols-12">
-            <div className="rounded-xl border border-[#2B303C] bg-[#111318] p-1.5 lg:col-span-4">
+          <div className="flex flex-col items-stretch gap-6 lg:flex-row">
+            <div className="w-full min-w-0 rounded-xl border border-[#2B303C] bg-[#111318] p-1.5 lg:w-[360px] lg:shrink-0 xl:w-[400px]">
               <UserProfileCard
                 id="profile-card"
                 nickname={nickname}
@@ -853,9 +853,9 @@ export default function LandingEditorialSections({
               />
             </div>
 
-            <div className="flex flex-col justify-between rounded-xl border border-[#2B303C] bg-[#111318] p-5 sm:p-6 lg:col-span-8">
+            <div className="flex min-w-0 flex-1 flex-col justify-between rounded-xl border border-[#2B303C] bg-[#111318] p-4 sm:p-6">
               <div>
-                <div className="mb-4 flex items-center justify-between border-b border-[#2B303C] pb-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#2B303C] pb-3">
                   <div className="flex items-center gap-2">
                     <TrophyRankIcon className="h-4 w-4 text-[#CFA861]" aria-hidden="true" />
                     <h3 className="font-display text-lg font-bold uppercase tracking-tight text-[#ECEAE4]">
@@ -880,12 +880,8 @@ export default function LandingEditorialSections({
                 ) : (
                   <>
                     <div
-                      className={`grid items-end gap-3 ${
-                        podiumSlots.length === 1
-                          ? "mx-auto max-w-xs grid-cols-1"
-                          : podiumSlots.length === 2
-                            ? "grid-cols-2"
-                            : "grid-cols-1 sm:grid-cols-3"
+                      className={`flex flex-col items-stretch gap-3 sm:flex-row sm:items-end ${
+                        podiumSlots.length === 1 ? "mx-auto max-w-xs" : ""
                       }`}
                     >
                       {podiumSlots.map((slot) => {
@@ -894,7 +890,7 @@ export default function LandingEditorialSections({
                           <Link
                             key={slot.key}
                             href={`/u/${slot.slug}`}
-                            className={`flex flex-col items-center rounded-xl border px-3 text-center transition-colors ${
+                            className={`flex min-w-0 flex-1 flex-col items-center rounded-xl border px-3 text-center transition-colors ${
                               isFirst
                                 ? "border-[#CFA861] bg-[#1F232C] py-5"
                                 : "border-[#2B303C] bg-[#181B22] py-4 hover:border-[#5682D4]"
@@ -949,33 +945,33 @@ export default function LandingEditorialSections({
 
                     {restRows.length > 0 ? (
                       <div className="mt-5">
-                        <div className="grid grid-cols-[44px_minmax(0,1fr)_64px_84px] items-center border-b border-[#2B303C] pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#949BA8]">
-                          <span>RK</span>
-                          <span>PEMAIN</span>
-                          <span className="text-right">MENANG</span>
-                          <span className="text-right">POIN</span>
+                        <div className="flex items-center gap-2 border-b border-[#2B303C] pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#949BA8] sm:gap-4">
+                          <span className="w-8 shrink-0 sm:w-10">RK</span>
+                          <span className="min-w-0 flex-1">PEMAIN</span>
+                          <span className="w-12 shrink-0 text-right sm:w-16">MENANG</span>
+                          <span className="w-16 shrink-0 text-right sm:w-20">POIN</span>
                         </div>
                         <div className="divide-y divide-[#2B303C] text-xs">
                           {restRows.map((row) => (
                             <div
                               key={row.key}
-                              className={`grid grid-cols-[44px_minmax(0,1fr)_64px_84px] items-center py-2.5 ${
+                              className={`flex items-center gap-2 py-2.5 sm:gap-4 ${
                                 row.isMe ? "font-semibold text-[#8EB0EC]" : "font-normal text-[#B8BDC8]"
                               }`}
                             >
-                              <span className="font-bold tabular-nums text-[#8EB0EC]">
+                              <span className="w-8 shrink-0 font-bold tabular-nums text-[#8EB0EC] sm:w-10">
                                 #{row.rank}
                               </span>
                               <Link
                                 href={`/u/${row.slug}`}
-                                className="truncate pr-2 font-semibold text-[#ECEAE4] underline-offset-4 hover:text-[#8EB0EC] hover:underline"
+                                className="min-w-0 flex-1 truncate pr-1 font-semibold text-[#ECEAE4] underline-offset-4 hover:text-[#8EB0EC] hover:underline"
                               >
                                 {row.name}
                               </Link>
-                              <span className="text-right font-normal tabular-nums text-[#949BA8]">
+                              <span className="w-12 shrink-0 text-right font-normal tabular-nums text-[#949BA8] sm:w-16">
                                 {row.wins}x
                               </span>
-                              <span className="text-right font-extrabold tabular-nums text-[#CFA861]">
+                              <span className="w-16 shrink-0 text-right font-extrabold tabular-nums text-[#CFA861] sm:w-20">
                                 {row.points.toLocaleString("id-ID")}
                               </span>
                             </div>
@@ -1017,8 +1013,8 @@ export default function LandingEditorialSections({
             </button>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="divide-y divide-[#2B303C] border-y border-[#2B303C] lg:col-span-5">
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <div className="flex w-full min-w-0 flex-col divide-y divide-[#2B303C] border-y border-[#2B303C] lg:w-[42%] lg:shrink-0">
               {WALKTHROUGH_STEPS.map((st, idx) => {
                 const isSelected = idx === activeWalkthroughIdx;
                 return (
@@ -1061,7 +1057,7 @@ export default function LandingEditorialSections({
               })}
             </div>
 
-            <div className="flex flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-6 sm:p-8 lg:col-span-7">
+            <div className="flex min-w-0 flex-1 flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-6 sm:p-8">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b border-[#2B303C] pb-3 text-xs">
                   <span className="font-semibold uppercase text-[#CFA861]">
@@ -1138,8 +1134,8 @@ export default function LandingEditorialSections({
             </div>
           </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-12">
-            <div className="rounded-xl border border-[#2B303C] border-t-2 border-t-[#5682D4] bg-[#111318] p-6 sm:p-7 lg:col-span-5">
+          <div className="flex flex-col items-start gap-6 lg:flex-row">
+            <div className="w-full min-w-0 rounded-xl border border-[#2B303C] border-t-2 border-t-[#5682D4] bg-[#111318] p-6 sm:p-7 lg:w-[42%] lg:shrink-0">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold uppercase text-[#CFA861]">
                   Mode Inti
@@ -1180,7 +1176,7 @@ export default function LandingEditorialSections({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#2B303C] bg-[#111318] px-5 py-2 sm:px-6 lg:col-span-7">
+            <div className="w-full min-w-0 flex-1 rounded-xl border border-[#2B303C] bg-[#111318] px-5 py-2 sm:px-6">
               <div className="divide-y divide-[#2B303C]">
                 {EXTRA_MODES.map((m) => (
                   <div
@@ -1234,8 +1230,8 @@ export default function LandingEditorialSections({
         id="faqs"
         className="scroll-mt-24 w-full border-b border-[#2B303C] bg-[#111318]"
       >
-        <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-12 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-14">
-          <div className="lg:col-span-4">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 py-12 sm:px-8 lg:flex-row lg:px-12 lg:py-14">
+          <div className="w-full min-w-0 lg:w-[33%] lg:shrink-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#8EB0EC]">
               04 // Pertanyaan Umum
             </p>
@@ -1248,7 +1244,7 @@ export default function LandingEditorialSections({
             </p>
           </div>
 
-          <div className="divide-y divide-[#2B303C] border-y border-[#2B303C] lg:col-span-8">
+          <div className="flex min-w-0 flex-1 flex-col divide-y divide-[#2B303C] border-y border-[#2B303C]">
             {FAQS.map((item) => {
               const isOpen = openFaqNum === item.num;
               const panelId = `cod-faq-panel-${item.num}`;
@@ -1302,19 +1298,15 @@ export default function LandingEditorialSections({
 
                   <div
                     id={panelId}
-                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+                    className={
                       isOpen
-                        ? "grid-rows-[1fr] opacity-100"
-                        : "grid-rows-[0fr] opacity-0"
-                    }`}
+                        ? "flex flex-col px-4 pb-4 pt-1 sm:pl-[56px] sm:pr-5"
+                        : "hidden"
+                    }
                   >
-                    <div className="overflow-hidden">
-                      <div className="px-4 pb-4 pt-1 sm:pl-[56px] sm:pr-5">
-                        <p className="text-sm font-normal leading-relaxed text-[#B8BDC8]">
-                          {item.a}
-                        </p>
-                      </div>
-                    </div>
+                    <p className="text-sm font-normal leading-relaxed text-[#B8BDC8]">
+                      {item.a}
+                    </p>
                   </div>
                 </div>
               );
@@ -1341,7 +1333,7 @@ export default function LandingEditorialSections({
 
           <nav
             aria-label="Navigasi footer"
-            className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs lg:flex-nowrap xl:gap-x-5"
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs xl:gap-x-5"
           >
             {isLiveMode ? (
               <>

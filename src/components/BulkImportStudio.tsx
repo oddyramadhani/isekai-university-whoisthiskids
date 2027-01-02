@@ -634,7 +634,7 @@ export default function BulkImportStudio({
                         <p className="text-[11px] font-semibold text-[#949BA8]">
                           {groupName}
                         </p>
-                        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="flex flex-wrap gap-2.5">
                           {groupItems.map((src) => {
                             const active = selectedVtuber === src.id;
                             return (
@@ -643,7 +643,7 @@ export default function BulkImportStudio({
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => setSelectedVtuber(src.id)}
-                                className={`rounded-xl border p-3.5 text-left transition-colors ${
+                                className={`w-full min-w-0 rounded-xl border p-3.5 text-left transition-colors sm:w-[calc(50%-0.3125rem)] lg:w-[calc(25%-0.46875rem)] ${
                                   active
                                     ? "border-[#3D67B5] bg-[#1F232C]"
                                     : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366] hover:bg-[#1F232C]"
@@ -727,7 +727,7 @@ export default function BulkImportStudio({
                       <p className="text-[11px] font-semibold text-[#949BA8]">
                         {groupName}
                       </p>
-                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="flex flex-wrap gap-2.5">
                         {groupGames.map((game) => {
                           const active = selectedGame === game.id;
                           return (
@@ -736,7 +736,7 @@ export default function BulkImportStudio({
                               type="button"
                               aria-pressed={active}
                               onClick={() => setSelectedGame(game.id)}
-                              className={`rounded-xl border p-3.5 text-left transition-colors ${
+                              className={`w-full min-w-0 rounded-xl border p-3.5 text-left transition-colors sm:w-[calc(50%-0.3125rem)] lg:w-[calc(25%-0.46875rem)] ${
                                 active
                                   ? "border-[#CFA861] bg-[#2B2418]"
                                   : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366] hover:bg-[#1F232C]"
@@ -852,7 +852,7 @@ export default function BulkImportStudio({
                     onChange={(e) =>
                       setCategory(e.target.value as CategoryId | "auto")
                     }
-                    className="min-h-[46px] rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-xs font-semibold text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
+                    className="min-h-[46px] w-full min-w-0 rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-xs font-semibold text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none sm:w-auto"
                   >
                     <option value="auto">Kategori: Deteksi Otomatis</option>
                     <option value="anime-japan">Anime &amp; Kultur Jepang</option>
@@ -966,7 +966,7 @@ export default function BulkImportStudio({
         {stagedList.length > 0 ? (
           <section className="space-y-4">
             {/* Responsive Action & Filter Bar */}
-            <div className="flex flex-col gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:sticky lg:top-[72px] lg:z-30 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 rounded-xl border border-[#2B303C] bg-[#181B22] p-4 lg:sticky lg:top-[calc(var(--demo-nav-h,0px)+72px)] lg:z-30 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-1">
                 <p className="font-display text-lg font-bold text-[#ECEAE4]">
                   {batchLabel}
@@ -998,7 +998,7 @@ export default function BulkImportStudio({
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
                   placeholder="Filter nama di preview..."
-                  className="min-h-[40px] w-44 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  className="min-h-[40px] w-full min-w-0 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none sm:w-44"
                 />
                 <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#B8BDC8]">
                   <input
@@ -1042,7 +1042,7 @@ export default function BulkImportStudio({
                 Tidak ada karakter yang cocok dengan filter preview saat ini.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex flex-wrap gap-3">
                 {visibleItems.map((item) => {
                   const isDup = item.importStatus === "duplicate";
                   const isDisambig = item.importStatus === "disambiguate";
@@ -1055,7 +1055,7 @@ export default function BulkImportStudio({
                       disabled={isDup}
                       aria-pressed={isSelected}
                       onClick={() => toggleSelect(item)}
-                      className={`group flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                      className={`group flex w-full min-w-0 items-start gap-3 rounded-xl border p-3 text-left transition-colors sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)] ${
                         isDup
                           ? "cursor-not-allowed border-[#252B3B] bg-[#111318] opacity-55"
                           : isSelected

@@ -864,7 +864,7 @@ export function HowToPlayModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
+        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -957,8 +957,8 @@ export function HowToPlayModal({
         </div>
 
         {/* Body: Annotated Illustration Left + Numbered Callouts Right */}
-        <div className="grid flex-1 items-center gap-6 overflow-y-auto p-5 sm:p-6 lg:grid-cols-12">
-          <div className="flex flex-col items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] p-3 sm:p-4 lg:col-span-7">
+        <div className="flex flex-1 flex-col items-stretch gap-6 overflow-y-auto p-4 sm:p-6 lg:flex-row lg:items-center">
+          <div className="flex w-full min-w-0 flex-col items-center justify-center rounded-xl border border-[#2B303C] bg-[#111318] p-3 sm:p-4 lg:w-[58%] lg:shrink-0">
             {deviceView === "desktop" ? (
               <DesktopIllustration
                 step={step}
@@ -974,7 +974,7 @@ export function HowToPlayModal({
             )}
           </div>
 
-          <div className="space-y-4 lg:col-span-5">
+          <div className="min-w-0 flex-1 space-y-4">
             <div>
               <h3 className="font-display text-xl font-bold tracking-tight text-[#ECEAE4]">
                 {current.heading}
@@ -1025,7 +1025,7 @@ export function HowToPlayModal({
         </div>
 
         {/* Footer Prev / Next Controls */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#252B3B] bg-[#111318] px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252B3B] bg-[#111318] px-5 py-3.5 sm:px-6">
           <button
             type="button"
             disabled={step === 0}

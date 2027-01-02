@@ -92,15 +92,15 @@ export default function DemoHubPage() {
                   </span>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="flex flex-wrap gap-4">
                   {items.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="group flex flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-5 transition-colors hover:border-[#4A5366] hover:bg-[#1F232C]"
+                      className="group flex w-full min-w-0 flex-col justify-between rounded-xl border border-[#2B303C] bg-[#181B22] p-5 transition-colors hover:border-[#4A5366] hover:bg-[#1F232C] sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.67rem)]"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <h3 className="font-display text-base font-bold text-[#ECEAE4] transition-colors group-hover:text-[#8EB0EC]">
                             {item.label}
                           </h3>

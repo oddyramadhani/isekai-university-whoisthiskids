@@ -271,7 +271,7 @@ export default function TournamentsClient() {
 
       <header className="sticky top-[var(--demo-nav-h,0px)] z-30 border-b border-[#252B3B] bg-[#0D1019]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <Link
               href="/"
               className="flex shrink-0 items-center gap-2.5 text-[#ECEAE4] transition-opacity hover:opacity-85"
@@ -286,18 +286,18 @@ export default function TournamentsClient() {
                 </p>
               </div>
             </Link>
-            <div className="border-l border-[#252B3B] pl-4">
-              <h1 className="font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
+            <div className="min-w-0 border-l border-[#252B3B] pl-3 sm:pl-4">
+              <h1 className="truncate font-display text-base font-bold tracking-tight text-[#ECEAE4] sm:text-lg">
                 Championship Bracket
               </h1>
-              <p className="text-[11px] text-[#949BA8]">
+              <p className="truncate text-[11px] text-[#949BA8]">
                 Eliminasi 1v1 · Mappool per babak
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <nav className="flex items-center gap-5" aria-label="Navigasi turnamen">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+            <nav className="flex flex-wrap items-center gap-3 sm:gap-5" aria-label="Navigasi turnamen">
               <Link href="/" className="ui-nav-link inline-flex items-center gap-1">
                 <ChevronLeftIcon className="h-3.5 w-3.5" />
                 Beranda
@@ -355,8 +355,8 @@ export default function TournamentsClient() {
                 </h2>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
+            <div className="flex flex-wrap gap-4">
+              <div className="w-full min-w-0 sm:w-[calc(50%-0.5rem)] md:flex-1">
                 <label
                   htmlFor="trn-title"
                   className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
@@ -374,7 +374,7 @@ export default function TournamentsClient() {
                 />
               </div>
 
-              <div>
+              <div className="w-full min-w-0 sm:w-[calc(50%-0.5rem)] md:flex-1">
                 <label
                   htmlFor="trn-size"
                   className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
@@ -395,7 +395,7 @@ export default function TournamentsClient() {
                 </select>
               </div>
 
-              <div>
+              <div className="w-full min-w-0 md:flex-1">
                 <label
                   htmlFor="trn-champ-title"
                   className="mb-1.5 block text-xs font-semibold text-[#949BA8]"
@@ -413,12 +413,12 @@ export default function TournamentsClient() {
             </div>
 
             {/* Champion Title Color + osu!-Style Tournament Reward Badge */}
-            <div className="grid gap-4 rounded-xl border border-[#2B303C] bg-[#111318] p-4 lg:grid-cols-12">
-              <div className="space-y-2.5 lg:col-span-5">
+            <div className="flex flex-col gap-4 rounded-xl border border-[#2B303C] bg-[#111318] p-4 lg:flex-row">
+              <div className="w-full min-w-0 space-y-2.5 lg:w-[42%] lg:shrink-0">
                 <p className="text-xs font-semibold text-[#8EB0EC]">
                   Warna Gelar Juara 1 (Di Samping Profil)
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="color"
                     aria-label="Pilih warna gelar juara"
@@ -474,7 +474,7 @@ export default function TournamentsClient() {
                 </div>
               </div>
 
-              <div className="space-y-2.5 border-t border-[#252B3B] pt-3 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+              <div className="min-w-0 flex-1 space-y-2.5 border-t border-[#252B3B] pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-[#CFA861]">
                     Badge Gambar Hadiah Juara 1 (Ala osu!)
@@ -557,11 +557,11 @@ export default function TournamentsClient() {
               <p className="mb-2 text-xs font-semibold text-[#8EB0EC]">
                 Mappool Tema Karakter per Babak
               </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex flex-wrap gap-3">
                 {roundNamesForCreate.map((rName, idx) => (
                   <div
                     key={rName}
-                    className="rounded-lg border border-[#2B303C] bg-[#111318] p-3"
+                    className="w-full min-w-0 rounded-lg border border-[#2B303C] bg-[#111318] p-3 sm:w-[calc(50%-0.375rem)] lg:w-[calc(25%-0.5625rem)]"
                   >
                     <label
                       htmlFor={`round-theme-${idx}`}
@@ -880,11 +880,11 @@ export default function TournamentsClient() {
                         pendaftar pertama di bracket ini.
                       </p>
                     ) : (
-                      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 md:grid-cols-4">
+                      <div className="mt-4 flex flex-wrap gap-2.5">
                         {activeTournament.participants.map((p, idx) => (
                           <div
                             key={p.userId}
-                            className="flex items-center justify-between rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5 text-xs"
+                            className="flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5 text-xs sm:w-[calc(50%-0.3125rem)] md:w-[calc(25%-0.46875rem)]"
                           >
                             <div className="flex min-w-0 items-center gap-2">
                               <span className="text-[11px] font-bold tabular-nums text-[#8EB0EC]">
@@ -905,8 +905,8 @@ export default function TournamentsClient() {
                 ) : (
                   /* ACTIVE / FINISHED Phase: Connected Horizontal Championship Bracket Tree */
                   <div className="space-y-4">
-                    {/* Mobile Round Selector Bar */}
-                    <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+                    {/* Mobile & Tablet Round Selector Bar */}
+                    <div className="flex gap-1.5 overflow-x-auto pb-1 xl:hidden">
                       <button
                         type="button"
                         onClick={() => setMobileRoundFilter("ALL")}
@@ -935,16 +935,21 @@ export default function TournamentsClient() {
                     </div>
 
                     {/* Horizontal Connected Bracket Stage */}
-                    <div className="overflow-x-auto pb-3">
+                    <div
+                      role="region"
+                      tabIndex={0}
+                      aria-label="Bracket turnamen"
+                      className="overflow-x-auto pb-3"
+                    >
                       <div
-                        className={`grid gap-6 ${
+                        className={`flex gap-6 ${
                           mobileRoundFilter !== "ALL"
-                            ? "grid-cols-1"
+                            ? "flex-col"
                             : totalRounds >= 4
-                              ? "min-w-[1120px] grid-cols-4"
+                              ? "min-w-[1120px]"
                               : totalRounds === 3
-                                ? "min-w-[840px] grid-cols-3"
-                                : "min-w-[560px] grid-cols-2"
+                                ? "min-w-[840px]"
+                                : "min-w-[560px]"
                         }`}
                       >
                         {activeTournament.roundThemes
@@ -966,7 +971,7 @@ export default function TournamentsClient() {
                             return (
                               <div
                                 key={roundMeta.roundIndex}
-                                className="flex flex-col"
+                                className="flex min-w-0 flex-1 flex-col"
                               >
                                 {/* Column Header */}
                                 <div

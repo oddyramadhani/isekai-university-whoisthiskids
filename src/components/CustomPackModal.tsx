@@ -258,7 +258,7 @@ export function CustomPackModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
+        className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252B3B] px-5 py-4">
@@ -380,14 +380,18 @@ export function CustomPackModal({
               Karakter tidak ditemukan. Coba kata kunci lain.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap gap-2.5">
               {results.map((char) => (
-                <CharacterBannerTile
+                <div
                   key={char.id}
-                  character={char}
-                  selected={selectedSet.has(char.id)}
-                  onSelect={() => toggleChar(char.id)}
-                />
+                  className="w-full min-w-0 sm:w-[calc(50%-0.3125rem)] lg:w-[calc(33.333%-0.4167rem)]"
+                >
+                  <CharacterBannerTile
+                    character={char}
+                    selected={selectedSet.has(char.id)}
+                    onSelect={() => toggleChar(char.id)}
+                  />
+                </div>
               ))}
             </div>
           )}

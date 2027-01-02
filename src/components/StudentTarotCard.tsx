@@ -74,10 +74,10 @@ export function PixelHeartRow({
 }
 
 const CARD_WIDTH: Record<"xs" | "sm" | "md" | "lg", string> = {
-  xs: "w-[136px] sm:w-[148px]",
-  sm: "w-[188px] sm:w-[206px]",
-  md: "w-[232px] sm:w-[248px]",
-  lg: "w-[264px] sm:w-[286px]",
+  xs: "w-[min(100%,136px)] sm:w-[min(100%,148px)]",
+  sm: "w-[min(100%,188px)] sm:w-[min(100%,206px)]",
+  md: "w-[min(100%,232px)] sm:w-[min(100%,248px)]",
+  lg: "w-[min(100%,264px)] sm:w-[min(100%,286px)]",
 };
 
 /**
@@ -599,8 +599,8 @@ export function RevealedIdentityCard({
               </div>
             )}
 
-            {/* Subtle corner type code tag */}
-            {!isMini ? (
+            {/* Subtle corner type code tag (only over loaded artwork to avoid colliding with fallback badge) */}
+            {!isMini && character.imageUrl && !imgFailed ? (
               <span
                 style={
                   matteTone
@@ -881,16 +881,16 @@ export function CharacterBannerTile({
       </span>
 
       {/* Character Name + Rating / Primary Trait */}
-      <span className="relative z-10 mt-1 block max-w-[76%]">
+      <span className="relative z-10 mt-1 flex max-w-[78%] min-w-0 flex-col">
         <span className="block truncate text-base font-bold leading-tight text-[#ECEAE4]">
           {character.name}
         </span>
-        <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-[#B8BDC8]">
-          <span className="rounded-md border border-[#2B303C] bg-[#111318] px-1.5 py-[1px] text-[10.5px] font-bold tabular-nums text-[#8EB0EC]">
+        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#B8BDC8]">
+          <span className="shrink-0 rounded-md border border-[#2B303C] bg-[#111318] px-1.5 py-[1px] text-[10.5px] font-bold tabular-nums text-[#8EB0EC]">
             RT {character.previewRating}
           </span>
           {character.traits[0] ? (
-            <span className="truncate text-[#949BA8]">
+            <span className="min-w-0 flex-1 truncate text-[#949BA8]">
               {character.traits[0]}
             </span>
           ) : null}

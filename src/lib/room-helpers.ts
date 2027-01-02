@@ -185,6 +185,25 @@ export function slugifyUsername(name: string): string {
 }
 
 /**
+ * Increments per-room lobby win counters for round winners (distinct from career user wins).
+ */
+export function awardLobbyWinners(
+  existing: Record<string, number> | undefined,
+  winnerPlayerIds: string[]
+): Record<string, number> {
+  const next: Record<string, number> = { ...(existing ?? {}) };
+  const seen = new Set<string>();
+  for (const rawId of winnerPlayerIds) {
+    const id = typeof rawId === "string" ? rawId.trim() : "";
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const prevCount = Number(next[id] ?? 0);
+    next[id] = (Number.isFinite(prevCount) && prevCount > 0 ? prevCount : 0) + 1;
+  }
+  return next;
+}
+
+/**
  * Generates a random circular derangement mapping each playerId -> targetPlayerId
  * so nobody ever assigns a character to themselves.
  */

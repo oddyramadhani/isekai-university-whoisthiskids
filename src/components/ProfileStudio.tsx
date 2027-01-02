@@ -541,15 +541,16 @@ export function UserProfileCard({
           ) : null}
 
           {showOshi && oshiList.length > 0 ? (
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               {oshiList.slice(0, 3).map((char) => (
                 <div
                   key={char.id}
-                  className={`flex flex-col items-center gap-1.5 border px-2 py-2.5 text-center ${
-                    matteTone
-                      ? "rounded-lg border-[#2B303C] bg-[#111318]"
-                      : "rounded-sm border-[#242D40] bg-[#0B0C10]"
-                  }`}
+                  className="flex min-w-[78px] flex-1 flex-col items-center gap-1.5 border px-2 py-2.5 text-center"
+                  style={{
+                    borderRadius: matteTone ? "0.5rem" : "0.125rem",
+                    borderColor: matteTone ? "#2B303C" : "#242D40",
+                    backgroundColor: matteTone ? "#111318" : "#0B0C10",
+                  }}
                 >
                   <CharacterThumb character={char} size="sm" matteTone={matteTone} />
                   <span
@@ -565,9 +566,9 @@ export function UserProfileCard({
           ) : null}
 
           {showStats ? (
-            <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+            <div className="mt-4 flex flex-wrap gap-2 text-center">
               <div
-                className={`border py-2 ${
+                className={`min-w-[96px] flex-1 border py-2 ${
                   matteTone
                     ? "rounded-lg border-[#2B303C] bg-[#111318]"
                     : "rounded-sm border-[#242D40] bg-[#0B0C10]"
@@ -588,7 +589,7 @@ export function UserProfileCard({
                 </p>
               </div>
               <div
-                className={`border py-2 ${
+                className={`min-w-[96px] flex-1 border py-2 ${
                   matteTone
                     ? "rounded-lg border-[#2B303C] bg-[#111318]"
                     : "rounded-sm border-[#242D40] bg-[#0B0C10]"
@@ -960,7 +961,7 @@ export function ProfileStudioModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
+        className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2B303C] bg-[#181B22]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -1014,9 +1015,9 @@ export function ProfileStudioModal({
         </div>
 
         {/* Body: Left Editor + Right Live Preview */}
-        <div className="grid flex-1 gap-6 overflow-y-auto p-5 sm:p-6 lg:grid-cols-12">
+        <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:flex-row">
           {/* Left 7 Cols: Editor Tabs */}
-          <div className="space-y-5 lg:col-span-7">
+          <div className="min-w-0 flex-1 space-y-5">
             <div
               role="tablist"
               aria-label="Tab editor profil"
@@ -1046,8 +1047,8 @@ export function ProfileStudioModal({
 
             {tab === "visual" ? (
               <div className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="min-w-0 flex-1">
                     <label
                       htmlFor="studio-nickname"
                       className="block text-xs font-semibold text-[#B8BDC8]"
@@ -1063,7 +1064,7 @@ export function ProfileStudioModal({
                       className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-sm text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="block text-xs font-semibold text-[#B8BDC8]">
                       Custom Title / Gelar
                     </p>
@@ -1113,7 +1114,7 @@ export function ProfileStudioModal({
                   <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Gaya Layout Kartu
                   </legend>
-                  <div className="mt-1.5 grid grid-cols-3 gap-2">
+                  <div className="mt-1.5 flex flex-wrap gap-2">
                     {[
                       { id: "banner-hero" as const, label: "Banner Hero" },
                       {
@@ -1129,7 +1130,7 @@ export function ProfileStudioModal({
                           onChangeConfig({ ...config, layout: opt.id })
                         }
                         aria-pressed={config.layout === opt.id}
-                        className={`min-h-[42px] rounded-lg px-3 text-xs font-semibold transition-colors ${
+                        className={`min-h-[42px] min-w-[96px] flex-1 rounded-lg px-3 text-xs font-semibold transition-colors ${
                           config.layout === opt.id
                             ? "border border-[#3D67B5] bg-[#1F232C] text-[#8EB0EC]"
                             : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
@@ -1234,7 +1235,7 @@ export function ProfileStudioModal({
                   <legend className="text-xs font-semibold text-[#B8BDC8]">
                     Banner Preset dan Hadiah Daily Streak
                   </legend>
-                  <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="mt-1.5 flex flex-wrap gap-2">
                     {PROFILE_BANNERS.map((banner) => {
                       const locked =
                         Boolean(banner.reqStreak) &&
@@ -1251,7 +1252,7 @@ export function ProfileStudioModal({
                           }}
                           aria-pressed={config.bannerId === banner.id}
                           style={{ background: banner.background }}
-                          className={`min-h-[46px] rounded-lg px-3 py-1.5 text-xs font-bold text-[#ECEAE4] transition-opacity ${
+                          className={`min-h-[46px] w-[calc(50%-0.25rem)] min-w-0 rounded-lg px-3 py-1.5 text-xs font-bold text-[#ECEAE4] transition-opacity sm:w-[calc(33.333%-0.334rem)] ${
                             locked
                               ? "cursor-not-allowed border border-[#2B303C] opacity-55"
                               : config.bannerId === banner.id
@@ -1314,7 +1315,7 @@ export function ProfileStudioModal({
                     {config.blocks.map((block, idx) => (
                       <li
                         key={block.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5"
                       >
                         <label className="flex items-center gap-2.5 text-sm font-semibold text-[#ECEAE4]">
                           <input
@@ -1431,7 +1432,7 @@ export function ProfileStudioModal({
                       Tidak ditemukan karakter untuk &ldquo;{oshiQuery}&rdquo;.
                     </p>
                   ) : (
-                    <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                    <div className="flex max-h-56 flex-wrap content-start gap-1.5 overflow-y-auto pr-1">
                       {oshiResults.map((char) => {
                         const picked = config.oshiIds.includes(char.id);
                         return (
@@ -1440,7 +1441,7 @@ export function ProfileStudioModal({
                             type="button"
                             onClick={() => toggleOshi(char.id)}
                             aria-pressed={picked}
-                            className={`flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors ${
+                            className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg p-2 text-left transition-colors sm:w-[calc(50%-0.1875rem)] ${
                               picked
                                 ? "border-2 border-[#CFA861] bg-[#2B2418] text-[#ECEAE4]"
                                 : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366] hover:text-[#ECEAE4]"
@@ -1553,7 +1554,7 @@ export function ProfileStudioModal({
           </div>
 
           {/* Right 5 Cols: Live Profile Card Preview */}
-          <div className="space-y-3 lg:col-span-5">
+          <div className="w-full min-w-0 space-y-3 lg:w-[340px] lg:shrink-0 xl:w-[380px]">
             <p className="text-xs font-bold text-[#CFA861]">
               Live Preview Kartu Profilmu
             </p>
@@ -1569,7 +1570,7 @@ export function ProfileStudioModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#252B3B] bg-[#111318] px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252B3B] bg-[#111318] px-5 py-3.5 sm:px-6">
           <p className="text-xs text-[#949BA8]">
             Perubahan tampilan dan Oshi langsung tersimpan ke profilmu.
           </p>
@@ -1744,8 +1745,8 @@ export function UserProfileFullPage({
 
         {/* Overlapping Avatar + Name + Custom Title + Edit Action */}
         <div className="relative z-10 px-5 pb-5 sm:px-7">
-          <div className="-mt-12 flex items-end justify-between gap-4">
-            <div className="flex min-w-0 items-end gap-4">
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-end gap-4">
               <div
                 style={{
                   borderColor: "#2B303C",
@@ -1816,9 +1817,9 @@ export function UserProfileFullPage({
         </div>
 
         {/* Attached 8/4 Body Separated by Crisp Hairlines */}
-        <div className="grid border-t border-[#252B3B] lg:grid-cols-12">
+        <div className="flex flex-col border-t border-[#252B3B] lg:flex-row">
           {/* Left 8 Cols: Badges + Bio + Pajangan Kartu Oshi */}
-          <div className="divide-y divide-[#252B3B] lg:col-span-8">
+          <div className="min-w-0 flex-1 divide-y divide-[#252B3B]">
             {profileBadges.length > 0 ? (
               <div className="px-5 py-4 sm:px-7">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -1869,13 +1870,14 @@ export function UserProfileFullPage({
                   Belum ada karakter Oshi yang dipajang.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-3">
+                <div className="flex flex-wrap items-start justify-center gap-4">
                   {oshiList.map((char) => (
-                    <RevealedIdentityCard
+                    <div
                       key={char.id}
-                      character={char}
-                      size="sm"
-                    />
+                      className="flex w-full max-w-[206px] justify-center min-[440px]:w-[calc(50%-0.5rem)] sm:w-[calc(33.333%-0.67rem)]"
+                    >
+                      <RevealedIdentityCard character={char} size="sm" />
+                    </div>
                   ))}
                 </div>
               )}
@@ -1897,11 +1899,11 @@ export function UserProfileFullPage({
                   Daily Challenge untuk membuka koleksi kartu.
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div className="flex flex-wrap gap-2.5">
                   {collectionCharacters.slice(0, 12).map((char) => (
                     <div
                       key={char.id}
-                      className="flex items-center gap-2.5 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5"
+                      className="flex w-full min-w-0 items-center gap-2.5 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5 min-[420px]:w-[calc(50%-0.3125rem)] sm:w-[calc(33.333%-0.4167rem)]"
                     >
                       <CharacterThumb character={char} size="sm" />
                       <div className="min-w-0">
@@ -1928,7 +1930,7 @@ export function UserProfileFullPage({
                   {(progression?.badges ?? []).length}/{ACHIEVEMENT_DEFS.length} Terbuka
                 </span>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="flex flex-wrap gap-2.5">
                 {ACHIEVEMENT_DEFS.map((badge) => {
                   const unlocked = (progression?.badges ?? []).includes(badge.id);
                   const toneStyle = unlocked
@@ -1941,7 +1943,7 @@ export function UserProfileFullPage({
                   return (
                     <div
                       key={badge.id}
-                      className={`rounded-lg border p-3 ${toneStyle}`}
+                      className={`w-full min-w-0 rounded-lg border p-3 sm:w-[calc(50%-0.3125rem)] md:w-[calc(33.333%-0.4167rem)] ${toneStyle}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-bold">
@@ -1962,7 +1964,7 @@ export function UserProfileFullPage({
           </div>
 
           {/* Right 4 Cols: Minat & Statistik */}
-          <aside className="space-y-5 border-t border-[#252B3B] bg-[#111318] px-5 py-5 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+          <aside className="w-full min-w-0 space-y-5 border-t border-[#252B3B] bg-[#111318] px-5 py-5 sm:px-6 lg:w-[340px] lg:shrink-0 lg:border-l lg:border-t-0 xl:w-[360px]">
             <div>
               <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                 Minat &amp; Identitas
@@ -1983,14 +1985,14 @@ export function UserProfileFullPage({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-center">
-              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
+            <div className="flex flex-wrap gap-2.5 text-center">
+              <div className="min-w-[100px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
                 <p className="font-display text-2xl font-bold tabular-nums text-[#CFA861]">
                   {wins}
                 </p>
                 <p className="text-xs text-[#949BA8]">Menang</p>
               </div>
-              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
+              <div className="min-w-[100px] flex-1 rounded-xl border border-[#2B303C] bg-[#181B22] p-3.5">
                 <p className="font-display text-2xl font-bold tabular-nums text-[#ECEAE4]">
                   {points} pt
                 </p>
