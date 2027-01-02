@@ -16,6 +16,10 @@ import {
 } from "@/data/preview-data";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import { matchesCharacterSearch } from "@/lib/character-search";
+import {
+  getGrantedTitleStyle,
+  type ProfileImageBadge,
+} from "@/lib/profile-badges";
 import type { UserProgressionSummary } from "@/lib/progression";
 import {
   clearActiveRoomCode,
@@ -136,6 +140,8 @@ export interface LiveUserDTO {
   sigilId: string;
   role: "USER" | "SUPER_ADMIN";
   grantedTitle: string;
+  grantedTitleColor?: string;
+  profileBadges?: ProfileImageBadge[];
   profileConfig: Record<string, unknown>;
   wins: number;
   points: number;
@@ -161,6 +167,7 @@ export interface LiveLeaderboardRow {
   nickname: string;
   sigilId: string;
   grantedTitle: string;
+  grantedTitleColor?: string;
   wins: number;
   points: number;
   avatarImageUrl?: string;
@@ -191,7 +198,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 
 function mergeLiveProfileConfig(
   raw: Record<string, unknown> | null | undefined,
-  grantedTitle: string
+  grantedTitle: string,
+  grantedTitleColor = ""
 ): UserProfileConfig {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
@@ -228,6 +236,7 @@ function mergeLiveProfileConfig(
       ? (src.blocks as UserProfileConfig["blocks"])
       : DEFAULT_PROFILE_CONFIG.blocks,
     customTitle: grantedTitle,
+    customTitleColor: grantedTitleColor,
   };
 }
 
@@ -293,13 +302,20 @@ export default function PreviewApp({
     initialLiveUser
       ? mergeLiveProfileConfig(
           initialLiveUser.profileConfig,
-          initialLiveUser.grantedTitle
+          initialLiveUser.grantedTitle,
+          initialLiveUser.grantedTitleColor ?? ""
         )
       : DEFAULT_PROFILE_CONFIG
   );
   const [grantedTitlesBySlug, setGrantedTitlesBySlug] = useState<
     Record<string, string>
   >(() => getDefaultPersistedState().grantedTitlesBySlug);
+  const [grantedTitleColorsBySlug, setGrantedTitleColorsBySlug] = useState<
+    Record<string, string>
+  >(() => getDefaultPersistedState().grantedTitleColorsBySlug);
+  const [profileBadgesBySlug, setProfileBadgesBySlug] = useState<
+    Record<string, ProfileImageBadge[]>
+  >(() => getDefaultPersistedState().profileBadgesBySlug);
   const [customCatalog, setCustomCatalog] = useState<PreviewCharacter[]>([]);
   const [userWins, setUserWins] = useState(initialLiveUser?.wins ?? 0);
   const [userPoints, setUserPoints] = useState(initialLiveUser?.points ?? 0);
@@ -490,8 +506,28 @@ export default function PreviewApp({
         backendMode === "live"
           ? liveUser?.grantedTitle ?? ""
           : grantedTitlesBySlug[currentUserSlug] ?? profileConfig.customTitle,
+      customTitleColor:
+        backendMode === "live"
+          ? liveUser?.grantedTitleColor ?? ""
+          : grantedTitleColorsBySlug[currentUserSlug] ??
+            profileConfig.customTitleColor ??
+            "",
     }),
-    [profileConfig, backendMode, liveUser, grantedTitlesBySlug, currentUserSlug]
+    [
+      profileConfig,
+      backendMode,
+      liveUser,
+      grantedTitlesBySlug,
+      grantedTitleColorsBySlug,
+      currentUserSlug,
+    ]
+  );
+  const activeProfileBadges: ProfileImageBadge[] = useMemo(
+    () =>
+      backendMode === "live"
+        ? liveUser?.profileBadges ?? []
+        : profileBadgesBySlug[currentUserSlug] ?? [],
+    [backendMode, liveUser, profileBadgesBySlug, currentUserSlug]
   );
 
   const sortedByRating = useMemo(
@@ -509,6 +545,8 @@ export default function PreviewApp({
       setDiscordConnected(saved.discordConnected);
       setProfileConfig(saved.profileConfig);
       setGrantedTitlesBySlug(saved.grantedTitlesBySlug);
+      setGrantedTitleColorsBySlug(saved.grantedTitleColorsBySlug);
+      setProfileBadgesBySlug(saved.profileBadgesBySlug);
       setCustomCatalog(saved.customCatalog);
       setUserWins(saved.userWins);
       setUserPoints(saved.userPoints);
@@ -626,7 +664,8 @@ export default function PreviewApp({
               setProfileConfig(
                 mergeLiveProfileConfig(
                   meData.user.profileConfig,
-                  meData.user.grantedTitle
+                  meData.user.grantedTitle,
+                  meData.user.grantedTitleColor ?? ""
                 )
               );
             } else {
@@ -661,6 +700,8 @@ export default function PreviewApp({
       userWins,
       userPoints,
       grantedTitlesBySlug,
+      grantedTitleColorsBySlug,
+      profileBadgesBySlug,
       customCatalog,
       activeRoom: {
         roomCode,
@@ -681,6 +722,8 @@ export default function PreviewApp({
     userWins,
     userPoints,
     grantedTitlesBySlug,
+    grantedTitleColorsBySlug,
+    profileBadgesBySlug,
     customCatalog,
     roomCode,
     stage,
@@ -797,7 +840,8 @@ export default function PreviewApp({
           setProfileConfig(
             mergeLiveProfileConfig(
               incomingUser.profileConfig,
-              incomingUser.grantedTitle
+              incomingUser.grantedTitle,
+              incomingUser.grantedTitleColor ?? ""
             )
           );
         }
@@ -1150,6 +1194,8 @@ export default function PreviewApp({
         userWins,
         userPoints,
         grantedTitlesBySlug,
+        grantedTitleColorsBySlug,
+        profileBadgesBySlug,
         customCatalog,
         activeRoom: {
           roomCode,
@@ -1168,6 +1214,8 @@ export default function PreviewApp({
       userWins,
       userPoints,
       grantedTitlesBySlug,
+      grantedTitleColorsBySlug,
+      profileBadgesBySlug,
       customCatalog,
       roomCode,
       stage,
@@ -1841,6 +1889,7 @@ export default function PreviewApp({
                     points={userPoints}
                     catalog={fullCatalog}
                     oshiCharactersOverride={liveUser?.oshiCharacters}
+                    profileBadges={activeProfileBadges}
                     config={effectiveProfileConfig}
                     onOpenProfilePage={() => setStage("profile")}
                     onToggleDiscord={handleToggleDiscordPreview}
@@ -2049,6 +2098,7 @@ export default function PreviewApp({
             catalog={fullCatalog}
             oshiCharactersOverride={liveUser?.oshiCharacters}
             collectionCharacters={liveUser?.collectionCharacters}
+            profileBadges={activeProfileBadges}
             progression={liveUser?.progression}
             recentMatches={liveUser?.recentMatches}
             config={effectiveProfileConfig}
@@ -2173,6 +2223,10 @@ export default function PreviewApp({
                     liveUser?.grantedTitle ??
                     grantedTitlesBySlug[currentUserSlug] ??
                     "",
+                  grantedTitleColor:
+                    liveUser?.grantedTitleColor ??
+                    grantedTitleColorsBySlug[currentUserSlug] ??
+                    "",
                   wins: userWins,
                   hasDiscord: discordConnected,
                 },
@@ -2192,6 +2246,7 @@ export default function PreviewApp({
                     avatarImageUrl: "",
                     accentColor: "#5682D4",
                     grantedTitle: "",
+                    grantedTitleColor: "",
                     wins: Math.max(0, 4 - idx),
                     hasDiscord: true,
                   };
@@ -2305,7 +2360,14 @@ export default function PreviewApp({
                           {p.nickname}
                         </h2>
                         {p.grantedTitle ? (
-                          <span className="mt-1 max-w-full truncate rounded-md border border-[#5E4E2E] bg-[#2B2418]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                          <span
+                            style={getGrantedTitleStyle(p.grantedTitleColor)}
+                            className={`mt-1 max-w-full truncate rounded-md border px-2.5 py-0.5 text-[10px] font-semibold ${
+                              getGrantedTitleStyle(p.grantedTitleColor)
+                                ? ""
+                                : "border-[#5E4E2E] bg-[#2B2418]/95 text-[#CFA861]"
+                            }`}
+                          >
                             {p.grantedTitle}
                           </span>
                         ) : (
@@ -3772,6 +3834,7 @@ export default function PreviewApp({
         discordConnected={discordConnected}
         catalog={fullCatalog}
         initialOshiCharacters={liveUser?.oshiCharacters}
+        profileBadges={activeProfileBadges}
         bestDailyStreak={liveUser?.progression?.dailyStreak.bestStreak ?? 0}
         config={effectiveProfileConfig}
         onChangeConfig={setProfileConfig}

@@ -8,6 +8,11 @@ import {
   invalidateTournamentCache,
 } from "@/lib/db";
 import {
+  sanitizeGrantedTitleColor,
+  sanitizeProfileBadgeImageUrl,
+  sanitizeTournamentChampionBadge,
+} from "@/lib/profile-badges";
+import {
   getRoundNamesForSize,
   TOURNAMENT_THEME_PRESETS,
   type TournamentRoundTheme,
@@ -99,6 +104,12 @@ export async function POST(request: NextRequest) {
       title?: string;
       maxPlayers?: number;
       championTitle?: string;
+      championTitleColor?: string;
+      championBadge?: {
+        imageUrl?: string;
+        description?: string;
+        url?: string;
+      } | null;
       roundThemeIds?: string[];
     };
 
@@ -114,6 +125,32 @@ export async function POST(request: NextRequest) {
       body.maxPlayers === 4 ? 4 : body.maxPlayers === 16 ? 16 : 8;
     const championTitle =
       (body.championTitle ?? "").trim().slice(0, 36) || "Grand Champion";
+    const championTitleColor = sanitizeGrantedTitleColor(
+      body.championTitleColor
+    );
+
+    const rawBadgeImg =
+      body.championBadge && typeof body.championBadge.imageUrl === "string"
+        ? body.championBadge.imageUrl.trim()
+        : "";
+    if (rawBadgeImg && !sanitizeProfileBadgeImageUrl(rawBadgeImg)) {
+      return NextResponse.json(
+        {
+          error:
+            "URL gambar badge turnamen harus diawali https:// atau menggunakan preset /badges/.",
+        },
+        { status: 400 }
+      );
+    }
+    const championBadge = rawBadgeImg
+      ? sanitizeTournamentChampionBadge(
+          {
+            ...body.championBadge,
+            url: body.championBadge?.url || "/tournaments",
+          },
+          `Juara 1 · ${title}`
+        )
+      : null;
 
     const roundNames = getRoundNamesForSize(maxPlayers);
     const rawThemes = Array.isArray(body.roundThemeIds)
@@ -135,7 +172,8 @@ export async function POST(request: NextRequest) {
     const id = `trn_${crypto.randomUUID().slice(0, 10)}`;
     await sql`
       INSERT INTO tournaments (
-        id, title, status, max_players, round_themes, participants, bracket, champion_title, created_by
+        id, title, status, max_players, round_themes, participants, bracket,
+        champion_title, champion_title_color, champion_badge, created_by
       )
       VALUES (
         ${id},
@@ -146,6 +184,8 @@ export async function POST(request: NextRequest) {
         '[]'::jsonb,
         '[]'::jsonb,
         ${championTitle},
+        ${championTitleColor},
+        ${championBadge ? JSON.stringify(championBadge) : null}::jsonb,
         ${user.id}
       )
     `;

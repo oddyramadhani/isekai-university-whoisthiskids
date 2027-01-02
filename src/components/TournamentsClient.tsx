@@ -8,7 +8,16 @@ import type {
   TournamentRoundTheme,
   TournamentThemePreset,
 } from "@/lib/tournament-engine";
+import {
+  getGrantedTitleStyle,
+  sanitizeGrantedTitleColor,
+  sanitizeProfileBadgeImageUrl,
+  TITLE_COLOR_PRESETS,
+  TOURNAMENT_BADGE_PRESETS,
+  type TournamentChampionBadgeConfig,
+} from "@/lib/profile-badges";
 import { ChevronLeftIcon, ToriiCrestIcon } from "./Icons";
+import { ProfileImageBadgesRow } from "./ProfileBadges";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 
 function getRoundNamesForSize(maxPlayers: number): string[] {
@@ -27,6 +36,8 @@ interface TournamentDTO {
   bracket: TournamentMatch[];
   championUserId: string | null;
   championTitle: string;
+  championTitleColor?: string;
+  championBadge?: TournamentChampionBadgeConfig | null;
   createdAt: string;
 }
 
@@ -69,6 +80,15 @@ export default function TournamentsClient() {
   const [champTitleInput, setChampTitleInput] = useState(
     "Champion Turnamen Akademi"
   );
+  const [champTitleColorInput, setChampTitleColorInput] = useState("#CFA861");
+  const [champBadgeMode, setChampBadgeMode] = useState<
+    "preset" | "custom" | "none"
+  >("preset");
+  const [champBadgePresetId, setChampBadgePresetId] = useState(
+    TOURNAMENT_BADGE_PRESETS[0].id
+  );
+  const [champBadgeUrlInput, setChampBadgeUrlInput] = useState("");
+  const [champBadgeDescInput, setChampBadgeDescInput] = useState("");
   const [roundThemeIds, setRoundThemeIds] = useState<string[]>([
     "isekai",
     "romance",
@@ -151,6 +171,32 @@ export default function TournamentsClient() {
     setBusy(true);
     setNotice(null);
     try {
+      const presetBadge =
+        TOURNAMENT_BADGE_PRESETS.find((b) => b.id === champBadgePresetId) ??
+        TOURNAMENT_BADGE_PRESETS[0];
+      const badgeImageUrl =
+        champBadgeMode === "preset"
+          ? presetBadge.imageUrl
+          : champBadgeMode === "custom"
+            ? champBadgeUrlInput.trim()
+            : "";
+
+      if (champBadgeMode === "custom" && !sanitizeProfileBadgeImageUrl(badgeImageUrl)) {
+        setNotice(
+          "URL gambar badge juara harus diawali https:// yang valid."
+        );
+        return;
+      }
+
+      const championBadgePayload = badgeImageUrl
+        ? {
+            imageUrl: badgeImageUrl,
+            description:
+              champBadgeDescInput.trim() || `Juara 1 · ${titleInput.trim()}`,
+            url: "/tournaments",
+          }
+        : null;
+
       const res = await fetch("/api/tournaments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -158,6 +204,9 @@ export default function TournamentsClient() {
           title: titleInput,
           maxPlayers: sizeInput,
           championTitle: champTitleInput,
+          championTitleColor:
+            sanitizeGrantedTitleColor(champTitleColorInput) ?? "#CFA861",
+          championBadge: championBadgePayload,
           roundThemeIds: roundThemeIds.slice(0, roundNamesForCreate.length),
         }),
       });
@@ -167,6 +216,8 @@ export default function TournamentsClient() {
         return;
       }
       setTitleInput("");
+      setChampBadgeUrlInput("");
+      setChampBadgeDescInput("");
       setCreateOpen(false);
       await loadTournaments();
       if (json.id) setSelectedId(json.id);
@@ -361,6 +412,147 @@ export default function TournamentsClient() {
               </div>
             </div>
 
+            {/* Champion Title Color + osu!-Style Tournament Reward Badge */}
+            <div className="grid gap-4 rounded-xl border border-[#2B303C] bg-[#111318] p-4 lg:grid-cols-12">
+              <div className="space-y-2.5 lg:col-span-5">
+                <p className="text-xs font-semibold text-[#8EB0EC]">
+                  Warna Gelar Juara 1 (Di Samping Profil)
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label="Pilih warna gelar juara"
+                    value={
+                      sanitizeGrantedTitleColor(champTitleColorInput) ??
+                      "#CFA861"
+                    }
+                    onChange={(e) =>
+                      setChampTitleColorInput(e.target.value.toUpperCase())
+                    }
+                    className="h-[40px] w-11 shrink-0 cursor-pointer rounded-lg border border-[#2B303C] bg-[#181B22] p-1"
+                  />
+                  <input
+                    type="text"
+                    maxLength={7}
+                    aria-label="Hex warna gelar juara"
+                    value={champTitleColorInput}
+                    onChange={(e) => setChampTitleColorInput(e.target.value)}
+                    className="min-h-[40px] w-28 rounded-lg border border-[#2B303C] bg-[#181B22] px-3 font-mono text-xs uppercase text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
+                  />
+                  <span
+                    style={getGrantedTitleStyle(champTitleColorInput)}
+                    className={`truncate rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                      getGrantedTitleStyle(champTitleColorInput)
+                        ? ""
+                        : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                    }`}
+                  >
+                    {champTitleInput.trim() || "Grand Champion"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TITLE_COLOR_PRESETS.slice(0, 6).map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setChampTitleColorInput(c.hex)}
+                      title={c.label}
+                      className={`inline-flex min-h-[28px] items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold ${
+                        sanitizeGrantedTitleColor(champTitleColorInput) ===
+                        c.hex
+                          ? "border-[#ECEAE4] bg-[#1F232C] text-[#ECEAE4]"
+                          : "border-[#2B303C] bg-[#181B22] text-[#949BA8]"
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: c.hex }}
+                        className="h-2.5 w-2.5 rounded-sm"
+                      />
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-t border-[#252B3B] pt-3 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#CFA861]">
+                    Badge Gambar Hadiah Juara 1 (Ala osu!)
+                  </p>
+                  <div className="flex gap-1.5">
+                    {[
+                      { id: "preset" as const, label: "Preset" },
+                      { id: "custom" as const, label: "URL HTTPS" },
+                      { id: "none" as const, label: "Tanpa Badge" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setChampBadgeMode(opt.id)}
+                        className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-semibold ${
+                          champBadgeMode === opt.id
+                            ? "bg-[#3D67B5] text-white"
+                            : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {champBadgeMode === "preset" ? (
+                  <div className="flex flex-wrap gap-2">
+                    {TOURNAMENT_BADGE_PRESETS.map((preset) => {
+                      const active = champBadgePresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setChampBadgePresetId(preset.id)}
+                          className={`flex items-center gap-2 rounded-lg border p-1.5 pr-2.5 text-left ${
+                            active
+                              ? "border-[#CFA861] bg-[#2B2418]"
+                              : "border-[#2B303C] bg-[#181B22] hover:border-[#4A5366]"
+                          }`}
+                        >
+                          <img
+                            src={preset.imageUrl}
+                            alt={preset.label}
+                            width={69}
+                            height={32}
+                            className="h-8 w-[69px] rounded-[4px] object-cover"
+                          />
+                          <span className="text-[11px] font-semibold text-[#ECEAE4]">
+                            {preset.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : champBadgeMode === "custom" ? (
+                  <input
+                    type="url"
+                    value={champBadgeUrlInput}
+                    onChange={(e) => setChampBadgeUrlInput(e.target.value)}
+                    placeholder="https://... (gambar badge rasio 86x40)"
+                    className="min-h-[40px] w-full rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  />
+                ) : null}
+
+                {champBadgeMode !== "none" ? (
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={champBadgeDescInput}
+                    onChange={(e) => setChampBadgeDescInput(e.target.value)}
+                    placeholder={`Deskripsi badge (opsional, default: Juara 1 · ${titleInput.trim() || "Turnamen"})`}
+                    className="min-h-[40px] w-full rounded-lg border border-[#2B303C] bg-[#181B22] px-3 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  />
+                ) : null}
+              </div>
+            </div>
+
             <div>
               <p className="mb-2 text-xs font-semibold text-[#8EB0EC]">
                 Mappool Tema Karakter per Babak
@@ -493,17 +685,52 @@ export default function TournamentsClient() {
                               ? "Bracket Berlangsung"
                               : "Selesai"}
                         </span>
-                        <span className="text-xs text-[#949BA8]">
-                          Eliminasi {activeTournament.maxPlayers} pemain · Gelar:{" "}
-                          <strong className="font-semibold text-[#CFA861]">
+                        <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[#949BA8]">
+                          <span>
+                            Eliminasi {activeTournament.maxPlayers} pemain ·
+                            Gelar:
+                          </span>
+                          <span
+                            style={getGrantedTitleStyle(
+                              activeTournament.championTitleColor
+                            )}
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                              getGrantedTitleStyle(
+                                activeTournament.championTitleColor
+                              )
+                                ? ""
+                                : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                            }`}
+                          >
                             {activeTournament.championTitle}
-                          </strong>
+                          </span>
                         </span>
                       </div>
 
                       <h2 className="font-display text-2xl font-bold tracking-tight text-[#ECEAE4] sm:text-3xl">
                         {activeTournament.title}
                       </h2>
+
+                      {activeTournament.championBadge ? (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <span className="text-[11px] font-semibold text-[#949BA8]">
+                            Hadiah Badge Juara 1:
+                          </span>
+                          <ProfileImageBadgesRow
+                            size="sm"
+                            badges={[
+                              {
+                                id: `preview-${activeTournament.id}`,
+                                imageUrl:
+                                  activeTournament.championBadge.imageUrl,
+                                description:
+                                  activeTournament.championBadge.description,
+                                awardedAt: activeTournament.createdAt,
+                              },
+                            ]}
+                          />
+                        </div>
+                      ) : null}
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         {activeTournament.roundThemes.map((rt) => (
@@ -597,10 +824,40 @@ export default function TournamentsClient() {
                         {activeTournament.participants.find(
                           (p) => p.userId === activeTournament.championUserId
                         )?.nickname ?? "Champion"}{" "}
-                        <span className="text-[#CFA861]">
+                        <span
+                          style={
+                            sanitizeGrantedTitleColor(
+                              activeTournament.championTitleColor
+                            )
+                              ? {
+                                  color:
+                                    sanitizeGrantedTitleColor(
+                                      activeTournament.championTitleColor
+                                    ) ?? undefined,
+                                }
+                              : undefined
+                          }
+                          className="text-[#CFA861]"
+                        >
                           · {activeTournament.championTitle}
                         </span>
                       </p>
+                      {activeTournament.championBadge ? (
+                        <div className="mt-3 flex justify-center">
+                          <ProfileImageBadgesRow
+                            badges={[
+                              {
+                                id: `podium-${activeTournament.id}`,
+                                imageUrl:
+                                  activeTournament.championBadge.imageUrl,
+                                description:
+                                  activeTournament.championBadge.description,
+                                awardedAt: activeTournament.createdAt,
+                              },
+                            ]}
+                          />
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

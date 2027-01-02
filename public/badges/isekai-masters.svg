@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 80" width="172" height="80" role="img" aria-label="Isekai Masters Badge">
+  <defs>
+    <linearGradient id="im-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F1629"/>
+      <stop offset="55%" stop-color="#1A2847"/>
+      <stop offset="100%" stop-color="#0E121D"/>
+    </linearGradient>
+    <linearGradient id="im-sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BFD6FF"/>
+      <stop offset="50%" stop-color="#6B98EC"/>
+      <stop offset="100%" stop-color="#3D67B5"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="168" height="76" rx="9" fill="url(#im-bg)" stroke="url(#im-sky)" stroke-width="2.5"/>
+  <rect x="6" y="6" width="160" height="68" rx="6" fill="none" stroke="#8EB0EC" stroke-opacity="0.3" stroke-width="1"/>
+  <polygon points="34,20 49,29 49,46 34,58 19,46 19,29" fill="#0D1322" stroke="url(#im-sky)" stroke-width="2"/>
+  <polygon points="34,27 38,36 47,36 40,42 42,50 34,45 26,50 28,42 21,36 30,36" fill="url(#im-sky)"/>
+  <text x="60" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="800" letter-spacing="1.6" fill="#8EB0EC">ISEKAI OPEN</text>
+  <text x="60" y="51" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="900" letter-spacing="0.5" fill="#ECEAE4">MASTERS</text>
+</svg>

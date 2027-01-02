@@ -12,6 +12,7 @@ import {
   type CategoryId,
   type PreviewCharacter,
 } from "@/data/preview-data";
+import { getGrantedTitleStyle } from "@/lib/profile-badges";
 import {
   ChatBubbleIcon,
   CheckSealIcon,
@@ -142,6 +143,7 @@ interface RoomPlayerDTO {
   hasDiscord: boolean;
   usernameSlug?: string | null;
   grantedTitle?: string;
+  grantedTitleColor?: string;
   wins?: number;
   bannerId?: string;
   bannerImageUrl?: string;
@@ -2709,7 +2711,14 @@ export default function LiveRoomClient({
                               {p.nickname}
                             </h2>
                             {p.grantedTitle ? (
-                              <span className="mt-1 max-w-full truncate rounded-md border border-[#5E4E2E] bg-[#2B2418]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                              <span
+                                style={getGrantedTitleStyle(p.grantedTitleColor)}
+                                className={`mt-1 max-w-full truncate rounded-md border px-2.5 py-0.5 text-[10px] font-semibold ${
+                                  getGrantedTitleStyle(p.grantedTitleColor)
+                                    ? ""
+                                    : "border-[#5E4E2E] bg-[#2B2418]/95 text-[#CFA861]"
+                                }`}
+                              >
                                 {p.grantedTitle}
                               </span>
                             ) : (

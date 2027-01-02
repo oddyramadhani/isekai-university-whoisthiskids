@@ -3,6 +3,11 @@ import type { NeonQueryFunction } from "@neondatabase/serverless";
 import type { PreviewCharacter } from "../data/preview-data.ts";
 import { matchesCharacterSearch } from "./character-search.ts";
 import { sampleGameCharactersFromDb } from "./db.ts";
+import {
+  grantProfileBadgeToConfig,
+  sanitizeGrantedTitleColor,
+  sanitizeTournamentChampionBadge,
+} from "./profile-badges.ts";
 import type { RoomCategoryPackId } from "./room-helpers.ts";
 
 export interface TournamentThemePreset {
@@ -353,15 +358,18 @@ export async function advanceTournamentMatchWinner(
   winnerUserId: string
 ): Promise<void> {
   const rows = (await sql`
-    SELECT id, status, bracket, champion_title
+    SELECT id, title, status, bracket, champion_title, champion_title_color, champion_badge
     FROM tournaments
     WHERE id = ${tournamentId}
     LIMIT 1
   `) as Array<{
     id: string;
+    title: string;
     status: string;
     bracket: TournamentMatch[];
     champion_title: string;
+    champion_title_color: string | null;
+    champion_badge: unknown;
   }>;
 
   const tournament = rows[0];
@@ -452,10 +460,46 @@ export async function advanceTournamentMatchWinner(
     nextStatus = "FINISHED";
     championId = finalMatch.winnerUserId;
     const trimmedTitle = tournament.champion_title?.trim();
+    const titleColor = sanitizeGrantedTitleColor(
+      tournament.champion_title_color
+    );
+    const champBadge = sanitizeTournamentChampionBadge(
+      tournament.champion_badge,
+      `Juara 1 · ${tournament.title}`
+    );
+
+    const userRows = (await sql`
+      SELECT profile_config FROM users WHERE id = ${championId} LIMIT 1
+    `) as Array<{ profile_config: Record<string, unknown> | null }>;
+    let nextProfileConfig: Record<string, unknown> = userRows[0]?.profile_config
+      ? { ...userRows[0].profile_config }
+      : {};
+
+    if (trimmedTitle) {
+      if (titleColor) {
+        nextProfileConfig._grantedTitleColor = titleColor;
+      } else {
+        delete nextProfileConfig._grantedTitleColor;
+      }
+    }
+
+    if (champBadge) {
+      const updatedCfg = grantProfileBadgeToConfig(nextProfileConfig, {
+        id: `trn-${tournament.id}`,
+        imageUrl: champBadge.imageUrl,
+        description: champBadge.description,
+        awardedAt: new Date().toISOString(),
+        url: champBadge.url ?? "/tournaments",
+        tournamentId: tournament.id,
+      });
+      if (updatedCfg) nextProfileConfig = updatedCfg;
+    }
+
     if (trimmedTitle) {
       await sql`
         UPDATE users
         SET granted_title = ${trimmedTitle},
+            profile_config = ${JSON.stringify(nextProfileConfig)}::jsonb,
             points = points + 100,
             wins = wins + 1,
             updated_at = NOW()
@@ -464,7 +508,8 @@ export async function advanceTournamentMatchWinner(
     } else {
       await sql`
         UPDATE users
-        SET points = points + 100,
+        SET profile_config = ${JSON.stringify(nextProfileConfig)}::jsonb,
+            points = points + 100,
             wins = wins + 1,
             updated_at = NOW()
         WHERE id = ${championId}

@@ -79,6 +79,8 @@ export default async function HomePage() {
           sigilId: user.sigilId,
           role: user.role,
           grantedTitle: user.grantedTitle,
+          grantedTitleColor: user.grantedTitleColor,
+          profileBadges: user.profileBadges,
           profileConfig: user.profileConfig,
           wins: user.wins,
           points: user.points,

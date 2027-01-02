@@ -11,6 +11,7 @@ import {
   DEFAULT_PROFILE_CONFIG,
   type UserProfileConfig,
 } from "@/components/ProfileStudio";
+import type { ProfileImageBadge } from "./profile-badges";
 
 const STORAGE_KEY = "isekai-university-state-v1";
 
@@ -32,6 +33,8 @@ export interface PersistedAppState {
   userWins: number;
   userPoints: number;
   grantedTitlesBySlug: Record<string, string>;
+  grantedTitleColorsBySlug: Record<string, string>;
+  profileBadgesBySlug: Record<string, ProfileImageBadge[]>;
   customCatalog: PreviewCharacter[];
   activeRoom: {
     roomCode: string;
@@ -66,6 +69,29 @@ export function getDefaultPersistedState(): PersistedAppState {
       "raka-id": "Juara Musim 0",
       minakobo: "Pawang HoloID",
     },
+    grantedTitleColorsBySlug: {
+      sensei: "#CFA861",
+      "raka-id": "#8EB0EC",
+      minakobo: "#E68A95",
+    },
+    profileBadgesBySlug: {
+      "raka-id": [
+        {
+          id: "demo-trn-s0",
+          imageUrl: "/badges/grand-champion.svg",
+          description: "Juara 1 · Isekai Open Musim 0",
+          awardedAt: "2026-12-20T00:00:00.000Z",
+          url: "/tournaments",
+        },
+        {
+          id: "demo-masters-s0",
+          imageUrl: "/badges/isekai-masters.svg",
+          description: "Finalis · Isekai Masters Exhibition",
+          awardedAt: "2026-12-10T00:00:00.000Z",
+          url: "/tournaments",
+        },
+      ],
+    },
     customCatalog: [],
     activeRoom: {
       roomCode: "ISU-742",
@@ -99,6 +125,14 @@ export function loadPersistedState(): PersistedAppState {
       grantedTitlesBySlug: {
         ...defaults.grantedTitlesBySlug,
         ...(parsed.grantedTitlesBySlug ?? {}),
+      },
+      grantedTitleColorsBySlug: {
+        ...defaults.grantedTitleColorsBySlug,
+        ...(parsed.grantedTitleColorsBySlug ?? {}),
+      },
+      profileBadgesBySlug: {
+        ...defaults.profileBadgesBySlug,
+        ...(parsed.profileBadgesBySlug ?? {}),
       },
       customCatalog: Array.isArray(parsed.customCatalog)
         ? parsed.customCatalog

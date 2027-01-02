@@ -11,6 +11,17 @@ import {
 } from "@/data/preview-data";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import {
+  getGrantedTitleStyle,
+  grantProfileBadgeToConfig,
+  revokeProfileBadgeFromConfig,
+  sanitizeGrantedTitleColor,
+  sanitizeProfileBadgeImageUrl,
+  sanitizeProfileBadgeLinkUrl,
+  TITLE_COLOR_PRESETS,
+  TOURNAMENT_BADGE_PRESETS,
+  type ProfileImageBadge,
+} from "@/lib/profile-badges";
+import {
   getCombinedCatalog,
   getDefaultPersistedState,
   loadPersistedState,
@@ -24,6 +35,7 @@ import {
   ToriiCrestIcon,
 } from "./Icons";
 import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
+import { ProfileImageBadgesRow } from "./ProfileBadges";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 
 interface AdminCurrentUser {
@@ -42,6 +54,8 @@ interface LiveManagedUser {
   sigilId: string;
   role: string;
   grantedTitle: string;
+  grantedTitleColor: string;
+  profileBadges: ProfileImageBadge[];
   wins: number;
   points: number;
 }
@@ -110,10 +124,24 @@ export default function AdminPanel({
   const [selectedUserId, setSelectedUserId] = useState("");
   const [liveBusy, setLiveBusy] = useState(false);
 
-  // Title manager state
+  // Title & badge manager state
+  const [userSearch, setUserSearch] = useState("");
   const [selectedSlug, setSelectedSlug] = useState("sensei");
   const [titleInput, setTitleInput] = useState("");
+  const [titleColorInput, setTitleColorInput] = useState("#CFA861");
   const [titleNotice, setTitleNotice] = useState("");
+  const [badgeSourceMode, setBadgeSourceMode] = useState<"preset" | "custom">(
+    "preset"
+  );
+  const [badgePresetId, setBadgePresetId] = useState(
+    TOURNAMENT_BADGE_PRESETS[0].id
+  );
+  const [badgeCustomUrl, setBadgeCustomUrl] = useState("");
+  const [badgeDescInput, setBadgeDescInput] = useState(
+    TOURNAMENT_BADGE_PRESETS[0].defaultDescription
+  );
+  const [badgeLinkInput, setBadgeLinkInput] = useState("/tournaments");
+  const [badgeNotice, setBadgeNotice] = useState("");
 
   // Live AniList search state
   const [aniQuery, setAniQuery] = useState("");
@@ -143,6 +171,9 @@ export default function AdminPanel({
       setTitleInput(
         loaded.grantedTitlesBySlug[currentSlug] ?? loaded.profileConfig.customTitle
       );
+      setTitleColorInput(
+        loaded.grantedTitleColorsBySlug[currentSlug] || "#CFA861"
+      );
       setHydrated(true);
       return;
     }
@@ -166,6 +197,7 @@ export default function AdminPanel({
             setSelectedUserId(list[0].id);
             setSelectedSlug(list[0].usernameSlug);
             setTitleInput(list[0].grantedTitle);
+            setTitleColorInput(list[0].grantedTitleColor || "#CFA861");
           }
         }
       } finally {
@@ -255,6 +287,8 @@ export default function AdminPanel({
         name: u.nickname,
         role: `${u.role} · ${u.points} pt`,
         grantedTitle: u.grantedTitle,
+        grantedTitleColor: u.grantedTitleColor,
+        profileBadges: u.profileBadges ?? [],
       }))
     : [
         {
@@ -263,6 +297,9 @@ export default function AdminPanel({
           name: `${appState.nickname} (Kamu)`,
           role: "Aktif di Browser",
           grantedTitle: appState.grantedTitlesBySlug[currentUserSlug] ?? "",
+          grantedTitleColor:
+            appState.grantedTitleColorsBySlug[currentUserSlug] ?? "",
+          profileBadges: appState.profileBadgesBySlug[currentUserSlug] ?? [],
         },
         ...PREVIEW_LEADERBOARD.map((row) => {
           const clean = row.name.replace(/\s*\(Contoh\)$/i, "");
@@ -273,9 +310,25 @@ export default function AdminPanel({
             name: clean,
             role: `Leaderboard #${row.rank}`,
             grantedTitle: appState.grantedTitlesBySlug[s] ?? "",
+            grantedTitleColor: appState.grantedTitleColorsBySlug[s] ?? "",
+            profileBadges: appState.profileBadgesBySlug[s] ?? [],
           };
         }),
       ];
+
+  const filteredManagedUsers = userSearch.trim()
+    ? managedUsers.filter((u) => {
+        const q = userSearch.trim().toLowerCase();
+        return (
+          u.name.toLowerCase().includes(q) || u.slug.toLowerCase().includes(q)
+        );
+      })
+    : managedUsers;
+
+  const selectedManagedUser =
+    managedUsers.find((u) =>
+      isLiveMode ? u.id === selectedUserId : u.slug === selectedSlug
+    ) ?? null;
 
   const starterIdSet = new Set(PREVIEW_CHARACTERS.map((c) => c.id));
   const combinedCatalog = isLiveMode
@@ -290,16 +343,26 @@ export default function AdminPanel({
     savePersistedState(next);
   }
 
-  function handleSelectUser(userId: string, slug: string, currentTitle: string) {
+  function handleSelectUser(
+    userId: string,
+    slug: string,
+    currentTitle: string,
+    currentTitleColor: string
+  ) {
     setSelectedUserId(userId);
     setSelectedSlug(slug);
     setTitleInput(currentTitle);
+    setTitleColorInput(currentTitleColor || "#CFA861");
     setTitleNotice("");
+    setBadgeNotice("");
   }
 
   async function handleSaveTitle(event: React.FormEvent) {
     event.preventDefault();
     const cleaned = titleInput.trim();
+    const safeColor = cleaned
+      ? sanitizeGrantedTitleColor(titleColorInput) ?? "#CFA861"
+      : "";
 
     if (isLiveMode) {
       if (!selectedUserId) return;
@@ -311,21 +374,32 @@ export default function AdminPanel({
           body: JSON.stringify({
             userId: selectedUserId,
             grantedTitle: cleaned,
+            grantedTitleColor: safeColor,
           }),
         });
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json()) as {
+          error?: string;
+          grantedTitleColor?: string;
+        };
         if (!res.ok) {
           setTitleNotice(data.error ?? "Gagal memperbarui gelar di database.");
           return;
         }
+        const savedColor = data.grantedTitleColor ?? safeColor;
         setLiveUsers((prev) =>
           prev.map((u) =>
-            u.id === selectedUserId ? { ...u, grantedTitle: cleaned } : u
+            u.id === selectedUserId
+              ? {
+                  ...u,
+                  grantedTitle: cleaned,
+                  grantedTitleColor: savedColor,
+                }
+              : u
           )
         );
         setTitleNotice(
           cleaned
-            ? `Gelar "${cleaned}" tersimpan untuk /u/${selectedSlug}.`
+            ? `Gelar "${cleaned}" (${savedColor}) tersimpan untuk /u/${selectedSlug}.`
             : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
         );
       } finally {
@@ -335,27 +409,172 @@ export default function AdminPanel({
     }
 
     const nextTitles = { ...appState.grantedTitlesBySlug };
+    const nextColors = { ...appState.grantedTitleColorsBySlug };
     if (cleaned) {
       nextTitles[selectedSlug] = cleaned;
+      nextColors[selectedSlug] = safeColor;
     } else {
       delete nextTitles[selectedSlug];
+      delete nextColors[selectedSlug];
     }
 
     const nextState: PersistedAppState = {
       ...appState,
       grantedTitlesBySlug: nextTitles,
+      grantedTitleColorsBySlug: nextColors,
       profileConfig:
         selectedSlug === currentUserSlug
-          ? { ...appState.profileConfig, customTitle: cleaned }
+          ? {
+              ...appState.profileConfig,
+              customTitle: cleaned,
+              customTitleColor: safeColor,
+            }
           : appState.profileConfig,
     };
 
     persistNext(nextState);
     setTitleNotice(
       cleaned
-        ? `Gelar "${cleaned}" berhasil diberikan ke /u/${selectedSlug}.`
+        ? `Gelar "${cleaned}" (${safeColor}) berhasil diberikan ke /u/${selectedSlug}.`
         : `Gelar khusus untuk /u/${selectedSlug} telah dicabut.`
     );
+  }
+
+  async function handleGrantBadge(event: React.FormEvent) {
+    event.preventDefault();
+    const presetObj =
+      TOURNAMENT_BADGE_PRESETS.find((b) => b.id === badgePresetId) ??
+      TOURNAMENT_BADGE_PRESETS[0];
+    const rawImgUrl =
+      badgeSourceMode === "preset" ? presetObj.imageUrl : badgeCustomUrl.trim();
+    const safeImg = sanitizeProfileBadgeImageUrl(rawImgUrl);
+    if (!safeImg) {
+      setBadgeNotice(
+        "URL gambar badge tidak valid. Gunakan https:// atau pilih preset."
+      );
+      return;
+    }
+    const cleanDesc = badgeDescInput.trim().slice(0, 140);
+    if (!cleanDesc) {
+      setBadgeNotice("Deskripsi badge wajib diisi.");
+      return;
+    }
+    const cleanLink = badgeLinkInput.trim()
+      ? sanitizeProfileBadgeLinkUrl(badgeLinkInput)
+      : null;
+    if (badgeLinkInput.trim() && !cleanLink) {
+      setBadgeNotice("Link badge harus berupa URL valid atau rute /tournaments.");
+      return;
+    }
+
+    if (isLiveMode) {
+      if (!selectedUserId) return;
+      setLiveBusy(true);
+      try {
+        const res = await fetch("/api/admin/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: selectedUserId,
+            action: "grant_badge",
+            badge: {
+              imageUrl: safeImg,
+              description: cleanDesc,
+              url: cleanLink ?? undefined,
+            },
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          profileBadges?: ProfileImageBadge[];
+        };
+        if (!res.ok) {
+          setBadgeNotice(data.error ?? "Gagal memberikan badge gambar.");
+          return;
+        }
+        setLiveUsers((prev) =>
+          prev.map((u) =>
+            u.id === selectedUserId
+              ? { ...u, profileBadges: data.profileBadges ?? u.profileBadges }
+              : u
+          )
+        );
+        setBadgeNotice(`Badge gambar diberikan ke /u/${selectedSlug}.`);
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+
+    const updated = grantProfileBadgeToConfig(
+      { _profileBadges: appState.profileBadgesBySlug[selectedSlug] ?? [] },
+      {
+        imageUrl: safeImg,
+        description: cleanDesc,
+        url: cleanLink ?? undefined,
+        awardedAt: new Date().toISOString(),
+      }
+    );
+    if (updated) {
+      persistNext({
+        ...appState,
+        profileBadgesBySlug: {
+          ...appState.profileBadgesBySlug,
+          [selectedSlug]: (updated._profileBadges as ProfileImageBadge[]) ?? [],
+        },
+      });
+      setBadgeNotice(`Badge gambar diberikan ke /u/${selectedSlug}.`);
+    }
+  }
+
+  async function handleRevokeBadge(badgeId: string) {
+    if (isLiveMode) {
+      if (!selectedUserId) return;
+      setLiveBusy(true);
+      try {
+        const res = await fetch("/api/admin/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: selectedUserId,
+            action: "revoke_badge",
+            badgeId,
+          }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          profileBadges?: ProfileImageBadge[];
+        };
+        if (!res.ok) {
+          setBadgeNotice(data.error ?? "Gagal mencabut badge.");
+          return;
+        }
+        setLiveUsers((prev) =>
+          prev.map((u) =>
+            u.id === selectedUserId
+              ? { ...u, profileBadges: data.profileBadges ?? u.profileBadges }
+              : u
+          )
+        );
+        setBadgeNotice("Badge dicabut dari profil.");
+      } finally {
+        setLiveBusy(false);
+      }
+      return;
+    }
+
+    const updated = revokeProfileBadgeFromConfig(
+      { _profileBadges: appState.profileBadgesBySlug[selectedSlug] ?? [] },
+      badgeId
+    );
+    persistNext({
+      ...appState,
+      profileBadgesBySlug: {
+        ...appState.profileBadgesBySlug,
+        [selectedSlug]: (updated._profileBadges as ProfileImageBadge[]) ?? [],
+      },
+    });
+    setBadgeNotice("Badge dicabut dari profil.");
   }
 
   async function handleSearchAniList(event: React.FormEvent) {
@@ -612,7 +831,7 @@ export default function AdminPanel({
                   : "text-[#B8BDC8] hover:text-[#ECEAE4]"
               }`}
             >
-              Custom Title
+              Title &amp; Badge
             </button>
             <button
               type="button"
@@ -872,32 +1091,58 @@ export default function AdminPanel({
         ) : activeTab === "titles" ? (
           <section className="grid gap-6 lg:grid-cols-12">
             {/* User Directory */}
-            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-6">
+            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-5">
               <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
                 Pilih Pemain
               </h2>
               <p className="mt-1 text-xs text-[#B8BDC8]">
-                Hanya role <code>SUPER_ADMIN</code> yang dapat memberikan atau
-                mencabut gelar khusus pada profil pemain.
+                Atur warna gelar di samping profil dan kelola badge gambar ala
+                osu! untuk tiap pemain.
               </p>
 
-              {managedUsers.length === 0 ? (
+              {managedUsers.length > 0 ? (
+                <div className="mt-3">
+                  <label htmlFor="admin-user-search" className="sr-only">
+                    Cari pemain
+                  </label>
+                  <input
+                    id="admin-user-search"
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Cari nama atau username slug..."
+                    className="min-h-[40px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                  />
+                </div>
+              ) : null}
+
+              {filteredManagedUsers.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-[#2B303C] bg-[#111318] p-4 text-xs text-[#B8BDC8]">
-                  Belum ada pemain yang login via Discord di database.
+                  {managedUsers.length === 0
+                    ? "Belum ada pemain yang login via Discord di database."
+                    : "Tidak ada pemain yang cocok dengan pencarian."}
                 </p>
               ) : (
-                <ul className="mt-4 space-y-2">
-                  {managedUsers.map((user) => {
+                <ul className="mt-4 max-h-[620px] space-y-2 overflow-y-auto pr-1">
+                  {filteredManagedUsers.map((user) => {
                     const active = isLiveMode
                       ? selectedUserId === user.id
                       : selectedSlug === user.slug;
                     const title = user.grantedTitle;
+                    const titleStyle = title
+                      ? getGrantedTitleStyle(user.grantedTitleColor)
+                      : undefined;
                     return (
                       <li key={user.id}>
                         <button
                           type="button"
                           onClick={() =>
-                            handleSelectUser(user.id, user.slug, title)
+                            handleSelectUser(
+                              user.id,
+                              user.slug,
+                              title,
+                              user.grantedTitleColor
+                            )
                           }
                           aria-pressed={active}
                           className={`flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
@@ -912,13 +1157,19 @@ export default function AdminPanel({
                             </p>
                             <p className="text-xs text-[#949BA8]">
                               /u/{user.slug} · {user.role}
+                              {user.profileBadges.length > 0
+                                ? ` · ${user.profileBadges.length} badge`
+                                : ""}
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                              title
-                                ? "bg-[#CFA861] text-[#121318]"
-                                : "border border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
+                            style={titleStyle}
+                            className={`shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                              titleStyle
+                                ? ""
+                                : title
+                                  ? "border-[#CFA861] bg-[#CFA861] text-[#121318]"
+                                  : "border-[#2B303C] bg-[#181B22] text-[#B8BDC8]"
                             }`}
                           >
                             {title || "Tanpa Gelar"}
@@ -931,80 +1182,406 @@ export default function AdminPanel({
               )}
             </div>
 
-            {/* Grant / Revoke Form */}
-            <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6 lg:col-span-6">
-              <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
-                Atur Gelar untuk{" "}
-                <span className="text-[#CFA861]">/u/{selectedSlug}</span>
-              </h2>
-              <p className="mt-1 text-xs text-[#B8BDC8]">
-                Kosongkan lalu simpan untuk mencabut gelar dari pemain ini.
-              </p>
+            {/* Right 7 Cols: Title Color Manager + osu!-style Image Badge Manager */}
+            <div className="space-y-6 lg:col-span-7">
+              {/* Section A: Grant / Revoke Custom Title & Color */}
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
+                <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
+                  Atur Gelar &amp; Warna untuk{" "}
+                  <span className="text-[#CFA861]">/u/{selectedSlug}</span>
+                </h2>
+                <p className="mt-1 text-xs text-[#B8BDC8]">
+                  Teks gelar dan warna pill yang tampil di samping nama profil
+                  serta kartu lobby.
+                </p>
 
-              <form onSubmit={handleSaveTitle} className="mt-5 space-y-4">
-                <div>
-                  <label
-                    htmlFor="admin-grant-title"
-                    className="block text-xs font-semibold text-[#B8BDC8]"
-                  >
-                    Teks Custom Title (Maks 28 karakter)
-                  </label>
-                  <input
-                    id="admin-grant-title"
-                    type="text"
-                    maxLength={28}
-                    value={titleInput}
-                    onChange={(e) => setTitleInput(e.target.value)}
-                    placeholder="Contoh: Grand Oracle, Juara Musim 1, Sensei Abydos"
-                    className="mt-1.5 min-h-[46px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
-                  />
-                </div>
+                <form onSubmit={handleSaveTitle} className="mt-5 space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-12">
+                    <div className="sm:col-span-7">
+                      <label
+                        htmlFor="admin-grant-title"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
+                      >
+                        Teks Custom Title (Maks 28 karakter)
+                      </label>
+                      <input
+                        id="admin-grant-title"
+                        type="text"
+                        maxLength={28}
+                        value={titleInput}
+                        onChange={(e) => setTitleInput(e.target.value)}
+                        placeholder="Contoh: Grand Oracle, Juara Musim 1"
+                        className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-4 text-sm text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                      />
+                    </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "Sensei Abydos",
-                    "Grand Oracle",
-                    "Juara Turnamen",
-                    "Founder Isekai",
-                  ].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setTitleInput(preset)}
-                      className="min-h-[34px] rounded-md border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#B8BDC8] transition-colors hover:border-[#CFA861] hover:text-[#CFA861]"
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor="admin-title-color-hex"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
+                      >
+                        Warna Badge Title (Hex)
+                      </label>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <input
+                          type="color"
+                          aria-label="Pilih warna gelar"
+                          value={
+                            sanitizeGrantedTitleColor(titleColorInput) ??
+                            "#CFA861"
+                          }
+                          onChange={(e) =>
+                            setTitleColorInput(e.target.value.toUpperCase())
+                          }
+                          className="h-[44px] w-12 shrink-0 cursor-pointer rounded-lg border border-[#2B303C] bg-[#111318] p-1"
+                        />
+                        <input
+                          id="admin-title-color-hex"
+                          type="text"
+                          maxLength={7}
+                          value={titleColorInput}
+                          onChange={(e) => setTitleColorInput(e.target.value)}
+                          placeholder="#CFA861"
+                          className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#2B303C] bg-[#111318] px-3 font-mono text-xs uppercase text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Title Color Presets */}
+                  <div>
+                    <span className="block text-[11px] font-semibold text-[#949BA8]">
+                      Preset Warna Title:
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {TITLE_COLOR_PRESETS.map((c) => {
+                        const activeColor =
+                          sanitizeGrantedTitleColor(titleColorInput) === c.hex;
+                        return (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            onClick={() => setTitleColorInput(c.hex)}
+                            aria-pressed={activeColor}
+                            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors ${
+                              activeColor
+                                ? "border-[#ECEAE4] bg-[#1F232C] text-[#ECEAE4]"
+                                : "border-[#2B303C] bg-[#111318] text-[#B8BDC8] hover:border-[#4A5366]"
+                            }`}
+                          >
+                            <span
+                              style={{ backgroundColor: c.hex }}
+                              className="h-3 w-3 rounded-sm"
+                            />
+                            {c.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Title Text Presets */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Sensei Abydos",
+                      "Grand Oracle",
+                      "Juara Turnamen",
+                      "Founder Isekai",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setTitleInput(preset)}
+                        className="min-h-[32px] rounded-md border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#B8BDC8] transition-colors hover:border-[#CFA861] hover:text-[#CFA861]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Live Preview beside Profile Name */}
+                  <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-[#2B303C] bg-[#111318] px-4 py-3">
+                    <span className="text-[11px] font-semibold text-[#949BA8]">
+                      Preview di samping profil:
+                    </span>
+                    <span className="font-display text-base font-bold text-[#ECEAE4]">
+                      {selectedManagedUser?.name ?? selectedSlug}
+                    </span>
+                    <span
+                      style={getGrantedTitleStyle(titleColorInput)}
+                      className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                        getGrantedTitleStyle(titleColorInput)
+                          ? ""
+                          : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                      }`}
                     >
-                      {preset}
+                      {titleInput.trim() || "Contoh Gelar"}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <button
+                      type="submit"
+                      disabled={liveBusy}
+                      className="min-h-[44px] rounded-lg bg-[#CFA861] px-5 text-xs font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-60"
+                    >
+                      {liveBusy ? "Menyimpan..." : "Simpan Gelar & Warna"}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setTitleInput("")}
+                      className="min-h-[44px] rounded-lg border border-[#6E3843] bg-[#331F25] px-4 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
+                    >
+                      Cabut Gelar
+                    </button>
+                  </div>
+
+                  {titleNotice ? (
+                    <p
+                      role="status"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 py-2 text-xs font-semibold text-[#8EB0EC]"
+                    >
+                      <CheckSealIcon className="h-4 w-4" />
+                      {titleNotice}
+                    </p>
+                  ) : null}
+                </form>
+              </div>
+
+              {/* Section B: osu!-Style Image Badges */}
+              <div className="rounded-xl border border-[#2B303C] bg-[#181B22] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-[#ECEAE4]">
+                      Badge Gambar Profil{" "}
+                      <span className="text-[#8EB0EC]">(Ala osu!)</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-[#B8BDC8]">
+                      Berikan badge gambar 86&times;40 ke profil{" "}
+                      <code>/u/{selectedSlug}</code> atau cabut badge yang
+                      sudah terpasang.
+                    </p>
+                  </div>
+                  <span className="rounded-md border border-[#2B303C] bg-[#111318] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#CFA861]">
+                    {selectedManagedUser?.profileBadges.length ?? 0} Terpasang
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5 pt-2">
-                  <button
-                    type="submit"
-                    disabled={liveBusy}
-                    className="min-h-[46px] rounded-lg bg-[#CFA861] px-6 text-sm font-bold text-[#121318] transition-colors hover:bg-[#DFBF7D] disabled:opacity-60"
-                  >
-                    {liveBusy ? "Menyimpan..." : "Simpan Gelar"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTitleInput("")}
-                    className="min-h-[46px] rounded-lg border border-[#6E3843] bg-[#331F25] px-5 text-xs font-semibold text-[#E68A95] transition-colors hover:bg-[#442830]"
-                  >
-                    Cabut Gelar
-                  </button>
-                </div>
-
-                {titleNotice ? (
-                  <p
-                    role="status"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#3D67B5] bg-[#1F232C] px-3.5 py-2 text-xs font-semibold text-[#8EB0EC]"
-                  >
-                    <CheckSealIcon className="h-4 w-4" />
-                    {titleNotice}
+                {/* Current Badges on Selected User */}
+                {selectedManagedUser &&
+                selectedManagedUser.profileBadges.length > 0 ? (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-[11px] font-semibold text-[#949BA8]">
+                      Badge Aktif Milik Pemain:
+                    </p>
+                    <ul className="space-y-2">
+                      {selectedManagedUser.profileBadges.map((b) => (
+                        <li
+                          key={b.id}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-[#2B303C] bg-[#111318] p-2.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <ProfileImageBadgesRow badges={[b]} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-[#ECEAE4]">
+                                {b.description}
+                              </p>
+                              <p className="truncate text-[10.5px] text-[#949BA8]">
+                                {b.url ? `Link: ${b.url}` : "Tanpa link"}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={liveBusy}
+                            onClick={() => void handleRevokeBadge(b.id)}
+                            className="min-h-[34px] shrink-0 rounded-md border border-[#6E3843] bg-[#331F25] px-3 text-[11px] font-semibold text-[#E68A95] hover:bg-[#D96B78] hover:text-[#121318] disabled:opacity-50"
+                          >
+                            Cabut
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="mt-4 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-3 text-xs text-[#949BA8]">
+                    Pemain ini belum memiliki badge gambar profil.
                   </p>
-                ) : null}
-              </form>
+                )}
+
+                {/* Grant New Image Badge Form */}
+                <form
+                  onSubmit={handleGrantBadge}
+                  className="mt-5 space-y-3.5 border-t border-[#252B3B] pt-4"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[#B8BDC8]">
+                      Sumber Gambar:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBadgeSourceMode("preset")}
+                      className={`min-h-[32px] rounded-md px-3 text-xs font-semibold ${
+                        badgeSourceMode === "preset"
+                          ? "bg-[#3D67B5] text-white"
+                          : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8]"
+                      }`}
+                    >
+                      Preset Akademi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBadgeSourceMode("custom")}
+                      className={`min-h-[32px] rounded-md px-3 text-xs font-semibold ${
+                        badgeSourceMode === "custom"
+                          ? "bg-[#3D67B5] text-white"
+                          : "border border-[#2B303C] bg-[#111318] text-[#B8BDC8]"
+                      }`}
+                    >
+                      Custom URL HTTPS
+                    </button>
+                  </div>
+
+                  {badgeSourceMode === "preset" ? (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {TOURNAMENT_BADGE_PRESETS.map((preset) => {
+                        const active = badgePresetId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setBadgePresetId(preset.id);
+                              setBadgeDescInput(preset.defaultDescription);
+                            }}
+                            aria-pressed={active}
+                            className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-colors ${
+                              active
+                                ? "border-[#CFA861] bg-[#2B2418]"
+                                : "border-[#2B303C] bg-[#111318] hover:border-[#4A5366]"
+                            }`}
+                          >
+                            <img
+                              src={preset.imageUrl}
+                              alt={preset.label}
+                              width={86}
+                              height={40}
+                              className="h-10 w-[86px] rounded-[5px] object-cover"
+                            />
+                            <span className="text-[10.5px] font-semibold text-[#ECEAE4]">
+                              {preset.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="admin-badge-img-url"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
+                      >
+                        URL Gambar Badge (HTTPS, rasio ideal 86&times;40)
+                      </label>
+                      <input
+                        id="admin-badge-img-url"
+                        type="url"
+                        value={badgeCustomUrl}
+                        onChange={(e) => setBadgeCustomUrl(e.target.value)}
+                        placeholder="https://... (png, webp, gif, svg)"
+                        className="mt-1 min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-badge-desc"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
+                      >
+                        Deskripsi Badge (Tooltip saat hover)
+                      </label>
+                      <input
+                        id="admin-badge-desc"
+                        type="text"
+                        maxLength={140}
+                        value={badgeDescInput}
+                        onChange={(e) => setBadgeDescInput(e.target.value)}
+                        placeholder="Juara 1 · Isekai Open Musim 1"
+                        className="mt-1 min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-badge-link"
+                        className="block text-xs font-semibold text-[#B8BDC8]"
+                      >
+                        Link Tujuan saat Diklik (Opsional)
+                      </label>
+                      <input
+                        id="admin-badge-link"
+                        type="text"
+                        maxLength={300}
+                        value={badgeLinkInput}
+                        onChange={(e) => setBadgeLinkInput(e.target.value)}
+                        placeholder="/tournaments atau https://..."
+                        className="mt-1 min-h-[42px] w-full rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 text-xs text-[#ECEAE4] placeholder:text-[#949BA8] focus:border-[#5682D4] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Badge Preview */}
+                  {(() => {
+                    const previewImg =
+                      badgeSourceMode === "preset"
+                        ? (TOURNAMENT_BADGE_PRESETS.find(
+                            (b) => b.id === badgePresetId
+                          )?.imageUrl ?? TOURNAMENT_BADGE_PRESETS[0].imageUrl)
+                        : sanitizeProfileBadgeImageUrl(badgeCustomUrl);
+                    if (!previewImg) return null;
+                    return (
+                      <div className="flex items-center gap-3 rounded-lg border border-[#2B303C] bg-[#111318] px-3.5 py-2.5">
+                        <span className="text-[11px] font-semibold text-[#949BA8]">
+                          Preview Badge:
+                        </span>
+                        <ProfileImageBadgesRow
+                          badges={[
+                            {
+                              id: "preview",
+                              imageUrl: previewImg,
+                              description:
+                                badgeDescInput.trim() || "Preview Badge",
+                              awardedAt: new Date().toISOString(),
+                              url:
+                                sanitizeProfileBadgeLinkUrl(badgeLinkInput) ??
+                                undefined,
+                            },
+                          ]}
+                        />
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={liveBusy}
+                      className="min-h-[44px] rounded-lg bg-[#3D67B5] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#4974C4] disabled:opacity-60"
+                    >
+                      {liveBusy ? "Memproses..." : "+ Berikan Badge Gambar"}
+                    </button>
+                    {badgeNotice ? (
+                      <p
+                        role="status"
+                        className="text-xs font-semibold text-[#8EB0EC]"
+                      >
+                        {badgeNotice}
+                      </p>
+                    ) : null}
+                  </div>
+                </form>
+              </div>
             </div>
           </section>
         ) : (

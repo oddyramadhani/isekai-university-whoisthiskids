@@ -29,6 +29,7 @@ import {
   TRIVIA_ROUND_SKIP_ALLOW_MS,
   type TriviaRoomState,
 } from "@/lib/modes/trivia-mode";
+import { sanitizeGrantedTitleColor } from "@/lib/profile-badges";
 import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
 import type { PreviewCharacter } from "@/data/preview-data";
 
@@ -89,6 +90,7 @@ interface DbPlayerRow {
   last_seen_at?: string | null;
   username_slug: string | null;
   granted_title: string | null;
+  granted_title_color: string | null;
   wins: number | null;
   banner_id: string | null;
   banner_image_url: string | null;
@@ -285,7 +287,9 @@ export async function GET(
           SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
                  rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
                  rp.last_seen_at,
-                 u.username_slug, u.granted_title, u.wins,
+                 u.username_slug, u.granted_title,
+                 u.profile_config->>'_grantedTitleColor' AS granted_title_color,
+                 u.wins,
                  u.profile_config->>'bannerId' AS banner_id,
                  u.profile_config->>'bannerImageUrl' AS banner_image_url,
                  u.profile_config->>'avatarImageUrl' AS avatar_image_url,
@@ -301,7 +305,9 @@ export async function GET(
           return (await sql`
             SELECT rp.id, rp.user_id, rp.nickname, rp.sigil_id, rp.session_token_hash,
                    rp.lives_remaining, rp.is_ready, rp.has_assigned, rp.finished_rank, rp.kicked_at,
-                   u.username_slug, u.granted_title, u.wins,
+                   u.username_slug, u.granted_title,
+                   u.profile_config->>'_grantedTitleColor' AS granted_title_color,
+                   u.wins,
                    u.profile_config->>'bannerId' AS banner_id,
                    u.profile_config->>'bannerImageUrl' AS banner_image_url,
                    u.profile_config->>'avatarImageUrl' AS avatar_image_url,
@@ -735,6 +741,8 @@ export async function GET(
         hasDiscord: Boolean(p.user_id),
         usernameSlug: p.username_slug ?? null,
         grantedTitle: p.granted_title ?? "",
+        grantedTitleColor:
+          sanitizeGrantedTitleColor(p.granted_title_color) ?? "",
         wins: Number(p.wins) || 0,
         bannerId: typeof p.banner_id === "string" ? p.banner_id : "",
         bannerImageUrl: sanitizeBannerUrl(rawBannerUrl),

@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  advanceTournamentMatchWinner,
   buildInitialBracket,
   getRoundNamesForSize,
   resolveThemePool,
 } from "./tournament-engine.ts";
+import {
+  extractGrantedTitleColor,
+  extractUserProfileBadges,
+} from "./profile-badges.ts";
 import type { PreviewCharacter } from "../data/preview-data.ts";
 
 function makeChar(id: string, origin: string): PreviewCharacter {
@@ -129,4 +134,97 @@ test("buildInitialBracket propagates multi-round BYEs cleanly for partial 2/3/5-
   const r1Ready = b5in8.filter((m) => m.roundIndex === 1 && m.status === "READY");
   assert.equal(r0Ready.length, 1);
   assert.equal(r1Ready.length, 1);
+});
+
+test("advanceTournamentMatchWinner awards champion title, title color, and osu-style image badge on Grand Final finish", async () => {
+  const queries: Array<{ text: string; values: unknown[] }> = [];
+  let userProfileConfig: Record<string, unknown> = {
+    _collectionIds: ["char-1"],
+  };
+  let userGrantedTitle: string | null = null;
+  let tournamentStatus = "ACTIVE";
+
+  const mockSql = (async (strings: TemplateStringsArray, ...values: unknown[]) => {
+    const text = strings.join("?").replace(/\s+/g, " ").trim();
+    queries.push({ text, values });
+
+    if (text.startsWith("SELECT id, title, status, bracket, champion_title")) {
+      return [
+        {
+          id: "trn_test1",
+          title: "Isekai Open S1",
+          status: tournamentStatus,
+          champion_title: "Grand Champion S1",
+          champion_title_color: "#41DFB3",
+          champion_badge: {
+            imageUrl: "/badges/grand-champion.svg",
+            description: "Juara 1 · Isekai Open S1",
+            url: "/tournaments",
+          },
+          bracket: [
+            {
+              id: "r0-m0",
+              roundIndex: 0,
+              matchIndex: 0,
+              roundName: "Grand Final",
+              themeId: "all-star",
+              themeLabel: "All-Star Akademi",
+              player1: {
+                userId: "usr_win",
+                usernameSlug: "winner",
+                nickname: "Winner",
+                sigilId: "torii",
+                checkedIn: true,
+                joinedAt: "2027-01-01T00:00:00Z",
+              },
+              player2: {
+                userId: "usr_lose",
+                usernameSlug: "loser",
+                nickname: "Loser",
+                sigilId: "tsuki",
+                checkedIn: true,
+                joinedAt: "2027-01-01T00:00:00Z",
+              },
+              winnerUserId: null,
+              roomCode: "TABCD",
+              status: "READY",
+            },
+          ],
+        },
+      ];
+    }
+
+    if (text.startsWith("SELECT profile_config FROM users")) {
+      return [{ profile_config: userProfileConfig }];
+    }
+
+    if (text.startsWith("UPDATE users SET granted_title")) {
+      userGrantedTitle = String(values[0]);
+      userProfileConfig = JSON.parse(String(values[1])) as Record<
+        string,
+        unknown
+      >;
+      return [];
+    }
+
+    if (text.startsWith("UPDATE tournaments SET status")) {
+      tournamentStatus = String(values[0]);
+      return [];
+    }
+
+    return [];
+  }) as unknown as Parameters<typeof advanceTournamentMatchWinner>[0];
+
+  await advanceTournamentMatchWinner(mockSql, "trn_test1", "r0-m0", "usr_win");
+
+  assert.equal(tournamentStatus, "FINISHED");
+  assert.equal(userGrantedTitle, "Grand Champion S1");
+  assert.equal(extractGrantedTitleColor(userProfileConfig), "#41DFB3");
+  assert.deepEqual(userProfileConfig._collectionIds, ["char-1"]);
+  const badges = extractUserProfileBadges(userProfileConfig);
+  assert.equal(badges.length, 1);
+  assert.equal(badges[0]?.imageUrl, "/badges/grand-champion.svg");
+  assert.equal(badges[0]?.description, "Juara 1 · Isekai Open S1");
+  assert.equal(badges[0]?.url, "/tournaments");
+  assert.equal(badges[0]?.tournamentId, "trn_test1");
 });

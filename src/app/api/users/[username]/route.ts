@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PreviewCharacter } from "@/data/preview-data";
 import { getCurrentUserLight } from "@/lib/auth";
 import { getCharactersByIds, getSql } from "@/lib/db";
+import {
+  extractGrantedTitleColor,
+  extractUserProfileBadges,
+} from "@/lib/profile-badges";
 import { extractUserProgression } from "@/lib/progression";
 import { extractRecentMatches } from "@/lib/room-helpers";
 
@@ -88,6 +92,8 @@ export async function GET(
           nickname: row.nickname,
           sigilId: row.sigil_id,
           grantedTitle: row.granted_title ?? "",
+          grantedTitleColor: extractGrantedTitleColor(row.profile_config),
+          profileBadges: extractUserProfileBadges(row.profile_config),
           profileConfig: publicProfileConfig,
           wins: Number(row.wins) || 0,
           points: Number(row.points) || 0,

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 80" width="172" height="80" role="img" aria-label="Oracle Crest Badge">
+  <defs>
+    <linearGradient id="oc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#221218"/>
+      <stop offset="55%" stop-color="#351B25"/>
+      <stop offset="100%" stop-color="#141118"/>
+    </linearGradient>
+    <linearGradient id="oc-rose" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFB8C2"/>
+      <stop offset="50%" stop-color="#E68A95"/>
+      <stop offset="100%" stop-color="#B94B5A"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="168" height="76" rx="9" fill="url(#oc-bg)" stroke="url(#oc-rose)" stroke-width="2.5"/>
+  <rect x="6" y="6" width="160" height="68" rx="6" fill="none" stroke="#E68A95" stroke-opacity="0.3" stroke-width="1"/>
+  <circle cx="34" cy="40" r="18" fill="#170E13" stroke="url(#oc-rose)" stroke-width="2"/>
+  <path d="M23 30 H45 M27 30 V48 M41 30 V48 M21 37 H47" stroke="url(#oc-rose)" stroke-width="2.6" stroke-linecap="round"/>
+  <text x="61" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="800" letter-spacing="1.4" fill="#E68A95">ACADEMY</text>
+  <text x="61" y="51" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="900" letter-spacing="0.4" fill="#FFF0F2">ORACLE</text>
+</svg>

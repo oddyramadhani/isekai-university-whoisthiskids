@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { getSql, isSuperAdminDiscordId } from "./db";
+import {
+  extractGrantedTitleColor,
+  extractUserProfileBadges,
+  sanitizeGrantedTitleColor,
+  type ProfileImageBadge,
+} from "./profile-badges";
 import type { UserProfileConfig } from "@/components/ProfileStudio";
 
 const SESSION_COOKIE = "isu_session";
@@ -15,6 +21,8 @@ export interface SessionUserLight {
   sigilId: string;
   role: "USER" | "SUPER_ADMIN";
   grantedTitle: string;
+  grantedTitleColor: string;
+  profileBadges: ProfileImageBadge[];
   wins: number;
   points: number;
 }
@@ -124,6 +132,8 @@ interface DbUserLightRow {
   sigil_id: string;
   role: "USER" | "SUPER_ADMIN";
   granted_title: string | null;
+  granted_title_color?: string | null;
+  profile_badges?: unknown;
   wins: number;
   points: number;
 }
@@ -144,7 +154,10 @@ export async function getCurrentUserLight(): Promise<SessionUserLight | null> {
   if (!verified) return null;
 
   const rows = (await sql`
-    SELECT id, discord_id, username_slug, nickname, sigil_id, role, granted_title, wins, points
+    SELECT id, discord_id, username_slug, nickname, sigil_id, role, granted_title,
+           profile_config->>'_grantedTitleColor' AS granted_title_color,
+           profile_config->'_profileBadges' AS profile_badges,
+           wins, points
     FROM users
     WHERE id = ${verified.uid}
     LIMIT 1
@@ -166,6 +179,11 @@ export async function getCurrentUserLight(): Promise<SessionUserLight | null> {
     sigilId: row.sigil_id,
     role: computedRole,
     grantedTitle: row.granted_title ?? "",
+    grantedTitleColor:
+      sanitizeGrantedTitleColor(row.granted_title_color) ?? "",
+    profileBadges: extractUserProfileBadges({
+      _profileBadges: row.profile_badges,
+    }),
     wins: Number(row.wins) || 0,
     points: Number(row.points) || 0,
   };
@@ -197,6 +215,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       ? "SUPER_ADMIN"
       : "USER";
 
+  const rawCfg = (row.profile_config ?? {}) as Record<string, unknown>;
   return {
     id: row.id,
     discordId: row.discord_id,
@@ -205,6 +224,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     sigilId: row.sigil_id,
     role: computedRole,
     grantedTitle: row.granted_title ?? "",
+    grantedTitleColor: extractGrantedTitleColor(rawCfg),
+    profileBadges: extractUserProfileBadges(rawCfg),
     profileConfig: row.profile_config ?? {},
     wins: Number(row.wins) || 0,
     points: Number(row.points) || 0,

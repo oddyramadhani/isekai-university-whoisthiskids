@@ -16,6 +16,7 @@ import {
 } from "./ProfileStudio";
 import { ThemeBackdrop } from "./ThemeBackdrop";
 import type { UserProgressionSummary } from "@/lib/progression";
+import type { ProfileImageBadge } from "@/lib/profile-badges";
 import {
   getDefaultPersistedState,
   loadPersistedState,
@@ -30,6 +31,8 @@ interface LiveProfilePayload {
   nickname: string;
   sigilId: string;
   grantedTitle: string;
+  grantedTitleColor?: string;
+  profileBadges?: ProfileImageBadge[];
   profileConfig: Record<string, unknown>;
   wins: number;
   points: number;
@@ -51,7 +54,8 @@ interface LiveProfilePayload {
 
 function hydrateProfileConfig(
   raw: Record<string, unknown> | null | undefined,
-  grantedTitle: string
+  grantedTitle: string,
+  grantedTitleColor = ""
 ): UserProfileConfig {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
@@ -88,6 +92,7 @@ function hydrateProfileConfig(
       ? (src.blocks as UserProfileConfig["blocks"])
       : DEFAULT_PROFILE_CONFIG.blocks,
     customTitle: grantedTitle,
+    customTitleColor: grantedTitleColor,
   };
 }
 
@@ -140,7 +145,8 @@ export default function PublicProfileRoute({ username }: { username: string }) {
         setDraftConfig(
           hydrateProfileConfig(
             data.profile.profileConfig,
-            data.profile.grantedTitle
+            data.profile.grantedTitle,
+            data.profile.grantedTitleColor ?? ""
           )
         );
         return;
@@ -244,6 +250,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             canEdit={liveIsOwner}
             oshiCharactersOverride={liveProfile.oshiCharacters}
             collectionCharacters={liveProfile.collectionCharacters}
+            profileBadges={liveProfile.profileBadges}
             progression={liveProfile.progression}
             recentMatches={liveProfile.recentMatches}
             config={draftConfig}
@@ -270,6 +277,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
             onChangeSigil={setDraftSigil}
             discordConnected={true}
             initialOshiCharacters={liveProfile.oshiCharacters}
+            profileBadges={liveProfile.profileBadges}
             bestDailyStreak={liveProfile.progression?.dailyStreak.bestStreak ?? 0}
             config={draftConfig}
             onChangeConfig={setDraftConfig}
@@ -306,10 +314,15 @@ export default function PublicProfileRoute({ username }: { username: string }) {
         customTitle:
           appState.grantedTitlesBySlug[ownSlug] ??
           appState.profileConfig.customTitle,
+        customTitleColor:
+          appState.grantedTitleColorsBySlug[ownSlug] ??
+          appState.profileConfig.customTitleColor ??
+          "",
       }
     : {
         ...DEFAULT_PROFILE_CONFIG,
         customTitle: appState.grantedTitlesBySlug[targetSlug] ?? "",
+        customTitleColor: appState.grantedTitleColorsBySlug[targetSlug] ?? "",
         bioBBCode: sampleMatch
           ? `Pemain aktif [badge]Fakultas ${sampleMatch.faculty}[/badge] dengan [b]${sampleMatch.wins} kemenangan[/b] (${sampleMatch.points} pt, data preview).`
           : "Profil mahasiswa Isekai University (preview publik).",
@@ -340,6 +353,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
               : sampleMatch?.points ?? 0
           }
           canEdit={isOwnProfile}
+          profileBadges={appState.profileBadgesBySlug[targetSlug] ?? []}
           config={resolvedConfig}
           onOpenStudio={isOwnProfile ? () => setStudioOpen(true) : undefined}
           onToggleDiscord={
@@ -366,6 +380,7 @@ export default function PublicProfileRoute({ username }: { username: string }) {
           sigilId={appState.sigilId}
           onChangeSigil={(val) => updateState({ ...appState, sigilId: val })}
           discordConnected={appState.discordConnected}
+          profileBadges={appState.profileBadgesBySlug[targetSlug] ?? []}
           config={resolvedConfig}
           onChangeConfig={(nextCfg) =>
             updateState({ ...appState, profileConfig: nextCfg })

@@ -20,6 +20,11 @@ import {
   type CatalogIndexShardDTO,
   type SearchIndexTuple,
 } from "./catalog-index.ts";
+import {
+  sanitizeGrantedTitleColor,
+  sanitizeTournamentChampionBadge,
+  type TournamentChampionBadgeConfig,
+} from "./profile-badges.ts";
 import { POKAJAN_SERIES_PRESETS } from "./pokajan-engine.ts";
 
 let cachedSqlClient: {
@@ -149,6 +154,7 @@ export interface CachedLeaderboardRow {
   nickname: string;
   sigilId: string;
   grantedTitle: string;
+  grantedTitleColor: string;
   wins: number;
   points: number;
   avatarImageUrl: string;
@@ -166,6 +172,8 @@ export interface CachedTournamentRow {
   bracket: unknown[];
   championUserId: string | null;
   championTitle: string;
+  championTitleColor: string;
+  championBadge: TournamentChampionBadgeConfig | null;
   createdAt: string;
 }
 
@@ -297,11 +305,25 @@ export async function ensureExtraTables(): Promise<void> {
       bracket JSONB NOT NULL DEFAULT '[]'::jsonb,
       champion_user_id TEXT,
       champion_title TEXT NOT NULL DEFAULT 'Grand Champion',
+      champion_title_color TEXT,
+      champion_badge JSONB,
       created_by TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  try {
+    await sql`
+      ALTER TABLE tournaments
+      ADD COLUMN IF NOT EXISTS champion_title_color TEXT
+    `;
+    await sql`
+      ALTER TABLE tournaments
+      ADD COLUMN IF NOT EXISTS champion_badge JSONB
+    `;
+  } catch {
+    // Ignore if tournaments migration cannot run
+  }
   try {
     const existingCheck = (await sql`
       SELECT pg_get_constraintdef(oid) AS def
@@ -1834,6 +1856,7 @@ export async function getCachedLeaderboard(): Promise<CachedLeaderboardRow[]> {
   const loadLeaderboard = async (): Promise<CachedLeaderboardRow[]> => {
     const raw = (await sql`
       SELECT username_slug, nickname, sigil_id, granted_title, wins, points,
+             profile_config->>'_grantedTitleColor' AS granted_title_color,
              profile_config->>'avatarImageUrl' AS avatar_url,
              profile_config->>'bannerImageUrl' AS banner_url,
              profile_config->>'bannerId' AS banner_id
@@ -1846,6 +1869,7 @@ export async function getCachedLeaderboard(): Promise<CachedLeaderboardRow[]> {
       nickname: string;
       sigil_id: string;
       granted_title: string | null;
+      granted_title_color: string | null;
       wins: number;
       points: number;
       avatar_url: string | null;
@@ -1859,6 +1883,8 @@ export async function getCachedLeaderboard(): Promise<CachedLeaderboardRow[]> {
       nickname: row.nickname,
       sigilId: row.sigil_id,
       grantedTitle: row.granted_title ?? "",
+      grantedTitleColor:
+        sanitizeGrantedTitleColor(row.granted_title_color) ?? "",
       wins: Number(row.wins) || 0,
       points: Number(row.points) || 0,
       avatarImageUrl: row.avatar_url ?? "",
@@ -1873,7 +1899,7 @@ export async function getCachedLeaderboard(): Promise<CachedLeaderboardRow[]> {
     if (typeof mod.unstable_cache === "function") {
       const cached = mod.unstable_cache(
         loadLeaderboard,
-        ["isu-leaderboard-top10-v1"],
+        ["isu-leaderboard-top10-v2"],
         { revalidate: 120, tags: [LEADERBOARD_CACHE_TAG] }
       );
       rows = await cached();
@@ -1902,7 +1928,7 @@ export async function getCachedTournaments(): Promise<CachedTournamentRow[]> {
     await ensureExtraTables();
     const rows = (await sql`
       SELECT id, title, status, max_players, round_themes, participants, bracket,
-             champion_user_id, champion_title, created_at
+             champion_user_id, champion_title, champion_title_color, champion_badge, created_at
       FROM tournaments
       ORDER BY
         CASE status WHEN 'ACTIVE' THEN 0 WHEN 'OPEN' THEN 1 ELSE 2 END,
@@ -1918,6 +1944,8 @@ export async function getCachedTournaments(): Promise<CachedTournamentRow[]> {
       bracket: unknown[];
       champion_user_id: string | null;
       champion_title: string;
+      champion_title_color: string | null;
+      champion_badge: unknown;
       created_at: string;
     }>;
 
@@ -1931,6 +1959,12 @@ export async function getCachedTournaments(): Promise<CachedTournamentRow[]> {
       bracket: Array.isArray(r.bracket) ? r.bracket : [],
       championUserId: r.champion_user_id,
       championTitle: r.champion_title,
+      championTitleColor:
+        sanitizeGrantedTitleColor(r.champion_title_color) ?? "",
+      championBadge: sanitizeTournamentChampionBadge(
+        r.champion_badge,
+        `Juara 1 · ${r.title}`
+      ),
       createdAt: r.created_at,
     }));
   };
@@ -1941,7 +1975,7 @@ export async function getCachedTournaments(): Promise<CachedTournamentRow[]> {
     if (typeof mod.unstable_cache === "function") {
       const cached = mod.unstable_cache(
         loadTournaments,
-        ["isu-tournaments-list-v1"],
+        ["isu-tournaments-list-v2"],
         { revalidate: 30, tags: [TOURNAMENTS_CACHE_TAG] }
       );
       rows = await cached();

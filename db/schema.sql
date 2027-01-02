@@ -122,6 +122,8 @@ CREATE TABLE IF NOT EXISTS tournaments (
   bracket JSONB NOT NULL DEFAULT '[]'::jsonb,
   champion_user_id TEXT,
   champion_title TEXT NOT NULL DEFAULT 'Grand Champion',
+  champion_title_color TEXT,
+  champion_badge JSONB,
   created_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 80" width="172" height="80" role="img" aria-label="Winter Crown Badge">
+  <defs>
+    <linearGradient id="wc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E1C22"/>
+      <stop offset="55%" stop-color="#142C36"/>
+      <stop offset="100%" stop-color="#0E131A"/>
+    </linearGradient>
+    <linearGradient id="wc-mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A8F5E0"/>
+      <stop offset="50%" stop-color="#41DFB3"/>
+      <stop offset="100%" stop-color="#1E9E7A"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="168" height="76" rx="9" fill="url(#wc-bg)" stroke="url(#wc-mint)" stroke-width="2.5"/>
+  <rect x="6" y="6" width="160" height="68" rx="6" fill="none" stroke="#41DFB3" stroke-opacity="0.28" stroke-width="1"/>
+  <rect x="17" y="23" width="34" height="34" rx="8" fill="#0B1418" stroke="url(#wc-mint)" stroke-width="2"/>
+  <path d="M34 28 L44 40 L34 52 L24 40 Z" fill="url(#wc-mint)"/>
+  <path d="M34 33 L39 40 L34 47 L29 40 Z" fill="#0B1418"/>
+  <text x="61" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="800" letter-spacing="1.4" fill="#41DFB3">SEASONAL</text>
+  <text x="61" y="51" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="900" letter-spacing="0.5" fill="#E8FFF8">WINNER</text>
+</svg>

@@ -8,6 +8,10 @@ import {
 } from "@/data/preview-data";
 import { SafeBBCodeView } from "@/lib/safe-bbcode";
 import {
+  getGrantedTitleStyle,
+  type ProfileImageBadge,
+} from "@/lib/profile-badges";
+import {
   MAX_BIO_BBCODE_LENGTH,
   sanitizeBannerUrl,
 } from "@/lib/safe-bbcode-parser";
@@ -31,6 +35,7 @@ import {
   UserProfileIcon,
 } from "./Icons";
 import { CharacterThumb, RevealedIdentityCard } from "./StudentTarotCard";
+import { ProfileImageBadgesRow } from "./ProfileBadges";
 
 export type ProfileLayoutId = "banner-hero" | "oshi-spotlight" | "compact-card";
 export type ProfileBlockId = "bio" | "oshi" | "tags" | "stats";
@@ -43,6 +48,7 @@ export interface ProfileBlockConfig {
 
 export interface UserProfileConfig {
   customTitle: string;
+  customTitleColor?: string;
   layout: ProfileLayoutId;
   bannerId: string;
   bannerImageUrl: string;
@@ -273,6 +279,7 @@ interface UserProfileCardProps {
   points?: number;
   catalog?: PreviewCharacter[];
   oshiCharactersOverride?: PreviewCharacter[];
+  profileBadges?: ProfileImageBadge[];
   config: UserProfileConfig;
   onOpenStudio?: () => void;
   onOpenProfilePage?: () => void;
@@ -293,6 +300,7 @@ export function UserProfileCard({
   points = 0,
   catalog,
   oshiCharactersOverride,
+  profileBadges = [],
   config,
   onOpenStudio,
   onOpenProfilePage,
@@ -479,7 +487,7 @@ export function UserProfileCard({
                 <span
                   style={
                     matteTone
-                      ? undefined
+                      ? getGrantedTitleStyle(config.customTitleColor)
                       : {
                           backgroundColor: config.accentColor,
                           color: "#0B0C10",
@@ -487,7 +495,9 @@ export function UserProfileCard({
                   }
                   className={`mt-0.5 inline-block uppercase tracking-wider ${
                     matteTone
-                      ? "text-[11px] font-semibold text-[#CFA861]"
+                      ? getGrantedTitleStyle(config.customTitleColor)
+                        ? "rounded border px-2 py-0.5 text-[10px] font-semibold"
+                        : "text-[11px] font-semibold text-[#CFA861]"
                       : "rounded-sm px-2 py-0.5 font-mono text-[10px] font-black"
                   }`}
                 >
@@ -506,6 +516,15 @@ export function UserProfileCard({
               )}
             </div>
           </div>
+
+          {profileBadges.length > 0 ? (
+            <ProfileImageBadgesRow
+              badges={profileBadges}
+              size="sm"
+              maxVisible={4}
+              className="mt-3.5"
+            />
+          ) : null}
 
           {showBio ? (
             <div
@@ -678,6 +697,7 @@ interface ProfileStudioModalProps {
   discordConnected: boolean;
   catalog?: PreviewCharacter[];
   initialOshiCharacters?: PreviewCharacter[];
+  profileBadges?: ProfileImageBadge[];
   bestDailyStreak?: number;
   config: UserProfileConfig;
   onChangeConfig: (next: UserProfileConfig) => void;
@@ -693,6 +713,7 @@ export function ProfileStudioModal({
   discordConnected,
   catalog,
   initialOshiCharacters,
+  profileBadges = [],
   bestDailyStreak = 0,
   config,
   onChangeConfig,
@@ -978,8 +999,9 @@ export function ProfileStudioModal({
                 onChangeSigil(preset.sigilId);
                 onChangeConfig({
                   ...preset.config,
-                  // Preserve admin-granted title and user's custom image links.
+                  // Preserve admin-granted title/color and user's custom image links.
                   customTitle: config.customTitle,
+                  customTitleColor: config.customTitleColor,
                   avatarImageUrl: config.avatarImageUrl,
                   bannerImageUrl: config.bannerImageUrl,
                 });
@@ -1049,7 +1071,14 @@ export function ProfileStudioModal({
                       <span className="truncate font-semibold text-[#ECEAE4]">
                         {config.customTitle.trim() || "Belum ada gelar"}
                       </span>
-                      <span className="shrink-0 rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-[10px] font-semibold text-[#CFA861]">
+                      <span
+                        style={getGrantedTitleStyle(config.customTitleColor)}
+                        className={`shrink-0 rounded-md border px-2.5 py-0.5 text-[10px] font-semibold ${
+                          getGrantedTitleStyle(config.customTitleColor)
+                            ? ""
+                            : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                        }`}
+                      >
                         Super Admin
                       </span>
                     </div>
@@ -1533,6 +1562,7 @@ export function ProfileStudioModal({
               sigilId={sigilId}
               discordConnected={discordConnected}
               catalog={resolvedOshiPool}
+              profileBadges={profileBadges}
               config={config}
             />
           </div>
@@ -1568,6 +1598,7 @@ interface UserProfileFullPageProps {
   catalog?: PreviewCharacter[];
   oshiCharactersOverride?: PreviewCharacter[];
   collectionCharacters?: PreviewCharacter[];
+  profileBadges?: ProfileImageBadge[];
   progression?: UserProgressionSummary | null;
   recentMatches?: Array<{
     id: string;
@@ -1603,6 +1634,7 @@ export function UserProfileFullPage({
   catalog,
   oshiCharactersOverride,
   collectionCharacters = [],
+  profileBadges = [],
   progression = null,
   recentMatches = [],
   config,
@@ -1742,7 +1774,12 @@ export function UserProfileFullPage({
                 </h1>
                 {config.customTitle.trim() ? (
                   <span
-                    className="rounded-md border border-[#5E4E2E] bg-[#2B2418] px-2.5 py-0.5 text-xs font-semibold text-[#CFA861]"
+                    style={getGrantedTitleStyle(config.customTitleColor)}
+                    className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                      getGrantedTitleStyle(config.customTitleColor)
+                        ? ""
+                        : "border-[#5E4E2E] bg-[#2B2418] text-[#CFA861]"
+                    }`}
                   >
                     {config.customTitle.trim()}
                   </span>
@@ -1780,8 +1817,22 @@ export function UserProfileFullPage({
 
         {/* Attached 8/4 Body Separated by Crisp Hairlines */}
         <div className="grid border-t border-[#252B3B] lg:grid-cols-12">
-          {/* Left 8 Cols: Bio + Pajangan Kartu Oshi */}
+          {/* Left 8 Cols: Badges + Bio + Pajangan Kartu Oshi */}
           <div className="divide-y divide-[#252B3B] lg:col-span-8">
+            {profileBadges.length > 0 ? (
+              <div className="px-5 py-4 sm:px-7">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <h2 className="font-display text-sm font-bold text-[#ECEAE4]">
+                    Badge Turnamen &amp; Penghargaan
+                  </h2>
+                  <span className="text-[11px] font-semibold tabular-nums text-[#CFA861]">
+                    {profileBadges.length} Badge
+                  </span>
+                </div>
+                <ProfileImageBadgesRow badges={profileBadges} size="md" />
+              </div>
+            ) : null}
+
             <div className="px-5 py-5 sm:px-7">
               <h2 className="font-display text-base font-bold text-[#ECEAE4]">
                 Tentang {displayName}

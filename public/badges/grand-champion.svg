@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 80" width="172" height="80" role="img" aria-label="Grand Champion Badge">
+  <defs>
+    <linearGradient id="gc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191612"/>
+      <stop offset="55%" stop-color="#2B2316"/>
+      <stop offset="100%" stop-color="#12141B"/>
+    </linearGradient>
+    <linearGradient id="gc-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6E2A8"/>
+      <stop offset="50%" stop-color="#CFA861"/>
+      <stop offset="100%" stop-color="#8C6B32"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="168" height="76" rx="9" fill="url(#gc-bg)" stroke="url(#gc-gold)" stroke-width="2.5"/>
+  <rect x="6" y="6" width="160" height="68" rx="6" fill="none" stroke="#CFA861" stroke-opacity="0.28" stroke-width="1"/>
+  <circle cx="34" cy="40" r="18" fill="#12141B" stroke="url(#gc-gold)" stroke-width="2"/>
+  <path d="M24 45 L26 32 L34 38 L42 32 L44 45 Z" fill="url(#gc-gold)"/>
+  <circle cx="26" cy="30" r="2" fill="#F6E2A8"/>
+  <circle cx="34" cy="28" r="2.2" fill="#F6E2A8"/>
+  <circle cx="42" cy="30" r="2" fill="#F6E2A8"/>
+  <text x="61" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="800" letter-spacing="1.6" fill="#CFA861">TOURNAMENT</text>
+  <text x="61" y="51" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15.5" font-weight="900" letter-spacing="0.4" fill="#F6E2A8">CHAMPION</text>
+</svg>
