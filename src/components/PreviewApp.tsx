@@ -1761,7 +1761,7 @@ export default function PreviewApp({
                     <p className="mt-2.5 max-w-[54ch] text-sm leading-relaxed text-[#949BA8]">
                       Masuk ke meja deduksi kartu multiplayer real-time: segel
                       karakter lawan, interogasi giliran cepat, adu strategi
-                      Draft Battle, Pokajan, Undercover, hingga bracket Turnamen
+                      Draft Battle, Undercover, hingga bracket Turnamen
                       1v1.
                     </p>
                   </div>

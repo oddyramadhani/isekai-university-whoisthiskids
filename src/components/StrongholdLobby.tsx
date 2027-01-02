@@ -82,7 +82,6 @@ const MODE_OPTIONS: SliderOption<RoomGameMode>[] = [
   { val: "classic", label: "Klasik" },
   { val: "reverse", label: "Reverse" },
   { val: "draft", label: "Draft" },
-  { val: "pokajan", label: "Pokajan" },
   { val: "impostor", label: "Undercover" },
   { val: "trivia", label: "Trivia" },
 ];

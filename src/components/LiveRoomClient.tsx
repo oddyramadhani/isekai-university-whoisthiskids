@@ -477,9 +477,10 @@ export default function LiveRoomClient({
               .slice(0, 60)
           : [];
         setDraftSettings((prev) => ({
-          gameMode: isValidRoomGameMode(parsed.gameMode)
-            ? parsed.gameMode
-            : prev.gameMode,
+          gameMode:
+            isValidRoomGameMode(parsed.gameMode) && parsed.gameMode !== "pokajan"
+              ? parsed.gameMode
+              : prev.gameMode,
           pokajanPresetId:
             typeof parsed.pokajanPresetId === "string"
               ? parsed.pokajanPresetId
@@ -660,8 +661,9 @@ export default function LiveRoomClient({
             finishedSinceMsRef.current = null;
           }
           if (!draftHydratedRef.current && data.room?.settings) {
+            const loadedMode = data.room.settings.gameMode ?? "classic";
             setDraftSettings({
-              gameMode: data.room.settings.gameMode ?? "classic",
+              gameMode: loadedMode === "pokajan" ? "classic" : loadedMode,
               pokajanPresetId: data.room.settings.pokajanPresetId ?? "gacha",
               rhythm: data.room.settings.rhythm,
               maxLives: data.room.settings.maxLives,

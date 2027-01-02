@@ -108,6 +108,8 @@ interface DbPlayerRow {
 
 const VALID_VOTES = new Set(["Ya", "Tidak", "Mendekati", "Tidak Tahu"]);
 const VALID_CALLOUTS = new Set(["Sus", "Hampir!", "Waduh", "GG"]);
+// Toggle to false when re-enabling Pokajan mode in lobby/start flow.
+const POKAJAN_DISABLED: boolean = true;
 
 function isPgUndefinedColumn(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -572,7 +574,8 @@ export async function POST(
         const tabooMode = Boolean(body.tabooMode);
         const gameMode: RoomGameMode = settings.tournamentId
           ? "classic"
-          : isValidRoomGameMode(body.gameMode)
+          : isValidRoomGameMode(body.gameMode) &&
+              !(POKAJAN_DISABLED && body.gameMode === "pokajan")
             ? body.gameMode
             : "classic";
         const pokajanPresetId =
@@ -651,6 +654,12 @@ export async function POST(
             : isValidRoomGameMode(settings.gameMode)
               ? settings.gameMode
               : "classic";
+        if (POKAJAN_DISABLED && earlyMode === "pokajan") {
+          return NextResponse.json(
+            { error: "Mode Pokajan sedang disembunyikan sementara." },
+            { status: 400 }
+          );
+        }
         const allowsSoloStart =
           earlyMode === "pokajan" || earlyMode === "trivia";
         if (!allowsSoloStart && players.length < 2) {

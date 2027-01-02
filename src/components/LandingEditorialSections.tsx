@@ -146,11 +146,6 @@ const EXTRA_MODES = [
     desc: "Susun tim berisi 3 kartu terbaik dari 9 kandidat untuk mengejar sinergi dan counter seri.",
   },
   {
-    name: "Pokajan",
-    spec: "Max 4 Pemain",
-    desc: "Kumpulkan kombinasi set karakter bergaya mahjong hingga mencapai Tenpai dan Tsumo.",
-  },
-  {
     name: "Undercover",
     spec: "Deduksi Sosial",
     desc: "Cari pemain yang memegang karakter berbeda lewat pertanyaan pancingan yang halus.",
@@ -179,13 +174,13 @@ const FAQS = [
     num: "03",
     tag: "KAPASITAS",
     q: "Satu room bisa menampung berapa pemain maksimal?",
-    a: "Mulai dari duel 2 pemain (1v1) sampai 8 pemain dalam satu meja perspektif 16:9, kecuali mode Pokajan yang dibatasi maksimal 4 pemain. Posisi kursi lawan otomatis menyesuaikan jumlah peserta.",
+    a: "Mulai dari duel 2 pemain (1v1) sampai 8 pemain dalam satu meja perspektif 16:9. Posisi kursi lawan otomatis menyesuaikan jumlah peserta.",
   },
   {
     num: "04",
     tag: "MODE",
     q: "Apa perbedaan Mode Klasik dengan mode lainnya di lobby?",
-    a: "Mode Klasik dan Reverse berfokus pada tanya-jawab Ya/Tidak. Draft Battle menantang penyusunan komposisi 3 kartu; Pokajan mengadu kombinasi set dek ala mahjong; Undercover memancing peran penyusup; sedangkan Speed Trivia menguji kecepatan membaca petunjuk.",
+    a: "Mode Klasik dan Reverse berfokus pada tanya-jawab Ya/Tidak. Draft Battle menantang penyusunan komposisi 3 kartu; Undercover memancing peran penyusup; sedangkan Speed Trivia menguji kecepatan membaca petunjuk.",
   },
   {
     num: "05",
