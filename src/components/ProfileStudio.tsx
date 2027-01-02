@@ -7,7 +7,10 @@ import {
   type PreviewCharacter,
 } from "@/data/preview-data";
 import { SafeBBCodeView } from "@/lib/safe-bbcode";
-import { sanitizeBannerUrl } from "@/lib/safe-bbcode-parser";
+import {
+  MAX_BIO_BBCODE_LENGTH,
+  sanitizeBannerUrl,
+} from "@/lib/safe-bbcode-parser";
 import {
   isClientCatalogReady,
   queryClientCatalog,
@@ -178,14 +181,87 @@ export const PROFILE_PRESETS: {
   },
 ];
 
-const BBCODE_TOOLBAR: { label: string; snippet: string }[] = [
-  { label: "[b]", snippet: "[b]tebal[/b]" },
-  { label: "[i]", snippet: "[i]miring[/i]" },
-  { label: "[color]", snippet: "[color=#CFA861]teks warna[/color]" },
-  { label: "[badge]", snippet: "[badge]Badge[/badge]" },
-  { label: "[quote]", snippet: "\n[quote]Kutipan favorit[/quote]" },
-  { label: "[box]", snippet: "\n[box]Kotak sorotan[/box]" },
-  { label: "[spoiler]", snippet: "\n[spoiler]Rahasia kecil[/spoiler]" },
+interface BBCodeToolbarItem {
+  label: string;
+  title: string;
+  prefix: string;
+  placeholder: string;
+  suffix: string;
+  block?: boolean;
+}
+
+const BBCODE_TOOLBAR_GROUPS: {
+  group: string;
+  items: BBCodeToolbarItem[];
+}[] = [
+  {
+    group: "Format",
+    items: [
+      { label: "[b]", title: "Tebal", prefix: "[b]", placeholder: "tebal", suffix: "[/b]" },
+      { label: "[i]", title: "Miring", prefix: "[i]", placeholder: "miring", suffix: "[/i]" },
+      { label: "[u]", title: "Garis bawah", prefix: "[u]", placeholder: "garis bawah", suffix: "[/u]" },
+      { label: "[s]", title: "Coret", prefix: "[s]", placeholder: "coret", suffix: "[/s]" },
+      { label: "[color]", title: "Warna hex/CSS", prefix: "[color=#CFA861]", placeholder: "teks warna", suffix: "[/color]" },
+      { label: "[size]", title: "Ukuran 50–200%", prefix: "[size=150]", placeholder: "teks besar", suffix: "[/size]" },
+      { label: "[c]", title: "Kode inline (mentah)", prefix: "[c]", placeholder: "kode", suffix: "[/c]" },
+      { label: "[spoiler]", title: "Spoiler inline (hover/klik)", prefix: "[spoiler]", placeholder: "rahasia", suffix: "[/spoiler]" },
+      { label: "[badge]", title: "Badge aksen", prefix: "[badge]", placeholder: "Badge", suffix: "[/badge]" },
+    ],
+  },
+  {
+    group: "Layout",
+    items: [
+      { label: "[heading]", title: "Judul bagian", prefix: "[heading]", placeholder: "Judul Bagian", suffix: "[/heading]", block: true },
+      { label: "[centre]", title: "Rata tengah", prefix: "[centre]", placeholder: "Teks rata tengah", suffix: "[/centre]", block: true },
+      { label: "[box=Judul]", title: "Kotak lipat ala osu!", prefix: "[box=Tentang Aku]\n", placeholder: "Isi kotak lipat", suffix: "\n[/box]", block: true },
+      { label: "[spoilerbox]", title: "Kotak spoiler lipat", prefix: "[spoilerbox]\n", placeholder: "Isi spoiler besar", suffix: "\n[/spoilerbox]", block: true },
+      { label: "[notice]", title: "Kotak pengumuman", prefix: "[notice]", placeholder: "Catatan penting", suffix: "[/notice]", block: true },
+      { label: "[quote]", title: "Kutipan (opsional nama)", prefix: '[quote="Sensei"]', placeholder: "Kutipan favorit", suffix: "[/quote]", block: true },
+      { label: "[list]", title: "Daftar peluru", prefix: "[list]\n[*] ", placeholder: "Item pertama", suffix: "\n[*] Item kedua\n[/list]", block: true },
+      { label: "[list=1]", title: "Daftar bernomor", prefix: "[list=1]\n[*] ", placeholder: "Langkah pertama", suffix: "\n[*] Langkah kedua\n[/list]", block: true },
+      { label: "[code]", title: "Blok kode mentah", prefix: "[code]\n", placeholder: "[b]tidak diproses[/b]", suffix: "\n[/code]", block: true },
+    ],
+  },
+  {
+    group: "Link & Media",
+    items: [
+      { label: "[url]", title: "Tautan eksternal", prefix: "[url=https://example.com]", placeholder: "Teks Link", suffix: "[/url]" },
+      { label: "[email]", title: "Tautan email", prefix: "[email=nama@example.com]", placeholder: "Email", suffix: "[/email]" },
+      { label: "[profile]", title: "Tautan profil pemain", prefix: "[profile=sensei]", placeholder: "Sensei", suffix: "[/profile]" },
+      { label: "[img]", title: "Gambar HTTPS", prefix: "[img]", placeholder: "https://example.com/gambar.png", suffix: "[/img]", block: true },
+      {
+        label: "[imagemap]",
+        title: "Gambar interaktif dengan area klik (ala osu!)",
+        prefix: "[imagemap]\n",
+        placeholder:
+          "https://example.com/banner.png\n0 0 50 100 https://example.com Area Kiri\n50 0 50 100 # Tooltip Kanan",
+        suffix: "\n[/imagemap]",
+        block: true,
+      },
+      { label: "[youtube]", title: "Embed video YouTube (ID 11 karakter / URL)", prefix: "[youtube]", placeholder: "dQw4w9WgXcQ", suffix: "[/youtube]", block: true },
+      { label: "[audio]", title: "Pemutar audio HTTPS", prefix: "[audio]", placeholder: "https://example.com/lagu.mp3", suffix: "[/audio]", block: true },
+    ],
+  },
+];
+
+const BBCODE_CHEATSHEET: { tag: string; desc: string }[] = [
+  { tag: "[b] [i] [u] [s]", desc: "Tebal, miring, garis bawah, coret" },
+  { tag: "[color=#FF66AB] / [color=gold]", desc: "Warna hex (#RGB/#RRGGBB) atau nama warna CSS" },
+  { tag: "[size=85] .. [size=150]", desc: "Ukuran teks persentase 50–200% (standar osu!: 50, 85, 100, 150)" },
+  { tag: "[c]...[/c] & [code]...[/code]", desc: "Kode inline & blok kode mentah (isi tidak diproses sebagai BBCode)" },
+  { tag: "[spoiler]...[/spoiler]", desc: "Spoiler inline (hover / klik untuk buka)" },
+  { tag: "[spoilerbox]...[/spoilerbox]", desc: "Kotak lipat dengan judul tetap SPOILER" },
+  { tag: "[box=Judul]...[/box] / [box]", desc: "Kotak lipat berlabel ala osu!, atau kotak bingkai tanpa judul" },
+  { tag: "[heading] / [centre] / [notice]", desc: "Subjudul bergaris, rata tengah ([center] juga diterima), & kotak sorotan" },
+  { tag: '[quote="Nama"]...[/quote]', desc: "Blok kutipan dengan atau tanpa nama penulis" },
+  { tag: "[list] / [list=1|a|A|i|I] + [*]", desc: "Daftar peluru atau bernomor (mendukung list bersarang)" },
+  { tag: "[url=https://...] & [email=...]", desc: "Tautan eksternal aman & tautan mailto" },
+  { tag: "[profile=username]Nama[/profile]", desc: "Tautan cepat ke halaman profil /u/username" },
+  { tag: "[img]https://...[/img]", desc: "Gambar eksternal (wajib HTTPS)" },
+  { tag: "[imagemap]...[/imagemap]", desc: "Baris 1: URL gambar HTTPS; baris berikutnya: X Y W H URL Judul (%)" },
+  { tag: "[youtube]VIDEO_ID[/youtube]", desc: "Embed YouTube (ID 11 karakter atau link YouTube HTTPS)" },
+  { tag: "[audio]https://...[/audio]", desc: "Pemutar audio HTML5 langsung (wajib HTTPS)" },
+  { tag: "[badge]...[/badge]", desc: "Label badge khas Isekai University" },
 ];
 
 interface UserProfileCardProps {
@@ -623,6 +699,7 @@ export function ProfileStudioModal({
 }: ProfileStudioModalProps) {
   const baseCatalog = catalog && catalog.length > 0 ? catalog : PREVIEW_CHARACTERS;
   const [tab, setTab] = useState<"visual" | "blocks" | "bbcode">("visual");
+  const bbTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [tagsDraft, setTagsDraft] = useState(config.tags.join(", "));
   const [oshiQuery, setOshiQuery] = useState("");
   const [oshiResults, setOshiResults] = useState<PreviewCharacter[]>(baseCatalog);
@@ -821,11 +898,36 @@ export function ProfileStudioModal({
     onChangeConfig({ ...config, oshiIds: [...config.oshiIds, charId] });
   }
 
-  function appendBBCode(snippet: string) {
-    const nextText = config.bioBBCode
-      ? `${config.bioBBCode}${snippet.startsWith("\n") ? "" : " "}${snippet}`
-      : snippet.trimStart();
+  function insertBBCode(item: BBCodeToolbarItem) {
+    const current = config.bioBBCode;
+    const el = bbTextareaRef.current;
+    const start = el ? el.selectionStart : current.length;
+    const end = el ? el.selectionEnd : current.length;
+    const selected = current.slice(start, end);
+    const body = selected || item.placeholder;
+    const needsLeadingNewline =
+      Boolean(item.block) && start > 0 && !current.slice(0, start).endsWith("\n");
+    const leading = needsLeadingNewline ? "\n" : "";
+    const inserted = `${leading}${item.prefix}${body}${item.suffix}`;
+    const nextText = (
+      current.slice(0, start) +
+      inserted +
+      current.slice(end)
+    ).slice(0, MAX_BIO_BBCODE_LENGTH);
+
     onChangeConfig({ ...config, bioBBCode: nextText });
+
+    if (el) {
+      const selStart = Math.min(
+        start + leading.length + item.prefix.length,
+        nextText.length
+      );
+      const selEnd = Math.min(selStart + body.length, nextText.length);
+      window.requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(selStart, selEnd);
+      });
+    }
   }
 
   return (
@@ -1335,47 +1437,88 @@ export function ProfileStudioModal({
 
             {tab === "bbcode" ? (
               <div className="space-y-3">
-                <div>
+                <div className="space-y-2">
                   <p className="text-xs font-semibold text-[#B8BDC8]">
-                    Sisip Cepat Tag BBCode Aman (Tanpa Raw HTML)
+                    Sisip Cepat BBCode Gaya osu! (Seleksi teks untuk membungkus otomatis)
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {BBCODE_TOOLBAR.map((tool) => (
-                      <button
-                        key={tool.label}
-                        type="button"
-                        onClick={() => appendBBCode(tool.snippet)}
-                        className="min-h-[36px] rounded-md border border-[#2B303C] bg-[#111318] px-3 text-xs font-semibold text-[#CFA861] transition-colors hover:border-[#CFA861] hover:bg-[#2B2418]"
-                      >
-                        {tool.label}
-                      </button>
-                    ))}
-                  </div>
+                  {BBCODE_TOOLBAR_GROUPS.map((group) => (
+                    <div key={group.group} className="space-y-1">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8]">
+                        {group.group}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {group.items.map((tool) => (
+                          <button
+                            key={tool.label}
+                            type="button"
+                            title={tool.title}
+                            onClick={() => insertBBCode(tool)}
+                            className="min-h-[32px] rounded-md border border-[#2B303C] bg-[#111318] px-2.5 text-[11px] font-semibold text-[#CFA861] transition-colors hover:border-[#CFA861] hover:bg-[#2B2418]"
+                          >
+                            {tool.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="studio-bbcode-textarea"
-                    className="block text-xs font-semibold text-[#B8BDC8]"
-                  >
-                    Teks Bio BBCode
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="studio-bbcode-textarea"
+                      className="block text-xs font-semibold text-[#B8BDC8]"
+                    >
+                      Teks Bio BBCode
+                    </label>
+                    <span className="text-[11px] font-semibold tabular-nums text-[#949BA8]">
+                      {config.bioBBCode.length} / {MAX_BIO_BBCODE_LENGTH}
+                    </span>
+                  </div>
                   <textarea
+                    ref={bbTextareaRef}
                     id="studio-bbcode-textarea"
-                    rows={6}
-                    maxLength={400}
+                    rows={8}
+                    maxLength={MAX_BIO_BBCODE_LENGTH}
                     value={config.bioBBCode}
                     onChange={(e) =>
                       onChangeConfig({ ...config, bioBBCode: e.target.value })
                     }
-                    placeholder="Tulis bio pakai [b], [i], [color=#CFA861], [badge], [quote], [box], [spoiler]..."
+                    placeholder="Tulis bio ala osu! pakai [heading], [centre], [box=Judul], [spoilerbox], [list], [url], [profile], [img], [imagemap], [youtube], [audio]..."
                     className="mt-1.5 w-full rounded-lg border border-[#2B303C] bg-[#111318] p-3.5 text-sm leading-relaxed text-[#ECEAE4] focus:border-[#5682D4] focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-[#949BA8]">
-                    Tag HTML seperti &lt;script&gt; otomatis ditampilkan sebagai
-                    teks biasa agar aman dari XSS.
+                    Tag HTML mentah (&lt;script&gt;), skema javascript:/data:, dan URL non-HTTPS untuk media otomatis ditolak demi keamanan XSS.
                   </p>
                 </div>
+
+                <details className="rounded-lg border border-[#2B303C] bg-[#111318] text-xs">
+                  <summary className="flex list-none items-center justify-between px-3.5 py-2.5 font-semibold text-[#8EB0EC] select-none [&::-webkit-details-marker]:hidden">
+                    <span>Panduan Lengkap Aturan BBCode (Gaya osu!)</span>
+                    <span className="text-[10px] text-[#949BA8]">Klik untuk buka</span>
+                  </summary>
+                  <div className="border-t border-[#2B303C] px-3.5 py-3">
+                    <ul className="space-y-1.5 text-[11px] text-[#B8BDC8]">
+                      {BBCODE_CHEATSHEET.map((row) => (
+                        <li
+                          key={row.tag}
+                          className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2"
+                        >
+                          <code
+                            style={{
+                              fontFamily:
+                                "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                            }}
+                            className="shrink-0 rounded bg-[#181B22] px-1.5 py-0.5 text-[10.5px] text-[#CFA861]"
+                          >
+                            {row.tag}
+                          </code>
+                          <span>{row.desc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
               </div>
             ) : null}
           </div>

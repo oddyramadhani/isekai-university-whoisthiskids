@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { MAX_BIO_BBCODE_LENGTH } from "./safe-bbcode-parser.ts";
 
 function sanitizeHttpsUrl(raw: string): string | null {
   const trimmed = raw.trim();
@@ -277,7 +278,9 @@ export function sanitizeProfileConfigPayload(
       : "";
 
   const bioBBCode =
-    typeof raw.bioBBCode === "string" ? raw.bioBBCode.slice(0, 400) : "";
+    typeof raw.bioBBCode === "string"
+      ? raw.bioBBCode.slice(0, MAX_BIO_BBCODE_LENGTH)
+      : "";
 
   const oshiIds = Array.isArray(raw.oshiIds)
     ? raw.oshiIds
